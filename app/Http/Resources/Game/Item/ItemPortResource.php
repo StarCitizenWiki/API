@@ -117,7 +117,6 @@ class ItemPortResource extends AbstractBaseResource
         $itemData = null;
         if (Arr::has($this, 'EquippedItem') && Arr::get($this, 'EquippedItem') !== null && $request->routeIs('items.show', 'weapons.show', 'attachments.show', 'clothes.show', 'armor.show', 'food.show', 'sc.vehicles.show', 'vehicle-items.show')) {
             $itemData = $this->loadItemDataForVersion(Arr::get($this, 'EquippedItem'));
-            $itemData?->item->setRelation('data', collect([$itemData]));
         }
 
         [$type, $subType] = $this->extractPortTypeAndSubtype();

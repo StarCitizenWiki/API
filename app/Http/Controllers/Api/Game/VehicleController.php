@@ -441,11 +441,7 @@ class VehicleController extends Controller
 
             $vehicleData->load($shipMatrixRelations);
 
-            $vehicleData->load([
-                'installedItems' => fn ($q) => $q->with(['item' => fn ($q) => $q->select('id', 'uuid', 'slug'), 'manufacturer', 'gameVersion']),
-            ]);
-
-            $this->buildPortItemMap($vehicleData);
+            $this->eagerLoadVehiclePortItems($vehicleData);
         } catch (ModelNotFoundException) {
             // Version-resolution failures inside the try have no data to report; plain 404.
             throw new NotFoundHttpException('No Vehicle with specified UUID or Name found.');
@@ -1060,27 +1056,5 @@ class VehicleController extends Controller
         }
 
         return $allowedSorts;
-    }
-
-    /**
-     * Build UUID->Item lookup from loaded installedItems pivot for PortResource.
-     */
-    private function buildPortItemMap(VehicleData $vehicleData): void
-    {
-        if (! $vehicleData->relationLoaded('installedItems')) {
-            return;
-        }
-
-        $items = $vehicleData->installedItems->mapWithKeys(function (ItemData $itemData) {
-            $item = $itemData->item;
-            if ($item === null) {
-                return [];
-            }
-            $item->setRelation('data', collect([$itemData]));
-
-            return [$item->uuid => $item];
-        });
-
-        request()->attributes->set('eager_loaded_port_items', $items);
     }
 }

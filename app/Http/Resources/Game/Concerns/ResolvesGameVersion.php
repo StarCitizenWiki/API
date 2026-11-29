@@ -8,11 +8,14 @@ use App\Models\Game\GameVersion;
 use App\Models\Game\Item;
 use App\Models\Game\ItemData;
 use App\Models\Game\Vehicle;
+use App\Models\Game\VehicleData;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 trait ResolvesGameVersion
 {
+    private const array ITEM_DATA_RELATIONS = ['manufacturer', 'gameVersion', 'variantGroupItem'];
+
     /**
      * Get the resolved GameVersion for this request.
      *
@@ -61,22 +64,10 @@ trait ResolvesGameVersion
      */
     protected function loadItemForVersion(string $uuid): ?Item
     {
-        foreach (['eager_loaded_game_items', 'eager_loaded_port_items'] as $attribute) {
-            $eagerLoaded = request()->attributes->get($attribute);
+        $itemData = $this->preloadedItemData($uuid);
 
-            if ($eagerLoaded !== null && $eagerLoaded->has($uuid)) {
-                $cached = $eagerLoaded->get($uuid);
-
-                // Some caches store ItemData instances keyed by item UUID.
-                // Extract the underlying Item relation instead of returning the wrong type.
-                if ($cached instanceof ItemData) {
-                    $cached->item->setRelation('data', collect([$cached]));
-
-                    return $cached->item;
-                }
-
-                return $cached;
-            }
+        if ($itemData !== null) {
+            return $this->bindVersionedItemData($itemData);
         }
 
         $version = $this->gameVersion();
@@ -87,7 +78,7 @@ trait ResolvesGameVersion
                 'data' => static function ($builder) use ($version): void {
                     $builder
                         ->where('game_version_id', $version->id)
-                        ->with(['manufacturer', 'gameVersion', 'variantGroupItem']);
+                        ->with(self::ITEM_DATA_RELATIONS);
                 },
             ])
             ->first();
@@ -97,23 +88,47 @@ trait ResolvesGameVersion
      * Load ItemData for the current game version by item UUID.
      *
      * @param  string  $uuid  The item UUID to load
-     * @return ItemData|null The item data with required relations, or null if not found
+     * @return ItemData|null The item data with its item bound to this row, or null if not found
      */
     protected function loadItemDataForVersion(string $uuid): ?ItemData
     {
-        $eagerLoaded = request()->attributes->get('eager_loaded_port_items');
+        $itemData = $this->preloadedItemData($uuid) ?? $this->itemDataQueryForVersion()
+            ->whereHas('item', fn (Builder $query) => $query->where('uuid', $uuid))
+            ->first();
 
-        if ($eagerLoaded !== null && $eagerLoaded->has($uuid)) {
-            return $eagerLoaded->get($uuid);
+        if ($itemData !== null) {
+            $this->bindVersionedItemData($itemData);
         }
 
-        $version = $this->gameVersion();
+        return $itemData;
+    }
 
-        return ItemData::query()
-            ->where('game_version_id', $version->id)
-            ->whereHas('item', fn (Builder $query) => $query->where('uuid', $uuid))
-            ->with(['item', 'manufacturer', 'gameVersion', 'variantGroupItem'])
-            ->first();
+    private function preloadedItemData(string $uuid): ?ItemData
+    {
+        $attributes = request()->attributes;
+
+        return $attributes->get('eager_loaded_game_items')?->get($uuid)
+            ?? $attributes->get('eager_loaded_port_items')?->get($uuid);
+    }
+
+    private function bindVersionedItemData(ItemData $itemData): Item
+    {
+        $item = $itemData->item;
+        $item->setRelation('data', collect([$itemData]));
+
+        return $item;
+    }
+
+    protected function eagerLoadVehiclePortItems(VehicleData $vehicleData): void
+    {
+        $items = $vehicleData->installedItems()
+            ->where('game_version_id', $vehicleData->game_version_id)
+            ->with(['item:id,uuid,slug', ...self::ITEM_DATA_RELATIONS])
+            ->get()
+            ->filter(static fn (ItemData $itemData): bool => $itemData->item !== null)
+            ->keyBy(static fn (ItemData $itemData): string => $itemData->item->uuid);
+
+        request()->attributes->set('eager_loaded_port_items', $items);
     }
 
     /**
@@ -128,12 +143,18 @@ trait ResolvesGameVersion
             return collect();
         }
 
-        return ItemData::query()
-            ->forRequestedOrDefaultVersion($this->gameVersionCode())
+        return $this->itemDataQueryForVersion()
             ->whereHas('item', fn (Builder $query) => $query->whereIn('uuid', $uuids))
-            ->with(['item', 'manufacturer', 'gameVersion', 'variantGroupItem'])
             ->get()
             ->keyBy(fn (ItemData $itemData) => $itemData->item->uuid);
+    }
+
+    /** @return Builder<ItemData> */
+    private function itemDataQueryForVersion(): Builder
+    {
+        return ItemData::query()
+            ->where('game_version_id', $this->gameVersion()->id)
+            ->with(['item', ...self::ITEM_DATA_RELATIONS]);
     }
 
     /**
