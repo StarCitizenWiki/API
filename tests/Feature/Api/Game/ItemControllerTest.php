@@ -962,9 +962,11 @@ it('resolves equipped items and nested ports on weapon show aliases', function (
         'released_at' => now()->subDay(),
     ]);
     $weapon = Item::factory()->create(['slug' => 'ported-weapon']);
-    $attachment = Item::factory()->create();
+    $attachment = Item::factory()->create(['uuid' => 'abce1234-1234-4000-8000-123456789abc']);
+    $attachmentReference = strtoupper($attachment->uuid);
     $secondAttachment = Item::factory()->create();
     $nestedItem = Item::factory()->create();
+    $missingUuid = fake()->uuid();
 
     foreach ([$this->gameVersion, $requestedVersion] as $version) {
         ItemData::factory()->for($weapon)->for($version, 'gameVersion')->for($this->manufacturer)->create([
@@ -973,13 +975,17 @@ it('resolves equipped items and nested ports on weapon show aliases', function (
             'class_name' => 'ported_weapon',
             'classification' => 'WeaponPersonal.Smg',
             'data' => ['stdItem' => ['Ports' => [
-                ['PortName' => 'attachment', 'EquippedItem' => $attachment->uuid],
+                ['PortName' => 'attachment', 'EquippedItem' => $attachmentReference],
                 ['PortName' => 'second_attachment', 'EquippedItem' => $secondAttachment->uuid],
+                ['PortName' => 'missing_attachment', 'EquippedItem' => $missingUuid],
             ]]],
         ]);
         ItemData::factory()->for($attachment)->for($version, 'gameVersion')->for($this->manufacturer)->create([
             'name' => 'Attachment '.$version->code,
-            'data' => ['stdItem' => ['Ports' => [['PortName' => 'nested_slot', 'EquippedItem' => $nestedItem->uuid]]]],
+            'data' => ['stdItem' => ['Ports' => [
+                ['PortName' => 'nested_slot', 'EquippedItem' => $nestedItem->uuid],
+                ['PortName' => 'missing_slot', 'EquippedItem' => $missingUuid],
+            ]]],
         ]);
         ItemData::factory()->for($secondAttachment)->for($version, 'gameVersion')->for($this->manufacturer)->create([
             'name' => 'Second Attachment '.$version->code,
@@ -1003,17 +1009,19 @@ it('resolves equipped items and nested ports on weapon show aliases', function (
         ->assertJsonPath('data.ports.1.equipped_item.uuid', $secondAttachment->uuid)
         ->assertJsonPath('data.ports.0.ports.0.name', 'nested_slot')
         ->assertJsonPath('data.ports.0.ports.0.equipped_item.uuid', $nestedItem->uuid)
-        ->assertJsonPath('data.ports.0.ports.0.equipped_item.name', 'Nested Item '.$requestedVersion->code);
+        ->assertJsonPath('data.ports.0.ports.0.equipped_item.name', 'Nested Item '.$requestedVersion->code)
+        ->assertJsonPath('data.ports.0.ports.1.equipped_item_uuid', $missingUuid);
 
-    expect(collect($queries)->contains(fn (array $query) => in_array($attachment->uuid, $query['bindings'], true)
+    expect(collect($queries)->contains(fn (array $query) => in_array($attachmentReference, $query['bindings'], true)
         && in_array($secondAttachment->uuid, $query['bindings'], true)
     ))->toBeTrue();
+    expect(collect($queries)->filter(fn (array $query): bool => in_array($missingUuid, $query['bindings'], true)))->toHaveCount(1);
 
     $response = $this->getJson('/api/weapons')->assertSuccessful();
     $index = collect($response->json('data'))->search(fn (array $item) => $item['uuid'] === $weapon->uuid);
     expect($index)->not->toBeFalse();
 
-    $response->assertJsonPath("data.$index.ports.0.equipped_item_uuid", $attachment->uuid)
+    $response->assertJsonPath("data.$index.ports.0.equipped_item_uuid", $attachmentReference)
         ->assertJsonMissingPath("data.$index.ports.0.equipped_item")
         ->assertJsonPath("data.$index.ports.0.ports", null);
 });

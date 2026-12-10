@@ -10,6 +10,7 @@ use App\Models\Game\ItemData;
 use App\Models\Game\Vehicle;
 use App\Models\Game\VehicleData;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 
 trait ResolvesGameVersion
@@ -64,24 +65,7 @@ trait ResolvesGameVersion
      */
     protected function loadItemForVersion(string $uuid): ?Item
     {
-        $itemData = $this->preloadedItemData($uuid);
-
-        if ($itemData !== null) {
-            return $this->bindVersionedItemData($itemData);
-        }
-
-        $version = $this->gameVersion();
-
-        return Item::query()
-            ->where('uuid', $uuid)
-            ->with([
-                'data' => static function ($builder) use ($version): void {
-                    $builder
-                        ->where('game_version_id', $version->id)
-                        ->with(self::ITEM_DATA_RELATIONS);
-                },
-            ])
-            ->first();
+        return $this->loadItemDataForVersion($uuid)?->item;
     }
 
     /**
@@ -92,50 +76,50 @@ trait ResolvesGameVersion
      */
     protected function loadItemDataForVersion(string $uuid): ?ItemData
     {
-        $itemData = $this->preloadedItemData($uuid) ?? $this->itemDataQueryForVersion()
+        $itemData = $this->itemDataCache()->getOrPut(strtolower($uuid), fn (): ?ItemData => $this->itemDataQueryForVersion()
             ->whereHas('item', fn (Builder $query) => $query->where('uuid', $uuid))
-            ->first();
+            ->first());
 
         if ($itemData !== null) {
-            $this->bindVersionedItemData($itemData);
+            $itemData->item->setRelation('data', collect([$itemData]));
         }
 
         return $itemData;
     }
 
-    private function preloadedItemData(string $uuid): ?ItemData
+    /** @return Collection<string, ItemData|null> Item data by UUID, including misses for the request version. */
+    protected function itemDataCache(): Collection
     {
         $attributes = request()->attributes;
+        if (! $attributes->has('eager_loaded_game_items')) {
+            $attributes->set('eager_loaded_game_items', collect());
+        }
 
-        return $attributes->get('eager_loaded_game_items')?->get($uuid)
-            ?? $attributes->get('eager_loaded_port_items')?->get($uuid);
-    }
-
-    private function bindVersionedItemData(ItemData $itemData): Item
-    {
-        $item = $itemData->item;
-        $item->setRelation('data', collect([$itemData]));
-
-        return $item;
+        return $attributes->get('eager_loaded_game_items');
     }
 
     protected function eagerLoadVehiclePortItems(VehicleData $vehicleData): void
     {
-        $items = $vehicleData->installedItems()
-            ->where('game_version_id', $vehicleData->game_version_id)
-            ->with(['item:id,uuid,slug', ...self::ITEM_DATA_RELATIONS])
-            ->get()
-            ->filter(static fn (ItemData $itemData): bool => $itemData->item !== null)
-            ->keyBy(static fn (ItemData $itemData): string => $itemData->item->uuid);
+        $linkedItemIds = $vehicleData->installedItems()->select('game_item_data.item_id');
+        $items = Item::query()
+            ->whereIn('id', $linkedItemIds)
+            ->with(['data' => static fn (HasMany $data): HasMany => $data
+                ->chaperone('item')
+                ->where('game_version_id', $vehicleData->game_version_id)
+                ->with(self::ITEM_DATA_RELATIONS)])
+            ->get(['id', 'uuid', 'slug', 'updated_at']);
 
-        request()->attributes->set('eager_loaded_port_items', $items);
+        $cache = $this->itemDataCache();
+        foreach ($items as $item) {
+            $cache->put($item->uuid, $item->data->first());
+        }
     }
 
     /**
      * Eager load ItemData for multiple item UUIDs to prevent N+1 queries.
      *
      * @param  array<int, string>  $uuids  The item UUIDs to load
-     * @return Collection<string, ItemData> Collection keyed by item UUID
+     * @return Collection<int, ItemData> Matching rows to inspect for nested ports
      */
     protected function eagerLoadPortItemData(array $uuids): Collection
     {
@@ -143,10 +127,19 @@ trait ResolvesGameVersion
             return collect();
         }
 
-        return $this->itemDataQueryForVersion()
+        $items = $this->itemDataQueryForVersion()
             ->whereHas('item', fn (Builder $query) => $query->whereIn('uuid', $uuids))
-            ->get()
-            ->keyBy(fn (ItemData $itemData) => $itemData->item->uuid);
+            ->get();
+
+        // PostgreSQL returns canonical UUIDs even when a port uses capitals, braces, or different hyphens.
+        $byHex = $items->keyBy(static fn (ItemData $itemData): string => str_replace('-', '', $itemData->item->uuid));
+        $cache = $this->itemDataCache();
+        foreach ($uuids as $uuid) {
+            $key = strtolower($uuid);
+            $cache->put($key, $byHex->get(str_replace(['-', '{', '}'], '', $key)));
+        }
+
+        return $items;
     }
 
     /** @return Builder<ItemData> */

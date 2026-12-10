@@ -347,7 +347,6 @@ class VehicleController extends Controller
     public function show(Request $request, string $identifier): AbstractBaseResource
     {
         $original = urldecode($identifier);
-        $versionCode = $this->gameVersionCode();
         $identifier = $this->cleanQueryName($identifier);
         $isUuid = Str::isUuid($identifier);
         $allowedIncludes = $this->allowedIncludes();
@@ -355,8 +354,9 @@ class VehicleController extends Controller
         $vehicleType = $request->route()->defaults['vehicle_type'] ?? 'vehicles';
 
         try {
+            $version = $this->gameVersion();
             $vehicleData = QueryBuilder::for(VehicleData::class, $request)
-                ->forRequestedOrDefaultVersion($versionCode)
+                ->where('game_vehicle_data.game_version_id', $version->id)
                 ->forVehicleType($vehicleType)
                 ->when(
                     $isUuid,
@@ -390,12 +390,10 @@ class VehicleController extends Controller
                 $availableVersions = $vehicle?->versionsWithData() ?? [];
 
                 if ($availableVersions !== []) {
-                    $resolvedVersion = $this->gameVersion()->code;
-
                     throw new NotFoundInVersionException(
-                        $this->gameVersionCode() ?? $resolvedVersion,
+                        $this->gameVersionCode() ?? $version->code,
                         $availableVersions,
-                        sprintf('No Vehicle data found for game version "%s".', $resolvedVersion),
+                        sprintf('No Vehicle data found for game version "%s".', $version->code),
                     );
                 }
 
@@ -442,9 +440,9 @@ class VehicleController extends Controller
             $vehicleData->load($shipMatrixRelations);
 
             $this->eagerLoadVehiclePortItems($vehicleData);
-        } catch (ModelNotFoundException) {
+        } catch (ModelNotFoundException $exception) {
             // Version-resolution failures inside the try have no data to report; plain 404.
-            throw new NotFoundHttpException('No Vehicle with specified UUID or Name found.');
+            throw new NotFoundHttpException('No Vehicle with specified UUID or Name found.', $exception);
         }
 
         return new VehicleResource($vehicleData)

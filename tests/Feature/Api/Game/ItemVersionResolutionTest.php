@@ -64,6 +64,34 @@ it('resolves default game version when no version parameter is provided', functi
         ->assertJsonPath('data.class_name', 'default_payload');
 });
 
+it('keeps the selected version for the parent and equipped item when the default changes during a request', function (): void {
+    $selectedVersion = GameVersion::factory()->create(['is_default' => true]);
+    $nextDefault = GameVersion::factory()->create();
+    $parent = Item::factory()->create();
+    $equipped = Item::factory()->create();
+    $manufacturer = Manufacturer::factory()->create();
+
+    foreach ([$selectedVersion, $nextDefault] as $version) {
+        $factory = ItemData::factory()->for($version, 'gameVersion')->for($manufacturer);
+        $factory->for($parent)->create(['data' => ['stdItem' => ['Ports' => [
+            ['PortName' => 'attachment', 'EquippedItem' => $equipped->uuid],
+        ]]]]);
+        $factory->for($equipped)->create();
+    }
+
+    GameVersion::retrieved(static function () use ($selectedVersion, $nextDefault): void {
+        if ($selectedVersion->is_default) {
+            $selectedVersion->update(['is_default' => false]);
+            $nextDefault->update(['is_default' => true]);
+        }
+    });
+
+    $this->getJson(route('items.show', ['identifier' => $parent->uuid]))->assertOk()
+        ->assertJsonPath('data.version', $selectedVersion->code)
+        ->assertJsonPath('data.ports.0.equipped_item.uuid', $equipped->uuid)
+        ->assertJsonPath('data.ports.0.equipped_item.version', $selectedVersion->code);
+});
+
 it('treats an empty version parameter as the default version', function (): void {
     $olderVersion = GameVersion::factory()->create([
         'code' => '3.20.0-LIVE',

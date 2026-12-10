@@ -732,19 +732,18 @@ class ItemResource extends AbstractBaseResource
             return;
         }
 
-        $loaded = collect();
+        $loaded = $this->itemDataCache();
         $remaining = $uuids;
 
         while ($remaining !== []) {
             $batch = $this->eagerLoadPortItemData($remaining);
-            $loaded = collect($loaded->all())->merge($batch);
 
             $remaining = [];
             foreach ($batch as $childItemData) {
                 foreach ($this->extractPorts($childItemData) as $subPort) {
                     $uuid = $subPort['EquippedItem'] ?? null;
 
-                    if ($uuid !== null && $uuid !== '' && ! $loaded->has($uuid)) {
+                    if ($uuid !== null && $uuid !== '' && ! $loaded->has(strtolower($uuid))) {
                         $remaining[] = $uuid;
                     }
                 }
@@ -752,8 +751,6 @@ class ItemResource extends AbstractBaseResource
 
             $remaining = array_values(array_unique($remaining));
         }
-
-        request()->attributes->set('eager_loaded_port_items', $loaded);
     }
 
     protected function addSpecification(ItemData $itemData): array
