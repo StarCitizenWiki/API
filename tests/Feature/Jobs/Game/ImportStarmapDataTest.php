@@ -8,6 +8,7 @@ use App\Models\Game\StarmapLocation;
 use App\Models\Game\StarmapLocationData;
 use App\Support\Filters\FilterCache;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
@@ -51,6 +52,28 @@ it('persists the row when source data changes', function (): void {
     expect($data->name)->toBe('Port Tressler');
 });
 
+it('updates hierarchy links without replacing the location row', function (): void {
+    $payload = starmapPayload();
+    $payload[0]['ParentUUID'] = $systemUuid = fake()->uuid();
+    $payload[] = ['UUID' => $systemUuid, 'Name' => 'Stanton System', 'Type' => ['Name' => 'SolarSystem']];
+
+    dispatchStarmapImport($this->version->id, $payload);
+
+    $location = StarmapLocationData::query()->where('name', 'Port Olisar')->sole();
+    $parent = StarmapLocationData::query()->where('name', 'Stanton System')->sole();
+    expect($location->parent_data_id)->toBe($parent->id)
+        ->and($location->system)->toBe('Stanton System');
+
+    unset($payload[0]['ParentUUID']);
+    $payload[0]['Description'] = 'Updated station description.';
+    dispatchStarmapImport($this->version->id, $payload);
+
+    $location->refresh();
+    expect($location->parent_data_id)->toBeNull()
+        ->and($location->system)->toBeNull()
+        ->and($location->data['Description'])->toBe('Updated station description.');
+});
+
 it('busts the commodity filter cache when the job runs', function (): void {
     $indexKey = 'filters:index:commodities';
     $cacheKey = FilterCache::commoditiesKey($this->version->code);
@@ -75,6 +98,28 @@ describe('slug stability', function (): void {
         $afterSecond = StarmapLocation::query()->orderBy('uuid')->pluck('slug', 'uuid')->all();
 
         expect($afterSecond)->toBe($afterFirst);
+    });
+
+    it('reserves slugs from other imports without checking each candidate in SQL', function (): void {
+        StarmapLocation::factory()->create(['slug' => 'qv-logistics-station']);
+        StarmapLocation::factory()->create(['slug' => 'qv-logistics-station-3']);
+
+        $payload = starmapPayloadWithDuplicates();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            dispatchStarmapImport($this->version->id, $payload);
+            $queries = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with($query['query'], 'select')
+                && str_contains($query['query'], '"slug"')
+                && str_contains($query['query'], 'from "game_starmap_locations"'));
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        expect($queries)->toHaveCount(1)
+            ->and(StarmapLocation::whereIn('uuid', array_column(array_slice($payload, 1), 'UUID'))
+                ->orderBy('uuid')->pluck('slug')->all())
+            ->toBe(['qv-logistics-station-2', 'qv-logistics-station-4', 'qv-logistics-station-5']);
     });
 
     it('preserves an existing slug instead of bumping it to a suffixed variant', function (): void {

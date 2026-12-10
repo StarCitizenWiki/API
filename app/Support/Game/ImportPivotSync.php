@@ -44,6 +44,17 @@ final class ImportPivotSync
         }
     }
 
+    /** @param list<int> $parentIds */
+    public static function replaceForParents(BelongsToMany $relation, array $parentIds, array $rows): void
+    {
+        $pivot = $relation->newPivot();
+        $pivot->newQuery()->whereIn($relation->getForeignPivotKeyName(), $parentIds)->delete();
+
+        foreach (array_chunk($rows, 1000) as $chunk) {
+            $pivot->newQuery()->insert($chunk);
+        }
+    }
+
     /** @param array<int, array<string, mixed>> $desired */
     public static function syncPlainForLockedParent(BelongsToMany $relation, array $desired): void
     {
