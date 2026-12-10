@@ -183,7 +183,6 @@ class ImportCommLink implements ShouldQueue
                 $data
             );
         } catch (UniqueConstraintViolationException $e) {
-            // Check if this is a primary key constraint violation
             if (str_contains($e->getMessage(), 'comm_links_pkey')) {
                 Log::error('CommLink import failed due to sequence out of sync', [
                     'cig_id' => $this->commLinkId,

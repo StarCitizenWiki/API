@@ -106,9 +106,6 @@ it('returns null when no match found', function (): void {
 });
 
 it('does not fuzzy match across manufacturers when the manufacturer is unknown', function (): void {
-    // "Mule" exists in the ship matrix (Drake), but the game vehicle is an NPC
-    // ship from a manufacturer that is not in the ship matrix (e.g. Vanduul).
-    // "Mauler" is within Levenshtein distance 2 of "Mule", but must NOT match.
     ShipMatrixVehicle::query()->create([
         'cig_id' => 99,
         'name' => 'Mule',
@@ -161,20 +158,17 @@ it('matches without manufacturer constraint as fallback', function (): void {
         'Name' => '300i',
         'ClassName' => 'TEST_CLASS',
         'Manufacturer' => [
-            'Name' => 'Anvil Aerospace', // Wrong manufacturer
+            'Name' => 'Anvil Aerospace',
             'Code' => 'ANV',
         ],
     ];
 
     $result = $this->service->findMatch($payload);
 
-    // Should still find it without manufacturer constraint
     expect($result)->toBe($vehicle->id);
 });
 
 it('lets an exact match on one candidate win over a substring match on another', function (): void {
-    // Guards the tiered design: "MOLE" must exact-match "MOLE" (slug "mole"),
-    // not let the candidate "Argo MOLE" substring-match "Argo Mole Carbon Edition".
     $base = ShipMatrixVehicle::query()->create([
         'cig_id' => 60,
         'name' => 'MOLE',
@@ -209,8 +203,6 @@ it('lets an exact match on one candidate win over a substring match on another',
 });
 
 it('matches a base ship whose name is a prefix of a ship matrix variant', function (): void {
-    // Exercises the substring (contains) tier: "Caterpillar Pirate" is not an
-    // exact ship matrix name, but it is a prefix of "Caterpillar Pirate Edition".
     $vehicle = ShipMatrixVehicle::query()->create([
         'cig_id' => 62,
         'name' => 'Caterpillar Pirate Edition',
@@ -301,7 +293,7 @@ it('uses config override for hornet heartseeker variant', function (): void {
 
     $payload = [
         'UUID' => 'test-uuid',
-        'Name' => 'Anvil F7C-M Hornet Heartseeker Mk I', // Missing "Super"
+        'Name' => 'Anvil F7C-M Hornet Heartseeker Mk I',
         'ClassName' => 'TEST_CLASS',
         'Manufacturer' => [
             'Name' => 'Anvil Aerospace',
@@ -315,9 +307,6 @@ it('uses config override for hornet heartseeker variant', function (): void {
 });
 
 it('does not match in-game event editions onto their base vehicle', function (string $payloadName): void {
-    // Wikelo/Teach's Special and PYAM Exec are obtainable in-game event ships
-    // with no own ship matrix entry. They must NOT collapse onto the base
-    // vehicle ("Vulture") and inherit its pledge MSRP.
     ShipMatrixVehicle::query()->create([
         'cig_id' => 70,
         'name' => 'Vulture',
@@ -350,9 +339,6 @@ it('does not match in-game event editions onto their base vehicle', function (st
 ]);
 
 it('does not strip the IKTI special-edition suffix onto a base vehicle', function (): void {
-    // IKTI variants are distinct in-game special editions with no own ship
-    // matrix entry. Stripping the suffix would collapse them onto the base
-    // vehicle (e.g. "ATLS IKTI" -> "ATLS") and wrongly inherit its MSRP.
     ShipMatrixVehicle::query()->create([
         'cig_id' => 80,
         'name' => 'ATLS',

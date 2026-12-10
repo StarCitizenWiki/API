@@ -136,12 +136,6 @@ class ComputeItemVariantGroups implements ShouldQueue
     }
 
     /**
-     * Armor groups take their set name from the product line shared by
-     * every member; tag resolution stays as the fallback for pools of
-     * unparseable names, where no line exists. Mixed lines cannot reach
-     * here (line pools are pure by construction), but degrade to the
-     * tag path if they ever do.
-     *
      * @param  array<int, ItemData>  $group
      * @return array{0: string|null, 1: array<string, string>}
      */
@@ -176,8 +170,6 @@ class ComputeItemVariantGroups implements ShouldQueue
     }
 
     /**
-     * Name-prefix fallback for lanes without their own naming source
-     *
      * @param  array<int, ItemData>  $group
      * @param  array<int, string>  $names
      */
@@ -237,7 +229,6 @@ class ComputeItemVariantGroups implements ShouldQueue
     {
         $className = $member->class_name ?? '';
 
-        // The Cutlass_Steel showroom hull would ride the real Cutlass pool.
         return str_ends_with($className, '_Cutlass_Steel');
     }
 }

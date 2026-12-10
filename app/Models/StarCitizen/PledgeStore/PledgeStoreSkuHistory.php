@@ -30,9 +30,6 @@ class PledgeStoreSkuHistory extends Model
         return $this->belongsTo(PledgeStoreSku::class, 'pledge_store_sku_id');
     }
 
-    /**
-     * Get a value from the snapshot data using dot notation.
-     */
     public function getData(string $key, mixed $default = null): mixed
     {
         if ($this->data === null) {

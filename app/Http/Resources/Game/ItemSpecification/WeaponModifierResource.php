@@ -151,7 +151,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'salvage', ref: '#/components/schemas/weapon_modifier_salvage', nullable: true),
         new OA\Property(property: 'zeroing', ref: '#/components/schemas/weapon_modifier_zeroing', nullable: true),
 
-        // Backwards compatibility with v2
         new OA\Property(
             property: 'fire_rate_multiplier',
             description: 'Deprecated: Use `base.fire_rate_multiplier`.',

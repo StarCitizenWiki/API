@@ -55,9 +55,6 @@ class StarsystemController extends Controller
     }
 
     /**
-     * Build base query with filters and sorts for starsystems.
-     */
-    /**
      * @return array<int, IncludeDefinition>
      */
     private function includeDefinitions(): array

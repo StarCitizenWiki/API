@@ -32,9 +32,6 @@ class SyncVehicleCuratedData implements ShouldQueue
 
     private const array CATEGORIES = ['Category:Ships', 'Category:Ground vehicles'];
 
-    /**
-     * Execute the job.
-     */
     public function handle(StarCitizenToolsClient $client = new StarCitizenToolsClient): void
     {
         $startedAt = microtime(true);
@@ -81,8 +78,6 @@ class SyncVehicleCuratedData implements ShouldQueue
     }
 
     /**
-     * Enumerate all page titles in the ship categories, deduplicated.
-     *
      * @return Collection<int, string>
      */
     private function enumerateTitles(StarCitizenToolsClient $client): Collection
@@ -119,8 +114,6 @@ class SyncVehicleCuratedData implements ShouldQueue
     }
 
     /**
-     * Fetch, parse and upsert a single wiki page
-     *
      * @param  array<string, mixed>  $page
      * @param  array<string, int|float>  $stats
      */
@@ -129,7 +122,6 @@ class SyncVehicleCuratedData implements ShouldQueue
         $content = $page['revisions'][0]['slots']['main']['content'] ?? null;
         $revisionId = $page['revisions'][0]['revid'] ?? null;
 
-        // Missing/invalid pages come back without revisions.
         if (! is_string($content) || $revisionId === null) {
             return;
         }
@@ -196,8 +188,6 @@ class SyncVehicleCuratedData implements ShouldQueue
     }
 
     /**
-     * Map wiki params to columns
-     *
      * @param  array<string, string|null>  $params
      * @return array<string, mixed>
      */

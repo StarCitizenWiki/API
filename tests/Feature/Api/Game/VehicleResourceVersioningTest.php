@@ -65,18 +65,15 @@ it('returns v2 hardpoint format when accessing api/v2/vehicles endpoint', functi
     expect($json)->toHaveKey('hardpoints');
     $hardpoint = $json['hardpoints'][0];
 
-    // V2 format should have min_size and max_size (NOT sizes object)
     expect($hardpoint)->toHaveKeys(['name', 'position', 'class_name', 'min_size', 'max_size', 'type', 'sub_type']);
     expect($hardpoint)->toHaveKey('min_size', 1);
     expect($hardpoint)->toHaveKey('max_size', 1);
 
-    // V2 format should NOT have these keys
     expect($hardpoint)->not->toHaveKey('sizes');
     expect($hardpoint)->not->toHaveKey('editable');
     expect($hardpoint)->not->toHaveKey('uuid');
     expect($hardpoint)->not->toHaveKey('compatible_types');
 
-    // V2 uses 'children' not 'ports'
     expect($hardpoint)->not->toHaveKey('ports');
 });
 
@@ -89,17 +86,14 @@ it('returns v3 port format when accessing api/v3/vehicles endpoint', function ()
     expect($json)->toHaveKey('ports');
     $port = $json['ports'][0];
 
-    // V3 format should have sizes object (NOT min_size/max_size directly)
     expect($port)->toHaveKey('sizes');
     expect($port['sizes'])->toHaveKeys(['min', 'max']);
     expect($port['sizes']['min'])->toBe(1);
     expect($port['sizes']['max'])->toBe(1);
 
-    // V3 format should NOT have min_size/max_size at root level
     expect($port)->not->toHaveKey('min_size');
     expect($port)->not->toHaveKey('max_size');
 
-    // V3 format should have these additional keys
     expect($port)->toHaveKey('editable', true);
     expect($port)->toHaveKey('compatible_types');
     expect($port)->toHaveKey('type', 'WeaponGun');
@@ -262,7 +256,6 @@ describe('canonical and v3 route parity', function (): void {
         $canonical = $this->getJson("/api/vehicles/{$uuid}")->assertSuccessful();
         $v3 = $this->getJson("/api/v3/vehicles/{$uuid}")->assertSuccessful();
 
-        // Exact payload parity: the unversioned route is the v3 shape.
         expect($canonical->json('data.mounting_positions'))->toBe($v3->json('data.mounting_positions'))
             ->and($canonical->json('data.ports'))->toBe($v3->json('data.ports'))
             ->and($canonical->json('meta.deprecated_fields'))->toBe($v3->json('meta.deprecated_fields'))
@@ -292,7 +285,6 @@ describe('turret deprecation notices', function (): void {
 
         $response = $this->getJson("/api/v3/vehicles/{$uuid}")->assertSuccessful();
 
-        // Pre-existing notices survive the new entries untouched.
         $notices = $response->json('meta.deprecated_fields');
         expect($notices)->toHaveKeys(['sizes', 'emission', 'mass', 'shield_hp', 'shield_face_type']);
 
@@ -319,7 +311,6 @@ describe('turret deprecation notices', function (): void {
         $v2 = $this->getJson("/api/v2/vehicles/{$uuid}")->assertSuccessful()
             ->assertJsonMissingPath('data.mounting_positions');
 
-        // The notice keys are literal dotted strings, so nested JSON paths would false-pass.
         expect($v2->json('meta.deprecated_fields'))->not->toHaveKeys(['turrets.manned', 'turrets.remote', 'turrets.pdc']);
 
         $index = $this->getJson('/api/v3/vehicles')->assertSuccessful();
@@ -337,7 +328,6 @@ describe('turret deprecation notices', function (): void {
         $dump = json_decode(file_get_contents(base_path('tests/Fixtures/mounting-positions/populated.json')), true, flags: JSON_THROW_ON_ERROR);
         $dump['UUID'] = fake()->uuid();
         $dump['Manufacturer']['UUID'] = $this->manufacturer->uuid;
-        // The fixture only fills the manned bucket, so clone its turret into the other buckets to compare every bucket populated.
         foreach (['RemoteTurrets', 'PdcTurrets'] as $bucket) {
             $turret = Arr::except($dump['MannedTurrets'][0], ['PartName', 'HardpointName']);
             $turret['PartName'] = $turret['HardpointName'] = strtolower($bucket).'_hardpoint';
@@ -397,7 +387,6 @@ it('returns v3 port format when accessing api/vehicles endpoint without version 
     expect($json)->toHaveKey('ports');
     $port = $json['ports'][0];
 
-    // Default should be v3 format with sizes object
     expect($port)->toHaveKey('sizes');
     expect($port['sizes'])->toHaveKeys(['min', 'max']);
 });
@@ -433,7 +422,6 @@ it('returns nested children in v2 format', function (): void {
 
     $hardpoint = $json['hardpoints'][0];
 
-    // V2 uses 'children' key
     expect($hardpoint)->toHaveKey('children');
     expect($hardpoint['children'])->toHaveCount(1);
     expect($hardpoint['children'][0])->toHaveKey('name', 'child_hardpoint');
@@ -470,7 +458,6 @@ it('returns nested ports in v3 format', function (): void {
 
     $port = $json['ports'][0];
 
-    // V3 uses 'ports' key for nested items
     expect($port)->toHaveKey('ports');
     expect($port['ports'])->toHaveCount(1);
     expect($port['ports'][0])->toHaveKey('name', 'child_port');

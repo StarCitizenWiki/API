@@ -13,9 +13,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Facades\Auth;
 use Spatie\Translatable\HasTranslations;
 
-/**
- * Comm-Link
- */
 class CommLink extends Model
 {
     use HasFactory;
@@ -47,9 +44,6 @@ class CommLink extends Model
         'created_at_file' => 'datetime',
     ];
 
-    /**
-     * Hide Subscriber Comm-Links from anons
-     */
     protected static function boot(): void
     {
         parent::boot();
@@ -72,13 +66,7 @@ class CommLink extends Model
         return 'cig_id';
     }
 
-    /**
-     * Previous Comm-Link ID
-     *
-     * @return Builder|Model|object|null
-     *
-     * @deprecated Use withNavigationScope for better performance
-     */
+    /** @deprecated */
     protected function getPrevIdAttribute(): ?int
     {
         return CommLink::query()
@@ -87,9 +75,6 @@ class CommLink extends Model
             ->value('cig_id');
     }
 
-    /**
-     * Next Comm-Link ID
-     */
     protected function getNextIdAttribute(): ?int
     {
         return CommLink::query()
@@ -98,33 +83,21 @@ class CommLink extends Model
             ->value('cig_id');
     }
 
-    /**
-     * Channel Model
-     */
     public function channel(): BelongsTo
     {
         return $this->belongsTo(Channel::class);
     }
 
-    /**
-     * Category Model
-     */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
     }
 
-    /**
-     * Series Model
-     */
     public function series(): BelongsTo
     {
         return $this->belongsTo(Series::class);
     }
 
-    /**
-     * Scope to load prev/next navigation IDs using subqueries
-     */
     public function scopeWithNavigation(Builder $query): Builder
     {
         return $query->addSelect([
@@ -141,9 +114,6 @@ class CommLink extends Model
         ]);
     }
 
-    /**
-     * Images Collection
-     */
     public function images(): BelongsToMany
     {
         return $this
@@ -151,9 +121,6 @@ class CommLink extends Model
             ->whereNull('comm_link_images.base_image_id');
     }
 
-    /**
-     * Links Collection
-     */
     public function links(): BelongsToMany
     {
         return $this->belongsToMany(Link::class, 'comm_link_link', 'comm_link_id', 'comm_link_link_id');

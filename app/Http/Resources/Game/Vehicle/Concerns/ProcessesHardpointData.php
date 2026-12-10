@@ -28,13 +28,11 @@ trait ProcessesHardpointData
             return null;
         }
 
-        // Per-port hot path: inline to skip the dotted-path walker.
         return $resolvedItem->data?->first()?->data['stdItem']['Durability']['Health'] ?? null;
     }
 
     protected function buildCompatibleTypes(): array
     {
-        // Pre 4.8 ScDataDumper format
         $source = $this->resource['CompatibleTypes'] ?? $this->resource['ItemTypes'] ?? [];
 
         if ($source === null || $source === []) {

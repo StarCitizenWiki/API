@@ -6,12 +6,7 @@ namespace App\Http\Resources\Game\Vehicle\Builders;
 
 use App\Support\Game\DamageTypes;
 
-/**
- * @internal
- *
- * Pure-function pipeline for building weapon-related vehicle data:
- * weaponry stats, damage-type ranges, power pools, and turret decoration.
- */
+/** @internal */
 final class VehicleWeaponryBuilder
 {
     /**
@@ -74,9 +69,6 @@ final class VehicleWeaponryBuilder
     }
 
     /**
-     * Build damage-type range data (minimum/maximum per type).
-     * Used for shield resistance and absorption.
-     *
      * @param  array<string, mixed>  $payload
      * @return array<string, array{minimum: mixed, maximum: mixed}>
      */

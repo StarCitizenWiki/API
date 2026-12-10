@@ -13,7 +13,6 @@
             <div class="card card-border bg-base-100 shadow">
                 <div class="card-body p-0">
                     <div role="tablist" class="tabs tabs-lifted">
-                        {{-- CommLinks Tab --}}
                         <input type="radio" name="translation_tabs" role="tab" class="tab" aria-label="CommLinks"
                                @if(!request()->has('articles_page')) checked @endif />
                         <div role="tabpanel" class="tab-content rounded-box border-base-300 bg-base-100 p-6"
@@ -89,7 +88,6 @@
                             </div>
                         </div>
 
-                        {{-- Articles Tab --}}
                         <input type="radio" name="translation_tabs" role="tab" class="tab" aria-label="Galctapedia"
                                @if(request()->has('articles_page')) checked @endif />
                         <div role="tabpanel" class="tab-content rounded-box border-base-300 bg-base-100 p-6"
@@ -165,7 +163,6 @@
                             </div>
                         </div>
 
-                        {{-- Ship-Matrix Tab --}}
                         <input type="radio" name="translation_tabs" role="tab" class="tab" aria-label="Ship-Matrix"/>
                         <div role="tabpanel" class="tab-content rounded-box border-base-300 bg-base-100 p-6"
                              data-testid="translation-index-ship-matrix-panel">
@@ -186,7 +183,6 @@
                                         </thead>
 
                                         <tbody>
-                                        {{-- Sizes --}}
                                         <thead>
                                         <tr>
                                             <th colspan="4">Sizes</th>
@@ -231,7 +227,6 @@
                                             </tr>
                                         @endforelse
 
-                                        {{-- Focuses --}}
                                         <thead>
                                         <tr>
                                             <th colspan="4">Focuses</th>
@@ -276,7 +271,6 @@
                                             </tr>
                                         @endforelse
 
-                                        {{-- Types --}}
                                         <thead>
                                         <tr>
                                             <th colspan="4">Types</th>

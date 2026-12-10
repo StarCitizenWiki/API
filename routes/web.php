@@ -108,8 +108,6 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-// Backwards compatibility
-
 $legacyRedirect = static fn (Request $request, string $target): RedirectResponse => Redirects::withQueryString($request, $target);
 
 Route::any('/starcitizen/vehicles/ships', static fn (Request $request): RedirectResponse => $legacyRedirect($request, '/ship-matrix/vehicles'));

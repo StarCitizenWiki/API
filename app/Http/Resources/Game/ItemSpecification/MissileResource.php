@@ -301,7 +301,6 @@ class MissileResource extends AbstractItemSpecificationResource
             ],
 
             'damage_total' => Arr::get($missile, 'DamageTotal'),
-            // Deprecated:
             'damages' => WeaponDamageResource::collection($damages),
             'damage_map' => $damageMap === [] ? null : $damageMap,
         ];

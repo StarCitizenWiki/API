@@ -16,21 +16,18 @@ return new class extends Migration
             $table->boolean('is_lootable')->default(false)->after('is_craftable');
         });
 
-        // Backfill mass
         DB::statement("
             UPDATE game_item_data
             SET mass = (data #>> '{stdItem,Mass}')::double precision
             WHERE data #>> '{stdItem,Mass}' IS NOT NULL
         ");
 
-        // Backfill event_source
         DB::statement("
             UPDATE game_item_data
             SET event_source = data->'event_source'
             WHERE jsonb_typeof(data->'event_source') = 'array'
         ");
 
-        // Backfill is_lootable from entity_tag_map
         DB::statement("
             UPDATE game_item_data
             SET is_lootable = true
@@ -45,7 +42,6 @@ return new class extends Migration
             )
         ");
 
-        // Backfill is_craftable from blueprint output
         DB::statement('
             UPDATE game_item_data
             SET is_craftable = true

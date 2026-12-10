@@ -179,7 +179,7 @@ class BombResource extends AbstractItemSpecificationResource
                 'collision_delay_time' => Arr::get($bomb, 'CollisionDelayTime'),
             ],
 
-            'damage' => $totalDamage > 0 ? $totalDamage : null, // V2 compatibility
+            'damage' => $totalDamage > 0 ? $totalDamage : null,
             'damage_total' => $totalDamage > 0 ? $totalDamage : null,
             'damages' => WeaponDamageResource::collection($damages),
             'damage_map' => $damageMap === [] ? null : $damageMap,

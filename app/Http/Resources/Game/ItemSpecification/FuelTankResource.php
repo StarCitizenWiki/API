@@ -56,7 +56,7 @@ class FuelTankResource extends AbstractItemSpecificationResource
             'fill_rate' => Arr::get($stdItem, 'ResourceNetwork.States.0.Deltas.0.GeneratedRate'),
             'drain_rate' => Arr::get($stdItem, 'ResourceNetwork.States.0.Deltas.0.Discharge'),
             'capacity' => Arr::get($stdItem, 'ResourceContainer.Capacity.SCU') ?? Arr::get($stdItem, 'FuelTank.Capacity'),
-            'discharge_rate' => Arr::get($stdItem, 'FuelTank.Capacity'),  // deprecated: use capacity
+            'discharge_rate' => Arr::get($stdItem, 'FuelTank.Capacity'),
         ];
     }
 }

@@ -4,17 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support\Game;
 
-/**
- * Defines hardpoint category ordering and card layout.
- */
 final class HardpointCategory
 {
     /**
-     * Single source of truth for hardpoint category layout.
-     *
-     * Categories with a column are shown in the primary card grid. Categories
-     * marked collapsed are rendered in the secondary "Other hardpoints" group.
-     *
      * @var array<string, array{column?: positive-int, collapsed?: bool}>
      */
     private const array CATEGORIES = [
@@ -61,8 +53,6 @@ final class HardpointCategory
     ];
 
     /**
-     * Primary category labels - always visible, in display order.
-     *
      * @return list<string>
      */
     public static function primary(): array
@@ -75,10 +65,6 @@ final class HardpointCategory
     }
 
     /**
-     * Primary categories grouped into columns for the card layout.
-     *
-     * Each inner array is ordered top-to-bottom within its column.
-     *
      * @return array<int, list<string>>
      */
     public static function columns(): array
@@ -101,8 +87,6 @@ final class HardpointCategory
     }
 
     /**
-     * All configured category labels in display order.
-     *
      * @return list<string>
      */
     public static function all(): array

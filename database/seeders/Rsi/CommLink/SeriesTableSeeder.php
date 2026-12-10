@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class SeriesTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (DB::table('comm_link_series')->where('name', 'None')->exists()) {

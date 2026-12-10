@@ -336,9 +336,6 @@ class BlueprintController extends Controller
         return FilterCache::blueprintsKey($this->gameVersionCode() ?? $this->gameVersion()->code);
     }
 
-    /**
-     * Build base query with allowed filters for blueprint listing.
-     */
     private function buildIndexQuery(Request $request): QueryBuilder
     {
         return QueryBuilder::for(BlueprintData::class, $request)
@@ -359,8 +356,6 @@ class BlueprintController extends Controller
     }
 
     /**
-     * Normalize a uuid filter value into a de-duplicated list of trimmed, non-empty entries.
-     *
      * @return array<int, string>
      */
     private static function normalizeUuidList(mixed $value): array

@@ -16,8 +16,6 @@ class FactionStandingFactory extends Factory
     protected $model = FactionStanding::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

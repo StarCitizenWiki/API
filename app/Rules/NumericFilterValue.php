@@ -7,17 +7,6 @@ namespace App\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
-/**
- * Numeric filter value. Items are split on the query-builder delimiter;
- * each may carry one comparison operator. In integers-only mode, decimal
- * points and scientific notation are rejected because Postgres refuses
- * them on integer columns; float columns accept both. Integer values must also fit the constrained
- * column's range: Postgres rejects out-of-range literals at bind time with
- * an "integer out of range" error, which would surface as HTTP 500 instead
- * of a 422 validation failure. Array values (filter[x][]) are validated per
- * element; empty arrays pass because the filter callbacks ignore empty
- * filters.
- */
 class NumericFilterValue implements ValidationRule
 {
     private const OPERATORS = ['>=', '<=', '<>', '>', '<', '='];
@@ -77,9 +66,6 @@ class NumericFilterValue implements ValidationRule
     }
 
     /**
-     * Compare digit lengths instead of casting to float: values near the
-     * int8 bounds lose precision as floats and would pass the check.
-     *
      * @param  string  $item  integer digit string, optional sign, already checked by is_numeric
      */
     private function fitsIntegerColumn(string $item): bool

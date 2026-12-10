@@ -13,12 +13,6 @@ use Illuminate\Support\Collection;
 
 trait ResolvesGameVersion
 {
-    /**
-     * Get the resolved GameVersion for this request.
-     *
-     * The version is resolved once per request by ResolveGameVersion middleware
-     * and stored in request attributes for efficient access.
-     */
     protected function gameVersion(): GameVersion
     {
         $gameVersion = request()->attributes->get('game_version');
@@ -33,9 +27,6 @@ trait ResolvesGameVersion
         return $resolved;
     }
 
-    /**
-     * Get the game version code from the request (may be null for default).
-     */
     protected function gameVersionCode(): ?string
     {
         $code = request()->attributes->get('game_version_code');
@@ -50,15 +41,6 @@ trait ResolvesGameVersion
         return $code;
     }
 
-    /**
-     * Load an Item with data for the current game version.
-     *
-     * This method ensures the item is loaded with version-specific ItemData
-     * matching the request's resolved game version.
-     *
-     * @param  string  $uuid  The item UUID to load
-     * @return Item|null The item with loaded data, or null if not found
-     */
     protected function loadItemForVersion(string $uuid): ?Item
     {
         foreach (['eager_loaded_game_items', 'eager_loaded_port_items'] as $attribute) {
@@ -67,8 +49,6 @@ trait ResolvesGameVersion
             if ($eagerLoaded !== null && $eagerLoaded->has($uuid)) {
                 $cached = $eagerLoaded->get($uuid);
 
-                // Some caches store ItemData instances keyed by item UUID.
-                // Extract the underlying Item relation instead of returning the wrong type.
                 if ($cached instanceof ItemData) {
                     $cached->item->setRelation('data', collect([$cached]));
 
@@ -94,9 +74,6 @@ trait ResolvesGameVersion
     }
 
     /**
-     * Load ItemData for the current game version by item UUID.
-     *
-     * @param  string  $uuid  The item UUID to load
      * @return ItemData|null The item data with required relations, or null if not found
      */
     protected function loadItemDataForVersion(string $uuid): ?ItemData
@@ -117,9 +94,7 @@ trait ResolvesGameVersion
     }
 
     /**
-     * Eager load ItemData for multiple item UUIDs to prevent N+1 queries.
-     *
-     * @param  array<int, string>  $uuids  The item UUIDs to load
+     * @param  array<int, string>  $uuids
      * @return Collection<string, ItemData> Collection keyed by item UUID
      */
     protected function eagerLoadPortItemData(array $uuids): Collection
@@ -136,12 +111,6 @@ trait ResolvesGameVersion
             ->keyBy(fn (ItemData $itemData) => $itemData->item->uuid);
     }
 
-    /**
-     * Load a Vehicle with data for the current game version.
-     *
-     * @param  string  $uuid  The vehicle UUID to load
-     * @return Vehicle|null The vehicle with loaded data, or null if not found
-     */
     protected function loadVehicleForVersion(string $uuid): ?Vehicle
     {
         return Vehicle::query()
@@ -152,11 +121,6 @@ trait ResolvesGameVersion
             ->first();
     }
 
-    /**
-     * Apply version filtering to an Item query builder.
-     *
-     * Use this when you need to customize the query before execution.
-     */
     protected function scopeItemForVersion(Builder $query): Builder
     {
         return $query->withDataForVersion($this->gameVersionCode());

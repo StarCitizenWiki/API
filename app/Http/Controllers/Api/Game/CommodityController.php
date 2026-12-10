@@ -208,8 +208,6 @@ class CommodityController extends Controller
     }
 
     /**
-     * Eager loads shared by the commodity index endpoints.
-     *
      * @return array<string, mixed>
      */
     private function indexRelations(?string $versionCode): array

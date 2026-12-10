@@ -6,14 +6,6 @@ namespace App\Support\Items;
 
 use App\Enums\Game\ItemGrade;
 
-/**
- * Prepares view data for the {@see resources/views/components/items/hero.blade.php} component.
- *
- * Extracted from the component's inline @php block so the hero's derived data
- * (grade letters, icon mapping, badge assembly, variant state, portrait
- * detection, version-aware URLs) is unit-testable without going through a full
- * HTTP request.
- */
 final class ItemHeroViewData
 {
     public static function make(): self

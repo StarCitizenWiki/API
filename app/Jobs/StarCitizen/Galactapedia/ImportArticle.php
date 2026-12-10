@@ -31,9 +31,6 @@ class ImportArticle implements ShouldQueue
         Log::info(sprintf('Importing Galactapedia Article "%s"', $articleId));
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(GalactapediaClient $client): void
     {
         $result = $client->query(<<<'QUERY'
@@ -109,12 +106,6 @@ QUERY, [
         $this->updateCounts();
     }
 
-    /**
-     * Syncs all article templates
-     *
-     *
-     * @return array Changed templates
-     */
     private function syncTemplates(array $data): array
     {
         $ids = collect($data)
@@ -137,12 +128,6 @@ QUERY, [
         return $this->article->templates()->sync($ids);
     }
 
-    /**
-     * Syncs all article categories
-     *
-     *
-     * @return array Changed categories
-     */
     private function syncCategories(array $data): array
     {
         $ids = collect($data)
@@ -168,12 +153,6 @@ QUERY, [
         return $this->article->categories()->sync($ids);
     }
 
-    /**
-     * Syncs all article tags
-     *
-     *
-     * @return array Changed tags
-     */
     private function syncTags(array $data): array
     {
         $ids = collect($data)
@@ -199,12 +178,6 @@ QUERY, [
         return $this->article->tags()->sync($ids);
     }
 
-    /**
-     * Syncs all related articles
-     *
-     *
-     * @return array changed data
-     */
     private function syncRelatedArticles(array $data): array
     {
         $ids = collect($data)
@@ -234,10 +207,6 @@ QUERY, [
         $this->article->save();
     }
 
-    /**
-     * Checks if an article with a given title exists under multiple ids
-     * if so, older article will be disabled
-     */
     private function disableDuplicates(array $data): void
     {
         /** @var Article $article */

@@ -16,9 +16,6 @@ use Illuminate\Database\Eloquent\Collection;
 
 if (! function_exists('createFactionWithReputationLadder')) {
     /**
-     * Create a Faction with a reputation scope, standings, and ref.
-     * Shared by Web/MissionShowFactionTest and Api/Game/MissionShowFactionTest.
-     *
      * @return array{faction: Faction, scope: FactionScope, standings: Collection}
      */
     function createFactionWithReputationLadder(array $factionOverrides = []): array
@@ -56,9 +53,6 @@ if (! function_exists('createFactionWithReputationLadder')) {
 }
 
 if (! function_exists('createMissionWithFaction')) {
-    /**
-     * Create a Mission + MissionData linked to the given faction and game version.
-     */
     function createMissionWithFaction(GameVersion $version, Faction $faction, array $missionDataOverrides = []): MissionData
     {
         $mission = Mission::factory()->create();
@@ -71,10 +65,6 @@ if (! function_exists('createMissionWithFaction')) {
 }
 
 if (! function_exists('createRewardItem')) {
-    /**
-     * Create an Item + ItemData + MissionRewardGroup + attach to MissionData.
-     * Shared by Web/MissionRewardGroupsTest and Api/Game/MissionRewardGroupsTest.
-     */
     function createRewardItem(GameVersion $version, MissionData $missionData, string $uuid, string $name, int $groupIndex, ?float $weight = null, ?bool $ownerOnly = null, ?int $amount = null, ?bool $sendToHome = null): void
     {
         $item = Item::factory()->create([

@@ -146,8 +146,6 @@ it('freezes an existing slug even when reimporting would produce a cleaner one',
     $this->artisan('game:import-commodities')
         ->assertExitCode(Command::SUCCESS);
 
-    // A slug is immutable once assigned: a previously suffixed slug is kept
-    // rather than regenerated, so indexed URLs stay stable.
     expect(Commodity::query()->where('uuid', $uuid)->value('slug'))->toBe('aslarite-2');
 });
 

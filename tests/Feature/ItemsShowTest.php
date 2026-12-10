@@ -385,7 +385,6 @@ it('renders variant-heavy item with a flat colors axis', function (): void {
             'data' => [],
         ]);
 
-    // Create 4 variants sharing the base's size and grade -> by_color peers
     for ($i = 1; $i <= 4; $i++) {
         $variant = Item::factory()->create([
             'translation' => ['en' => "Variant {$i} description"],
@@ -444,11 +443,9 @@ it('renders variant-heavy item with a flat colors axis', function (): void {
 
     $relatedItemsCard = itemRelatedItemsCard($response);
 
-    // Single populated axis renders flat, no tabs
     expect($relatedItemsCard->count())->toBe(1)
         ->and($relatedItemsCard->filter('[role="tablist"]')->count())->toBe(0)
         ->and($relatedItemsCard->filter('[data-testid="item-related-axis-colors"]')->count())->toBe(1)
-        // Current item is the base, so all color peers link out
         ->and($relatedItemsCard->filter('[data-testid="item-related-axis-colors"] a')->count())->toBe(4)
         ->and($relatedItemsCard->filter('[data-testid="item-related-axis-colors"] span.opacity-60')->count())->toBe(0)
         ->and(itemShowCrawler($response)->filter('[data-testid="item-description-data-card"]')->count())->toBe(0)
@@ -486,7 +483,6 @@ it('tabs the related item axes when multiple are populated', function (): void {
             'data' => [],
         ]);
 
-    // Same grade, other size -> by_size
     $sizeItem = Item::factory()->create();
 
     $sizeItemData = ItemData::factory()
@@ -503,7 +499,6 @@ it('tabs the related item axes when multiple are populated', function (): void {
             'data' => [],
         ]);
 
-    // Same size and grade -> by_color
     $colorItem = Item::factory()->create();
 
     $colorItemData = ItemData::factory()
@@ -539,7 +534,6 @@ it('tabs the related item axes when multiple are populated', function (): void {
         ]);
     }
 
-    // Same classification, manufacturer and size at another grade -> by_grade
     $gradeItem = Item::factory()->create();
 
     $gradeItemData = ItemData::factory()
@@ -569,7 +563,6 @@ it('tabs the related item axes when multiple are populated', function (): void {
 
     $card = itemRelatedItemsCard($response);
 
-    // Three populated axes render as tabs, first one active
     expect($card->filter('[role="tablist"]')->count())->toBe(1)
         ->and($card->filter('input[role="tab"]')->count())->toBe(3)
         ->and($card->filter('input[role="tab"]:checked')->count())->toBe(1)
@@ -578,7 +571,6 @@ it('tabs the related item axes when multiple are populated', function (): void {
         ->and($card->filter('[data-testid="item-related-axis-grades"]')->count())->toBe(1)
         ->and($card->filter('[data-testid="item-related-axis-colors"]')->count())->toBe(1);
 
-    // Sizes: self spliced in greyed (size 2), peer links out (size 3)
     $sizesPanel = $card->filter('[data-testid="item-related-axis-sizes"]');
 
     expect($sizesPanel->filter('li')->count())->toBe(2)
@@ -586,7 +578,6 @@ it('tabs the related item axes when multiple are populated', function (): void {
         ->and($sizesPanel->filter('a')->text())->toContain('Frost Cooler XL')
         ->and($sizesPanel->filter('li')->eq(0)->text())->toContain('Frost Cooler');
 
-    // Grades: ladder includes own rung greyed ('A'), peer at 'B'
     $gradesPanel = $card->filter('[data-testid="item-related-axis-grades"]');
 
     expect($gradesPanel->filter('li')->count())->toBe(2)
@@ -595,7 +586,6 @@ it('tabs the related item axes when multiple are populated', function (): void {
         ->and($gradesPanel->filter('li')->eq(0)->text())->toContain('Frost Cooler')
         ->and(trim($gradesPanel->filter('li')->eq(1)->filter('span.text-subtle')->text()))->toBe('B');
 
-    // Colors: colorway chips labeled by variant name
     $colorsPanel = $card->filter('[data-testid="item-related-axis-colors"]');
 
     expect($colorsPanel->filter('a')->count())->toBe(1)
@@ -939,12 +929,9 @@ it('shows cargo size row when cargo dimension is available', function (): void {
     $quickFacts = itemQuickFacts($response);
 
     expect($quickFacts->count())->toBe(1)
-        // True 3D dimensions shown as value
         ->and($quickFacts->text())->toContain('0.466 × 0.458 × 0.354m')
-        // UI dimensions as title
         ->and($quickFacts->filter('span[title]')->count())->toBe(1)
         ->and($quickFacts->filter('span[title]')->attr('title'))->toBe('UI: 0.75 × 0.75 × 0.75m')
-        // Cargo size shown as separate row
         ->and($quickFacts->text())->toContain('0.3 × 0.24 × 0.34m')
         ->and($quickFacts->text())->toContain('Cargo Size');
 });

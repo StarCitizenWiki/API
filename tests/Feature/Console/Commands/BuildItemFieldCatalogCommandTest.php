@@ -155,14 +155,10 @@ YAML);
     $fields = json_decode(File::get($outputPath), true, flags: JSON_THROW_ON_ERROR);
     $byField = collect($fields)->keyBy('field');
 
-    // The synthetic `description.en_EN` sibling is columnable so the column
-    // builder can offer the localized text as a selectable column.
     expect($byField)->toHaveKey('description.en_EN')
         ->and($byField['description.en_EN']['columnable'])->toBeTrue()
         ->and($byField['description.en_EN']['array'])->toBeFalse()
         ->and($byField['description.en_EN']['title'])->toBe('Description (en_EN)')
-        // The original `description` field is preserved (still non-columnable,
-        // matching the underlying oneOf shape).
         ->and($byField)->toHaveKey('description')
         ->and($byField['description']['columnable'])->toBeFalse();
 
@@ -217,9 +213,6 @@ YAML);
     $fields = json_decode(File::get($outputPath), true, flags: JSON_THROW_ON_ERROR);
     $byField = collect($fields)->keyBy('field');
 
-    // Fields reached through the deprecated `clothing` ref are skipped entirely
-    // (no path pollution / no rename). The path `suit_armor.slot` is reached
-    // directly through the live `suit_armor` property on game_item.
     expect($byField)->not->toHaveKey('clothing.slot')
         ->and($byField)->toHaveKey('suit_armor.slot')
         ->and($byField['suit_armor.slot']['schemas'])->toContain('suit_armor')

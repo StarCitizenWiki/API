@@ -9,12 +9,6 @@ use App\Models\StarCitizen\ShipMatrix\Vehicle\Size as ShipSize;
 use App\Models\StarCitizen\ShipMatrix\Vehicle\Type as ShipType;
 
 if (! function_exists('createShipMatrixReferenceData')) {
-    /**
-     * Seeds the five ShipMatrix reference rows (ProductionStatus, ProductionNote,
-     * Size, Type, Manufacturer) shared by BackfillShipmatrixIdsTest and
-     * VehicleMatchingServiceTest. Binds them on the test case under canonical
-     * property names so individual tests can reference $this->productionStatus etc.
-     */
     function createShipMatrixReferenceData(): void
     {
         $test = test();

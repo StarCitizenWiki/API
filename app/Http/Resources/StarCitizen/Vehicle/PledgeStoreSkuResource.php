@@ -9,8 +9,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Maps a pledge-store SKU to the shared {@see vehicle_sku} schema.
- *
  * @mixin PledgeStoreSku
  */
 class PledgeStoreSkuResource extends JsonResource

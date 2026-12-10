@@ -15,7 +15,6 @@ use OpenApi\Attributes as OA;
     title: 'Item Dimension',
     description: 'Dimensions of an item, sourced from InventoryOccupancy in the item definition.',
     properties: [
-        // Deprecated
         new OA\Property(
             property: 'width',
             description: 'Deprecated: Use dimensions, cargo_dimension, or ui_dimension instead. Width in meters, either from UIDimensions or Dimensions.',
@@ -64,7 +63,6 @@ use OpenApi\Attributes as OA;
             nullable: true,
         ),
 
-        // Deprecated conditional block
         new OA\Property(
             property: 'true_dimension',
             description: 'Deprecated: Use dimensions instead. True 3D model dimensions in meters. Only present when UI values differ from the true dimensions.',
@@ -78,7 +76,6 @@ use OpenApi\Attributes as OA;
             deprecated: true,
         ),
 
-        // New dimension blocks
         new OA\Property(
             property: 'dimensions',
             ref: '#/components/schemas/item_dimension_block',
@@ -124,11 +121,9 @@ class ItemDimensionResource extends AbstractBaseResource
         $sumDim = Arr::get($dimensions, 'Width', 0) + Arr::get($dimensions, 'Height', 0) + Arr::get($dimensions, 'Length', 0);
         $sumUiDim = Arr::get($uiDimensions, 'Width', 0) + Arr::get($uiDimensions, 'Height', 0) + Arr::get($uiDimensions, 'Length', 0);
 
-        // Legacy: prefer UIDimensions when they differ from true Dimensions
         $dim = $uiDimensions && $sumDim !== $sumUiDim ? $uiDimensions : $dimensions;
 
         return [
-            // Deprecated flat fields (backwards compat)
             'width' => Arr::get($dim, 'Width'),
             'height' => Arr::get($dim, 'Height'),
             'length' => Arr::get($dim, 'Length'),
@@ -137,12 +132,10 @@ class ItemDimensionResource extends AbstractBaseResource
             'volume_converted' => $this->extractFromStdItem($this->resource, 'InventoryOccupancy.Volume.SCUConverted'),
             'volume_converted_unit' => $this->extractFromStdItem($this->resource, 'InventoryOccupancy.Volume.Unit'),
 
-            // Deprecated conditional block (backwards compat)
             $this->mergeWhen($uiDimensions && $sumDim !== $sumUiDim, [
                 'true_dimension' => $this->formatBlock($dimensions),
             ]),
 
-            // New dimension blocks
             $this->mergeWhen($dimensions !== null, [
                 'dimensions' => $this->formatBlock($dimensions),
             ]),

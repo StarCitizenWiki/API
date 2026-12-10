@@ -409,12 +409,11 @@ it('handles missing ship-matrix relationships gracefully', function () {
         'uuid' => '77777777-7777-7777-7777-777777777777',
     ]);
 
-    // Create with non-existent shipmatrix_id
     VehicleData::query()->create([
         'vehicle_id' => $vehicle->id,
         'game_version_id' => $this->gameVersion->id,
         'manufacturer_id' => $this->gameManufacturer->id,
-        'shipmatrix_id' => 999999, // Non-existent ID
+        'shipmatrix_id' => 999999,
         'name' => 'Missing Matrix',
         'class_name' => 'Missing_Matrix',
         'data' => ['test' => 'data'],
@@ -440,7 +439,6 @@ it('includes skus when present', function () {
         'size_id' => $this->shipSize->id,
     ]);
 
-    // Create SKUs
     $shipMatrixVehicle->skus()->create([
         'cig_id' => 1,
         'title' => 'Avenger Titan - IAE 2953',
@@ -484,7 +482,6 @@ it('merges upgrade-api and pledge-store skus with a source discriminator', funct
         'size_id' => $this->shipSize->id,
     ]);
 
-    // Upgrade-API SKU (existing flow)
     $shipMatrixVehicle->skus()->create([
         'cig_id' => 1001,
         'title' => 'Standard Edition',
@@ -492,7 +489,6 @@ it('merges upgrade-api and pledge-store skus with a source discriminator', funct
         'price' => 110,
     ]);
 
-    // Pledge-store SKU linked via the join table
     $pledgeSku = PledgeStoreSku::factory()->create([
         'cig_id' => 2002,
         'name' => 'Merged SKU Ship',
@@ -526,7 +522,6 @@ it('merges upgrade-api and pledge-store skus with a source discriminator', funct
 
     $skus = collect($response->json('data.skus'))->keyBy('source');
 
-    // Upgrade-API SKU keeps the legacy minimal shape, pledge-only fields null.
     expect($skus->get('upgrade_api'))->toMatchArray([
         'source' => 'upgrade_api',
         'cig_id' => 1001,
@@ -539,7 +534,6 @@ it('merges upgrade-api and pledge-store skus with a source discriminator', funct
         'is_package' => null,
     ]);
 
-    // Pledge-store SKU converts cents to whole dollars and exposes the URL.
     expect($skus->get('pledge_store'))->toMatchArray([
         'source' => 'pledge_store',
         'cig_id' => 2002,

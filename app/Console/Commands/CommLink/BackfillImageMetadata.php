@@ -11,8 +11,6 @@ use Illuminate\Console\Command;
 class BackfillImageMetadata extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'comm-link:backfill-image-metadata
@@ -20,8 +18,6 @@ class BackfillImageMetadata extends Command
         {--queue=default : Queue name for metadata jobs}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Dispatch comm-link image metadata jobs.';

@@ -9,7 +9,6 @@
             <h2 class="text-lg font-semibold tracking-tight">Overview</h2>
 
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {{-- Total Users --}}
                 <a href="{{ route('admin.users.index') }}" class="card card-border bg-base-100 shadow transition hover:shadow-md" data-testid="admin-dashboard-users-card">
                     <div class="card-body p-5">
                         <div class="stat">
@@ -20,7 +19,6 @@
                     </div>
                 </a>
 
-                {{-- Total Queued Jobs --}}
                 <div class="card card-border bg-base-100 shadow" data-testid="admin-dashboard-jobs-card">
                     <div class="card-body p-5">
                         <div class="stat">
@@ -35,7 +33,6 @@
                     </div>
                 </div>
 
-                {{-- Total Failed Jobs --}}
                 <a href="{{ route('admin.jobs.index') }}" class="card card-border bg-base-100 shadow transition hover:shadow-md" data-testid="admin-dashboard-failed-jobs-card">
                     <div class="card-body p-5">
                         <div class="stat">

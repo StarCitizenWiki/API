@@ -2,11 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * Vehicle JSON sortField mappings.
- *
- * Maps sort keys to JSONB paths for PostgreSQL sorting.
- */
 return [
     'Cooling.GenerationSegments' => ['path' => 'Cooling.GenerationSegments', 'cast' => 'numeric'],
     'Cooling.UsageShieldsPct' => ['path' => 'Cooling.UsageShieldsPct', 'cast' => 'numeric'],

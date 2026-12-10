@@ -1,9 +1,3 @@
-/**
- * Alpine component for the blueprint detail quality-tuning UI.
- *
- * Replaces the inline initDetailTuning() script (~433 lines).
- * Reads config from the #blueprint-show-data JSON payload.
- */
 export function blueprintTuning() {
     return {
         aspects: [],
@@ -12,8 +6,6 @@ export function blueprintTuning() {
         summaryProperties: [],
         hasInteractiveAspects: false,
         selectionGroups: [],
-
-        // --- Init ---
 
         init() {
             const el = document.getElementById("blueprint-show-data");
@@ -30,7 +22,6 @@ export function blueprintTuning() {
                 this.qualityByAspect = this.aspects.map((a) => num(a?.initial_quality, 500));
                 this.selectedByAspect = this.aspects.map((a) => a?.is_selected !== false);
 
-                // Build selection groups
                 const groupMap = {};
                 this.aspects.forEach((aspect, i) => {
                     const sg = aspect?.selection_group;
@@ -51,11 +42,8 @@ export function blueprintTuning() {
                 });
                 this.selectionGroups = Object.values(groupMap);
             } catch (e) {
-                // no tuning data
             }
         },
-
-        // --- Aspect quality ---
 
         setQuality(index, value) {
             const aspect = this.aspects[index];
@@ -70,8 +58,6 @@ export function blueprintTuning() {
             if (!aspect) return;
             this.qualityByAspect.splice(index, 1, num(aspect.initial_quality, 500));
         },
-
-        // --- Aspect selection ---
 
         canToggleOn(aspectIndex) {
             const groupKey = str(this.aspects[aspectIndex]?.selection_group?.key);
@@ -88,8 +74,6 @@ export function blueprintTuning() {
             if (!this.selectedByAspect[index] && !this.canToggleOn(index)) return;
             this.selectedByAspect.splice(index, 1, !this.selectedByAspect[index]);
         },
-
-        // --- Aspect display ---
 
         getQualityDisplay(index) {
             return this.selectedByAspect[index] ? String(this.qualityByAspect[index]) : "Off";
@@ -129,16 +113,12 @@ export function blueprintTuning() {
                 : "btn btn-outline btn-primary btn-xs border-primary/40 bg-base-100 text-primary transition-colors hover:bg-primary/10";
         },
 
-        // --- Modifier interpolation ---
-
         interpolateModifier(modifier, quality) {
-            // Use value_segments if available
             const segments = modifier?.value_segments;
             if (Array.isArray(segments) && segments.length > 0) {
                 return this.interpolateSegments(segments, quality);
             }
 
-            // Fallback to simple linear interpolation from quality_range/modifier_range
             const qualityMin = num(modifier?.quality_range?.min, 0);
             const qualityMax = num(modifier?.quality_range?.max, 1000);
             const atMin = num(modifier?.modifier_range?.at_min_quality, 1);
@@ -149,11 +129,6 @@ export function blueprintTuning() {
             return atMin + (atMax - atMin) * ratio;
         },
 
-        /**
-         * Find the correct segment and linearly interpolate within it.
-         * Segments are ordered by quality. Quality values outside the
-         * segment range clamp to the nearest segment boundary.
-         */
         interpolateSegments(segments, quality) {
             let segment = segments[0];
             let lastBelow = null;
@@ -177,7 +152,6 @@ export function blueprintTuning() {
                 }
             }
 
-            // Gap between non-first segments: use the nearest lower segment
             if (segment === segments[0] && lastBelow !== null && quality > num(segments[0].quality_max, 1000)) {
                 segment = lastBelow;
             }
@@ -231,8 +205,6 @@ export function blueprintTuning() {
                 : { text: "text-error", card: "rounded-box border border-error/25 bg-error/10 px-2.5 py-2" };
         },
 
-        // --- Per-modifier display ---
-
         getModifierRelValue(aspectIndex, modifierIndex) {
             const aspect = this.aspects[aspectIndex];
             const modifier = aspect?.modifiers?.[modifierIndex];
@@ -271,8 +243,6 @@ export function blueprintTuning() {
             return "text-xs font-semibold tabular-nums " + this.toneClasses(modifier, rel).text;
         },
 
-        // --- Selection groups ---
-
         getGroupSelectedCount(groupKey) {
             const group = this.selectionGroups.find((g) => g.key === groupKey);
             if (!group) return 0;
@@ -307,8 +277,6 @@ export function blueprintTuning() {
                 return this.getGroupSelectedCount(group.key) === group.requiredCount;
             });
         },
-
-        // --- Aggregate summary ---
 
         getAggregateValues(key) {
             let baseline;
@@ -401,8 +369,6 @@ export function blueprintTuning() {
             return "text-sm font-semibold tabular-nums " + this.toneClasses(sp, rel).text;
         },
 
-        // --- BOM ---
-
         get bomHasSelected() {
             return this.selectedByAspect.some(Boolean);
         },
@@ -420,8 +386,6 @@ export function blueprintTuning() {
         },
     };
 }
-
-// --- Utility functions ---
 
 function num(value, fallback = 0) {
     const n = Number(value);

@@ -180,9 +180,6 @@ use OpenApi\Attributes as OA;
 )]
 class SuitArmorResource extends AbstractItemSpecificationResource
 {
-    /**
-     * Known garment type tokens
-     */
     private const array GARMENT_TYPE_TOKENS = [
         'trenchcoat',
         'jumpsuit',
@@ -323,12 +320,6 @@ class SuitArmorResource extends AbstractItemSpecificationResource
         };
     }
 
-    /**
-     * Parse the specific garment type from the SC class_name.
-     *
-     * WIP pattern:
-     *   {manufacturer}[_{subcategory}]_{garment_type}_{set}_{texture}_{color}[_{special}]
-     */
     private function deriveGarmentType(): ?string
     {
         $class_name = $this->resource->class_name ?? Arr::get($this->resource, 'class_name');

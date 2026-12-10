@@ -110,9 +110,6 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
-    /**
-     * Recursively collect all directories under the given folder.
-     */
     protected function allMigrationDirectories(string $dir): array
     {
         $dirs = [$dir];

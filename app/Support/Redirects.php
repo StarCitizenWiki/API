@@ -23,8 +23,6 @@ class Redirects
     }
 
     /**
-     * Redirect a legacy cig_id based route to its code based show route
-     *
      * @param  class-string<Model>  $model
      */
     public static function legacyCigId(Request $request, string $id, string $model, string $routeName): RedirectResponse

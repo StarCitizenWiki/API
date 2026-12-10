@@ -51,8 +51,8 @@ class TemperatureResistanceResource extends AbstractBaseResource
         return [
             'min' => Arr::get($this, 'Minimum'),
             'max' => Arr::get($this, 'Maximum'),
-            'minimum' => Arr::get($this, 'Minimum'),  // deprecated: use min
-            'maximum' => Arr::get($this, 'Maximum'),  // deprecated: use max
+            'minimum' => Arr::get($this, 'Minimum'),
+            'maximum' => Arr::get($this, 'Maximum'),
         ];
     }
 }

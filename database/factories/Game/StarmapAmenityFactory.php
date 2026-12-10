@@ -15,8 +15,6 @@ class StarmapAmenityFactory extends Factory
     protected $model = StarmapAmenity::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

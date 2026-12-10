@@ -2,16 +2,6 @@
 
 declare(strict_types=1);
 
-/**
- * Static naming violation scanner for Game API resources.
- *
- * Scans resource source files via regex: no DB, no factories, no HTTP.
- * Only checks output keys (left side of => in toArray), not source data keys.
- */
-
-/**
- * Collect all PHP files in the Game resource directory (excluding Concerns).
- */
 function namingResourceFiles(): array
 {
     $dir = dirname(__DIR__, 4).'/app/Http/Resources/Game';
@@ -52,7 +42,6 @@ function namingExtractOutputKeys(string $filePath): array
     foreach ($lines as $lineNum => $line) {
         $lineIndex = $lineNum + 1;
 
-        // Track whether we're inside a toArray() method
         if (preg_match('/function\s+toArray\s*\(/', $line)) {
             $inToArray = true;
             $depth = 0;
@@ -62,7 +51,6 @@ function namingExtractOutputKeys(string $filePath): array
             continue;
         }
 
-        // Track brace depth to know when toArray ends
         $depth += substr_count($line, '{') - substr_count($line, '}');
 
         if ($depth <= 0 && preg_match('/}\s*$/', $line)) {
@@ -71,9 +59,7 @@ function namingExtractOutputKeys(string $filePath): array
             continue;
         }
 
-        // Match output keys: 'key_name' => in the return array
         if (preg_match("/^\s*'([a-zA-Z_][a-zA-Z0-9_]*)'\s*=>/", $line, $matches)) {
-            // Skip match arm patterns: check if 'match (' appears in preceding 15 lines
             $isMatchArm = false;
             for ($i = max(0, $lineNum - 15); $i < $lineNum; $i++) {
                 if (preg_match('/\bmatch\s*\(/', $lines[$i])) {
@@ -96,9 +82,6 @@ function namingExtractOutputKeys(string $filePath): array
     return $keys;
 }
 
-/**
- * Check if a key follows snake_case convention.
- */
 function namingIsSnakeCase(string $key): bool
 {
     return preg_match('/^[a-z][a-z0-9_]*$/', $key) === 1;

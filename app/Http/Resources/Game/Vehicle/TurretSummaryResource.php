@@ -81,10 +81,6 @@ class TurretSummaryResource extends AbstractBaseResource
 {
     use ResolvesGameVersion;
 
-    /**
-     * Memo for rawMounts(): declared as unset rather than null so null stays
-     * a valid (if unlikely) filtered result. See rawMounts().
-     */
     private array $rawMountsMemo;
 
     public function toArray(Request $request): array
@@ -139,10 +135,6 @@ class TurretSummaryResource extends AbstractBaseResource
     }
 
     /**
-     * Filtered mounts, memoized: toArray() pulls this via mountRows() once
-     * and via aggregateRawMountValues() up to four times (per aggregation
-     * key), so computing it once avoids four repeated Collection builds.
-     *
      * @return array<int, array<string, mixed>>
      */
     private function rawMounts(): array

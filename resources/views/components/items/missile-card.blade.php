@@ -18,7 +18,6 @@
 
     $sections = [];
 
-    // Info
     $infoRows = array_values(array_filter([
         ['label' => 'Signal Type', 'value' => $signalType],
         ['label' => 'Lock Range', 'value' => (data_get($targetLock, 'range_min') ?? data_get($targetLock, 'range_max')) !== null ? Format::range(data_get($targetLock, 'range_min'), data_get($targetLock, 'range_max'), 'm') : null],
@@ -32,7 +31,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $infoRows];
     }
 
-    // Target Lock
     $targetLockRows = array_values(array_filter([
         ['label' => 'Lock Angle', 'value' => data_get($targetLock, 'angle') !== null ? Format::valueWithUnit(data_get($targetLock, 'angle'), 'deg', 1) : null],
         ['label' => 'Tracking Signal Min', 'value' => $trackingSignalMin !== null ? Format::numberOrDash($trackingSignalMin, 2) : null],
@@ -47,7 +45,6 @@
         $sections[] = ['title' => 'Target Lock', 'rows' => $targetLockRows];
     }
 
-    // Damage
     $damageRows = array_values(array_filter(
         collect($damageMap)->map(fn (float|int|null $value, string $type): ?array => ($value !== null && $value > 0) ? ['label' => Str::headline($type), 'value' => Format::numberOrDash($value, 2)] : null)->values()->all(),
         static fn (?array $row): bool => $row !== null,
@@ -57,7 +54,6 @@
         $sections[] = ['title' => 'Damage', 'rows' => $damageRows];
     }
 
-    // Flight Performance
     $flightRows = array_values(array_filter([
         ['label' => 'Speed', 'value' => data_get($flight, 'speed') !== null ? Format::valueWithUnit(data_get($flight, 'speed'), 'm/s', 2) : null],
         ['label' => 'Max Lifetime', 'value' => data_get($flight, 'max_lifetime') !== null ? Format::valueWithUnit(data_get($flight, 'max_lifetime'), 's', 2) : null],
@@ -74,7 +70,6 @@
         $sections[] = ['title' => 'Flight Performance', 'rows' => $flightRows];
     }
 
-    // Explosion
     $explosionRadiusMin = data_get($explosion, 'radius_min');
     $explosionRadiusMax = data_get($explosion, 'radius_max');
     $explosionRows = array_values(array_filter([
@@ -90,7 +85,6 @@
         $sections[] = ['title' => 'Explosion', 'rows' => $explosionRows];
     }
 
-    // Delays
     $delaysRows = array_values(array_filter([
         ['label' => 'Ignite Time', 'value' => data_get($delays, 'ignite_time') !== null ? Format::valueWithUnit(data_get($delays, 'ignite_time'), 's', 2) : null],
         ['label' => 'Collision Delay Time', 'value' => data_get($delays, 'collision_delay_time') !== null ? Format::valueWithUnit(data_get($delays, 'collision_delay_time'), 's', 2) : null],

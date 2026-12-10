@@ -15,9 +15,6 @@ class VehicleData extends Model
     use HasFactory;
     use HasGameVersion;
 
-    /**
-     * Decode the JSON `data` blob once per instance and cache the result.
-     */
     private mixed $dataMemo = null;
 
     protected $table = 'game_vehicle_data';

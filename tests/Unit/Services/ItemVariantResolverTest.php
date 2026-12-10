@@ -30,19 +30,15 @@ function itemData(array $attributes = []): ItemData
 }
 
 /**
- * In-memory game_entity_tags parent map. 'tag-set' is the unique row named 'Set'.
- *
  * @return array<string, string|null>
  */
 function setTagParentMap(): array
 {
     return [
-        // Armor taxonomy root: FPS below Armor, 'Set' below FPS
         'tag-armor' => null,
         'tag-fps' => 'tag-armor',
         'tag-set' => 'tag-fps',
 
-        // Set subtree: product line tags under parents that live below 'Set'
         'tag-adp-mk4' => 'tag-clarke-defense',
         'tag-orc-mkx' => 'tag-clarke-defense',
         'tag-clarke-defense' => 'tag-set',
@@ -53,16 +49,13 @@ function setTagParentMap(): array
         'tag-truedef' => 'tag-virgil',
         'tag-virgil' => 'tag-set',
 
-        // Manufacturer subtree: never passes 'Set'
         'tag-rrs' => 'tag-manufacturer',
         'tag-manufacturer' => null,
 
-        // Category subtree
         'tag-sneakers' => 'tag-feet',
         'tag-feet' => 'tag-type',
         'tag-type' => null,
 
-        // Weapon attachment side chain: crosses FPS but never passes 'Set'
         'tag-supx' => 'tag-stabilizer',
         'tag-stabilizer' => 'tag-barrel',
         'tag-barrel' => 'tag-attachment',
@@ -180,7 +173,6 @@ describe('extractClassNamePrefix', function () {
             ->and(new ItemVariantResolver(1)->extractClassNamePrefix('MISL_S01_CS_FSKI_Spark'))->not->toBe(new ItemVariantResolver(1)->extractClassNamePrefix('MISL_S02_CS_FSKI_Tempest'));
     });
 
-    // Ship variant-part shapes carry no size segment: nothing keys them.
     it('yields no prefix for ship variant-part class names', function () {
         expect(new ItemVariantResolver(1)->extractClassNamePrefix('ARMR_AEGS_Avenger_Stalker'))->toBeNull()
             ->and(new ItemVariantResolver(1)->extractClassNamePrefix('HTNK_AEGS_Vanguard_Harbinger'))->toBeNull()
@@ -351,7 +343,6 @@ describe('shipLineKey', function () {
             ->toBe(['BEHR', 'lasercannon'])
             ->and(ItemVariantResolver::shipLineKey('BEHR_LaserCannon_S7', 'M9A Cannon'))
             ->toBe(['BEHR', 'lasercannon'])
-            // The Vanguard loadout spelling carries its own identity token.
             ->and(ItemVariantResolver::shipLineKey('BEHR_LaserCannon_VNG_S2', 'CVSA Cannon'))
             ->toBe(['BEHR|VNG', 'lasercannon']);
     });
@@ -359,7 +350,6 @@ describe('shipLineKey', function () {
     it('drops size segments and pod counts, keeps mount positions in the key', function () {
         expect(ItemVariantResolver::shipLineKey('MRCK_S10_RSI_Polaris_Torpedo_lb', 'RSI Polaris Torpedo Rack'))
             ->toBe(['MRCK|RSI|LB', 'polaristorpedo'])
-            // Per-mount factory spellings are their own lines, not mirrors.
             ->and(ItemVariantResolver::shipLineKey('MRCK_S10_RSI_Polaris_Torpedo_Left', 'ST-205 Missile Rack'))
             ->toBe(['MRCK|RSI', 'polaristorpedoleft'])
             ->and(ItemVariantResolver::shipLineKey('MRCK_S10_RSI_Polaris_Torpedo', 'ST-205 Missile Rack'))
@@ -370,8 +360,6 @@ describe('shipLineKey', function () {
     });
 
     it('matches maker codes case-insensitively', function () {
-        // The _2 spelling is the name=class data bug row; its class shape
-        // still keys the same line as the display-named twin.
         expect(ItemVariantResolver::shipLineKey('MISL_S09_CS_TALN_Argos_2', 'misl_s09_cs_taln_argos_2'))
             ->toBe(['MISL|TALN', 'argos']);
     });
@@ -383,13 +371,11 @@ describe('shipLineKey', function () {
             ->toBe(['MISL|TALN', 'calamity'])
             ->and(ItemVariantResolver::shipLineKey('MISL_S10_EM_BEHR_Executor', 'EX-T10-EM "Executor" Torpedo'))
             ->toBe(['MISL|BEHR', 'executor'])
-            // Ground spellings keep their own family token and stay apart.
             ->and(ItemVariantResolver::shipLineKey('GMISL_S05_EM_TALN_Reaper', 'Reaper V-G Missile'))
             ->toBe(['GMISL|TALN', 'reaper'])
             ->and(ItemVariantResolver::shipLineKey('Mining_Modules_Passive_FLTR_MK1', 'FLTR Module'))
             ->toBe(ItemVariantResolver::shipLineKey('Mining_Modules_Passive_FLTR_MK3', 'FLTR-XL Module'))
             ->toBe(['FLTR', 'miningmodulespassive'])
-            // Active modules are distinct products, not one edition ladder.
             ->and(ItemVariantResolver::shipLineKey('Mining_Modules_Active_Surge', 'Surge Module'))
             ->not->toBe(ItemVariantResolver::shipLineKey('Mining_Modules_Active_Brandt', 'Brandt Module'));
     });
@@ -406,7 +392,6 @@ describe('shipLineKey', function () {
     });
 
     it('never strips a marker without display-name corroboration', function () {
-        // A one-word name cannot corroborate the SL marker.
         expect(ItemVariantResolver::shipLineKey('COOL_JSPN_S00_CryoStarSL_SCItem', 'HEX'))
             ->toBe(['COOL|JSPN', 'cryostarsl']);
     });
@@ -417,12 +402,9 @@ describe('isCrossLaneArmorSpelling', function () {
         expect(ItemVariantResolver::isCrossLaneArmorSpelling('FPS.Armor.Helmet', 'ADP-mk4 Core Justified'))->toBeTrue()
             ->and(ItemVariantResolver::isCrossLaneArmorSpelling('FPS.Armor.Legs', 'ADP-mk4 Core Justified'))->toBeTrue()
             ->and(ItemVariantResolver::isCrossLaneArmorSpelling('FPS.Armor.Torso', 'ADP-mk4 Core Justified'))->toBeFalse()
-            // Stale DCP names and sibling models carry the lane slot.
             ->and(ItemVariantResolver::isCrossLaneArmorSpelling('FPS.Armor.Helmet', 'DCP Armor Helmet Hunter Camo'))->toBeFalse()
             ->and(ItemVariantResolver::isCrossLaneArmorSpelling('FPS.Armor.Arms', 'Ana Arms Endro'))->toBeFalse()
-            // Slot words must match on word boundaries.
             ->and(ItemVariantResolver::isCrossLaneArmorSpelling('FPS.Armor.Arms', 'CoreLock Arms'))->toBeFalse()
-            // Non-armor lanes and missing names stay untouched.
             ->and(ItemVariantResolver::isCrossLaneArmorSpelling('FPS.Weapon.Rifle', 'Core Arms'))->toBeFalse()
             ->and(ItemVariantResolver::isCrossLaneArmorSpelling('FPS.Armor.Helmet', null))->toBeFalse();
     });
@@ -539,9 +521,6 @@ describe('resolveSetNameFromEntityTags', function () {
     });
 
     it('resolves the set tag by majority when CIG leaves a member untagged', function () {
-        // cds_armor_heavy_helmet_03_01_01 carries a bare Set row where its
-        // 15 siblings carry the named ADP-mk4 tag; the group must not lose
-        // its set name to one gap.
         $group = [
             itemData(['name' => 'ADP-mk4 Helmet Woodland', 'data' => ['entity_tag_map' => [
                 ['tag' => 'tag-adp-mk4', 'name' => 'ADP-mk4'],
@@ -569,8 +548,6 @@ describe('resolveSetNameFromEntityTags', function () {
     });
 
     it('intersects on tag uuids rather than names', function () {
-        // Same tag name under two uuids; only one chain passes the 'Set' row.
-        // A name-keyed intersection would wrongly yield 'Venture'.
         $group = [
             itemData(['name' => 'Venture Arms Grey', 'data' => ['entity_tag_map' => [
                 ['tag' => 'tag-venture', 'name' => 'Venture'],
@@ -586,7 +563,6 @@ describe('resolveSetNameFromEntityTags', function () {
     });
 
     it('terminates on cyclic parent chains', function () {
-        // Left side wins on duplicate keys, so the overrides must come first
         $parentOf = [
             'tag-venture' => 'tag-loop-b',
             'tag-loop-a' => 'tag-venture',
@@ -649,10 +625,6 @@ describe('resolveSetNameFromEntityTags', function () {
     });
 
     it('resolves set name for armor set misclassified as manufacturer (Lynx)', function () {
-        // Regression: "Lynx" sits under the Manufacturer subtree in the tag
-        // data but is NOT a manufacturer - it's an armor set name. The actual
-        // manufacturer is KastakArms. KastakArms also qualifies via the taxonomy
-        // but its name never appears in a member name, so only "Lynx" survives.
         $group = [
             itemData(['name' => 'Lynx Legs', 'data' => ['entity_tag_map' => [
                 ['tag' => 'tag-light', 'name' => 'Light'],
@@ -680,8 +652,6 @@ describe('resolveSetNameFromEntityTags', function () {
     });
 
     it('resolves set name for TrueDef-Pro armor (TrueDef not a manufacturer)', function () {
-        // Regression: "TrueDef" sits under the Manufacturer subtree in the tag
-        // data but is NOT a manufacturer - it's Virgil's armor product line.
         $group = [
             itemData(['name' => 'TrueDef Legs Grey', 'data' => ['entity_tag_map' => [
                 ['tag' => 'tag-light', 'name' => 'Light'],
@@ -743,9 +713,6 @@ describe('naming helpers', function () {
     });
 
     it('labels mixed-model pools via the tag-anchored subfamily', function () {
-        // Antium shape: sibling models share one set tag; only names
-        // carrying the tag prefix shed it, and the slot word strips by
-        // majority inside that subfamily only.
         [, $map] = ItemVariantResolver::computeSetNameAndVariantNames(
             ['Bokto Arms', 'Ana Arms Endro', 'Antium Arms Sand', 'Antium Arms Storm', 'Antium Arms'],
             ['uuid' => 'base', 'name' => 'Bokto Arms'],
@@ -794,9 +761,6 @@ describe('naming helpers', function () {
     });
 
     it('strips only slot words from the majority pass', function () {
-        // Venture Arms shape: after the anchor and LCP strips the labels are
-        // single words except a paired modifier (Dark Red, Dark Green) --
-        // "Dark" must not become a fake majority and nuke the clean labels.
         [, $map] = ItemVariantResolver::computeSetNameAndVariantNames(
             ['Venture Arms', 'Venture Arms Red', 'Venture Arms Tan', 'Venture Arms Dark Red', 'Venture Arms Dark Green'],
             ['uuid' => 'base', 'name' => 'Venture Arms'],
@@ -817,8 +781,6 @@ describe('naming helpers', function () {
     });
 
     it('lets one data-bug spelling keep its full label', function () {
-        // ADP-mk4 helmet shape: a Core-named member and stale DCP names
-        // ride along; the Helmet word still strips for the majority.
         [, $map] = ItemVariantResolver::computeSetNameAndVariantNames(
             ['ADP-mk4 Helmet Red Alert', 'ADP-mk4 Helmet Righteous', 'ADP-mk4 Helmet Woodland', 'ADP-mk4 Core Justified', 'DCP Armor Helmet Hunter Camo'],
             ['uuid' => 'base', 'name' => 'ADP-mk4 Helmet Red Alert'],
@@ -883,8 +845,6 @@ describe('naming helpers', function () {
     });
 
     it('resolves hyphenated product line names as set name (Attrition)', function () {
-        // Regression: "Attrition-" was rejected because '-' wasn't treated as
-        // a word boundary. The LCP is "Attrition-" which should yield "Attrition".
         expect(ItemVariantResolver::deriveSetNameFromNames([
             'Attrition-1 Repeater',
             'Attrition-2 Repeater',
@@ -916,7 +876,6 @@ describe('naming helpers', function () {
     });
 
     it('rejects two-char hyphenated prefixes', function () {
-        // CF- and FL- are too short for a meaningful set name
         expect(ItemVariantResolver::deriveSetNameFromNames([
             'CF-117 Bulldog Repeater',
             'CF-227 Badger Repeater',

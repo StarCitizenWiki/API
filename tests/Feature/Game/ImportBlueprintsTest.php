@@ -19,11 +19,8 @@ it('busts the blueprint facet cache when importing new ingredients', function ()
         'is_default' => true,
     ]);
 
-    // Facets are only remembered forever in production; mirror that env so the
-    // prime below actually caches and the import must bust it.
     app()->instance('env', 'production');
 
-    // Prime the facet cache with the pre-import (empty) ingredient list.
     $this->getJson('/api/blueprints/filters')->assertSuccessful();
 
     $quantainium = Commodity::factory()->create(['uuid' => $quantainiumUuid = fake()->uuid(), 'name' => 'Quantainium']);

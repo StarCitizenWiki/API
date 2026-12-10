@@ -7,9 +7,6 @@ namespace App\Http\Resources\Rsi\CommLink\Image;
 use App\Http\Resources\Rsi\CommLink\CommLinkResource;
 use Illuminate\Http\Request;
 
-/**
- * Image Transformer
- */
 class ImageHashResource extends ImageResource
 {
     public function toArray(Request $request): array

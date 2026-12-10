@@ -98,13 +98,11 @@ it('fixes mismatched channels when --fix-mismatches is used', function () {
         'url' => 'https://robertsspaceindustries.com/en/comm-link/transmission/20040-Test',
     ]);
 
-    // Without --fix-mismatches: no change
     $this->artisan('comm-link:backfill-channel')
         ->assertSuccessful();
 
     expect(CommLink::where('cig_id', 20040)->first()->channel_id)->toBe($engineering->id);
 
-    // With --fix-mismatches: fixed
     $this->artisan('comm-link:backfill-channel --fix-mismatches')
         ->assertSuccessful();
 

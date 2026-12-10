@@ -48,9 +48,6 @@ This API is maintained by the Star Citizen Wiki community. Data is sourced from 
 )]
 abstract class Controller
 {
-    /**
-     * Tail shared by every deprecated POST search endpoint: marks the body meta and the Deprecated header in one place.
-     */
     protected function deprecatedSearchResponse(AnonymousResourceCollection $collection, array $meta = []): JsonResponse
     {
         return $collection
@@ -59,9 +56,6 @@ abstract class Controller
             ->header('Deprecated', 'true');
     }
 
-    /**
-     * Clean the name for query use.
-     */
     protected function cleanQueryName(string $name): string
     {
         return str_replace('_', ' ', urldecode($name));

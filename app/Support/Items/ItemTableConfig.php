@@ -10,8 +10,6 @@ use Illuminate\Support\Str;
 final class ItemTableConfig
 {
     /**
-     * Cached sorts configuration.
-     *
      * @var array<string, array{path: string, cast: string}>|null
      */
     private ?array $sortsConfig = null;
@@ -68,7 +66,6 @@ final class ItemTableConfig
             }
         }
 
-        // Only unset type column if it has a single value
         if ($type !== null && ! str_contains($type, ',')) {
             $columns = $this->removeColumns($columns, ['type']);
         }
@@ -205,10 +202,7 @@ final class ItemTableConfig
     }
 
     /**
-     * Find the index of the view button column
-     *
      * @param  array<int, array<string, mixed>>  $columns
-     * @return int|null Index of view button, or null if not found
      */
     private function findViewButtonIndex(array $columns): ?int
     {
@@ -216,12 +210,8 @@ final class ItemTableConfig
     }
 
     /**
-     * Insert columns at a specific position with view button protection
-     *
-     * @param  array<int, array<string, mixed>>  $columns  Base columns
-     * @param  array<int, array<string, mixed>>  $newColumns  Columns to insert
-     * @param  int|null  $insertAt  Position to insert (null = append)
-     * @param  bool  $protectViewButton  Whether to ensure view button stays last
+     * @param  array<int, array<string, mixed>>  $columns
+     * @param  array<int, array<string, mixed>>  $newColumns
      * @return array<int, array<string, mixed>>
      */
     private function insertColumnsAt(
@@ -244,7 +234,6 @@ final class ItemTableConfig
 
         $columnCount = count($columns);
 
-        // count from end
         if ($insertAt < 0) {
             $insertAt = max(0, $columnCount + $insertAt);
         }
@@ -271,8 +260,6 @@ final class ItemTableConfig
     }
 
     /**
-     * Move a column so it appears right before another target column.
-     *
      * @param  array<int, array<string, mixed>>  $columns
      * @return array<int, array<string, mixed>>
      */
@@ -297,8 +284,6 @@ final class ItemTableConfig
     }
 
     /**
-     * Get sorts configuration, cached for the request lifecycle.
-     *
      * @return array<string, array{path: string, cast: string}>
      */
     private function getSortsConfig(): array
@@ -311,14 +296,9 @@ final class ItemTableConfig
     }
 
     /**
-     * Enrich a single column with sortField from sorts configuration.
-     *
-     * Matches column 'field' to sort config key and adds 'sortField' from 'path'.
-     * Example: field='mass' -> sortField='Mass' (from sorts config)
-     *
-     * @param  array<string, mixed>  $column  Column definition
-     * @param  array<string, array{path: string, cast: string}>  $sortsConfig  Sorts configuration
-     * @return array<string, mixed> Enriched column
+     * @param  array<string, mixed>  $column
+     * @param  array<string, array{path: string, cast: string}>  $sortsConfig
+     * @return array<string, mixed>
      */
     private function enrichColumnSort(array $column, array $sortsConfig): array
     {
@@ -349,11 +329,9 @@ final class ItemTableConfig
     }
 
     /**
-     * Recursively enrich a column and its nested columns with sortField.
-     *
-     * @param  array<string, mixed>  $column  Column definition (may contain nested columns)
-     * @param  array<string, array{path: string, cast: string}>  $sortsConfig  Sorts configuration
-     * @return array<string, mixed> Enriched column
+     * @param  array<string, mixed>  $column
+     * @param  array<string, array{path: string, cast: string}>  $sortsConfig
+     * @return array<string, mixed>
      */
     private function enrichColumn(array $column, array $sortsConfig): array
     {

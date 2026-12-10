@@ -263,7 +263,6 @@ class VehicleController extends Controller
         FilterInput::validate($request, $this->filterInputRules());
 
         $query = $this->buildBaseQuery($request);
-        // hard limit number of returned vehicles for now
         $vehicles = $query->jsonPaginate(maxResults: 50);
         $this->preloadIndexResourceDependencies($this->paginatedVehicleCollection($vehicles));
 
@@ -371,10 +370,6 @@ class VehicleController extends Controller
                 ->first();
 
             if ($vehicleData === null || $vehicleData->vehicle === null) {
-                // The versioned 404 outranks the ShipMatrix fallback: a Vehicle with data in
-                // other versions must report those versions, not serve the unversioned matrix.
-                // Alias routes must only report versioned 404s for vehicles that carry data of the
-                // route's type, so a spaceship never surfaces through /ground-vehicles.
                 $vehicle = Vehicle::query()
                     ->whereHas('data', fn (Builder $dataQuery): Builder => $dataQuery->forVehicleType($vehicleType))
                     ->when(
@@ -447,7 +442,6 @@ class VehicleController extends Controller
 
             $this->buildPortItemMap($vehicleData);
         } catch (ModelNotFoundException) {
-            // Version-resolution failures inside the try have no data to report; plain 404.
             throw new NotFoundHttpException('No Vehicle with specified UUID or Name found.');
         }
 
@@ -707,9 +701,6 @@ class VehicleController extends Controller
         );
     }
 
-    /**
-     * Build base query with filters, sorts, and includes for vehicles.
-     */
     private function buildBaseQuery(Request $request): QueryBuilder
     {
         $versionCode = $this->gameVersionCode();
@@ -745,10 +736,6 @@ class VehicleController extends Controller
     /**
      * @return array<string, callable>
      */
-    /**
-     * Parent-level identifier match shared by the versioned lookup and the not-found fallback
-     * so both accept the same identifier forms (uuid, slug, display_name_slug).
-     */
     private function matchVehicleIdentifier(Builder $query, string $identifier, string $slug, bool $isUuid): Builder
     {
         if ($isUuid) {
@@ -758,10 +745,6 @@ class VehicleController extends Controller
         return $query->where(fn (Builder $q): Builder => $q->where('slug', $slug)->orWhere('display_name_slug', $slug));
     }
 
-    /**
-     * Data-level identifier match (class name or in-game name) shared by the versioned lookup
-     * and the not-found fallback so both accept the same identifier forms.
-     */
     private function matchVehicleDataIdentifier(Builder $query, string $identifier, string $original, string $boolean = 'and'): Builder
     {
         return $query->where(
@@ -802,12 +785,6 @@ class VehicleController extends Controller
     }
 
     /**
-     * Preload data used during VehicleResource collection rendering.
-     *
-     * Resource rendering must not call the database per vehicle. The index/search
-     * payload computes armor from the vehicle JSON and expands UEX prices, so load
-     * those dependencies once for the current page and store them on the request.
-     *
      * @param  Collection<int, VehicleData>  $vehicles
      */
     private function preloadIndexResourceDependencies(Collection $vehicles): void
@@ -881,9 +858,6 @@ class VehicleController extends Controller
         ];
     }
 
-    /**
-     * Query builder includes for vehicles.
-     */
     private function allowedIncludes(): array
     {
         return IncludeDefinition::toSpatieIncludes($this->includeDefinitions());
@@ -944,9 +918,7 @@ class VehicleController extends Controller
             AllowedFilter::exact('is_gravlev'),
             AllowedFilter::exact('is_spaceship'),
             AllowedFilter::exact('is_power_suit'),
-            AllowedFilter::callback('include_irrelevant', static function (Builder $query): void {
-                // noop
-            }),
+            AllowedFilter::callback('include_irrelevant', static function (Builder $query): void {}),
             AllowedFilter::custom('size', new IntegerExactFilter, 'game_vehicle_data.size'),
             AllowedFilter::custom('size_class', new IntegerExactFilter, 'game_vehicle_data.size'),
             AllowedFilter::operator('mass_total', FilterOperator::DYNAMIC),
@@ -981,9 +953,6 @@ class VehicleController extends Controller
         ];
     }
 
-    /**
-     * Allowed sorts for in-game vehicles, including JSON-backed fields.
-     */
     private function allowedSorts(): array
     {
         return array_merge(
@@ -1041,8 +1010,6 @@ class VehicleController extends Controller
     }
 
     /**
-     * Get JSON-backed sort fields from configuration.
-     *
      * @return array<AllowedSort>
      */
     private function allowedJsonSorts(): array
@@ -1052,7 +1019,6 @@ class VehicleController extends Controller
 
         foreach ($sortConfig as $config) {
             $allowedSorts[] = $this->jsonSort(
-                // Filter only by path in raw json
                 $config['path'],
                 $config['path'],
                 $config['cast'] ?? 'numeric'
@@ -1062,9 +1028,6 @@ class VehicleController extends Controller
         return $allowedSorts;
     }
 
-    /**
-     * Build UUID->Item lookup from loaded installedItems pivot for PortResource.
-     */
     private function buildPortItemMap(VehicleData $vehicleData): void
     {
         if (! $vehicleData->relationLoaded('installedItems')) {

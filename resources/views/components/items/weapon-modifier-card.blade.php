@@ -18,7 +18,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $headRows];
     }
 
-    // Base
     $base = data_get($weaponModifier, 'base', []);
     $baseRows = collect([
         ['key' => 'muzzle_flash', 'label' => 'Muzzle Flash', 'invert' => false],
@@ -45,7 +44,6 @@
         $sections[] = ['title' => 'Base', 'rows' => $baseRows];
     }
 
-    // Recoil
     $recoil = data_get($weaponModifier, 'recoil', []);
     $recoilRows = collect([
         ['key' => 'decay', 'label' => 'Decay', 'invert' => true],
@@ -66,7 +64,6 @@
         $sections[] = ['title' => 'Recoil', 'rows' => $recoilRows];
     }
 
-    // Spread
     $spread = data_get($weaponModifier, 'spread', []);
     $spreadRows = collect([
         ['key' => 'min', 'label' => 'Min Spread', 'invert' => false],
@@ -90,7 +87,6 @@
         $sections[] = ['title' => 'Spread', 'rows' => $spreadRows];
     }
 
-    // Aim
     $aim = data_get($weaponModifier, 'aim', []);
     $aimRows = [];
 
@@ -121,7 +117,6 @@
         $sections[] = ['title' => 'Aim', 'rows' => $aimRows];
     }
 
-    // Regen
     $regen = data_get($weaponModifier, 'regen', []);
     $regenRows = array_values(array_filter([
         ['label' => 'Power Ratio', 'value' => data_get($regen, 'power_ratio_multiplier') !== null ? Format::valueWithUnit(data_get($regen, 'power_ratio_multiplier'), '', 2) : null],
@@ -133,7 +128,6 @@
         $sections[] = ['title' => 'Regen', 'rows' => $regenRows];
     }
 
-    // Salvage
     $salvage = data_get($weaponModifier, 'salvage', []);
     $salvageRows = array_values(array_filter([
         ['label' => 'Salvage Speed', 'value' => data_get($salvage, 'salvage_speed_multiplier') !== null ? Format::valueWithUnit(data_get($salvage, 'salvage_speed_multiplier'), '', 2) : null],
@@ -145,7 +139,6 @@
         $sections[] = ['title' => 'Salvage', 'rows' => $salvageRows];
     }
 
-    // Zeroing
     $zeroing = data_get($weaponModifier, 'zeroing', []);
     $zeroingRows = array_values(array_filter([
         ['label' => 'Default Range', 'value' => data_get($zeroing, 'default_range') !== null ? Format::valueWithUnit(data_get($zeroing, 'default_range'), 'm', 2) : null],

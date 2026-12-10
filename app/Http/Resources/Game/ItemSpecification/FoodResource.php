@@ -219,8 +219,6 @@ class FoodResource extends AbstractItemSpecificationResource
     }
 
     /**
-     * Map consumable resource effects from stdItem.{type}.ResourceEffects.
-     *
      * @return list<array{consumable_resource_type: ?string, per_micro_scu: ?float, total: ?float}>|null
      */
     private function mapResourceEffects(array $food): ?array
@@ -239,8 +237,6 @@ class FoodResource extends AbstractItemSpecificationResource
     }
 
     /**
-     * Map gas emission effects from stdItem.{type}.GasEffects.
-     *
      * @return list<array{gas: ?string, mass: ?float}>|null
      */
     private function mapGasEffects(array $food): ?array

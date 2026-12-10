@@ -221,7 +221,6 @@ class CommodityIndexResource extends AbstractBaseResource
     {
         $flatPairs = $this->flattenLocationPairs($resourceDataCollection);
 
-        // Group by location key
         $groups = [];
         foreach ($flatPairs as $pair) {
             if (Str::isUuid($pair['locationData']->name)) {
@@ -237,7 +236,6 @@ class CommodityIndexResource extends AbstractBaseResource
             $designation = $firstLocationData->designation;
             $displayName = $designation !== null ? "{$designation}: {$firstLocationData->name}" : $firstLocationData->name;
 
-            // Inner group by group_name
             $innerGroups = [];
             foreach ($pairs as $pair) {
                 $innerGroups[$pair['resourceLocation']->group_name][] = $pair;

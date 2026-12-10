@@ -9,22 +9,15 @@ use Illuminate\Console\Command;
 class TranslateSystems extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'starmap:translate-systems';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Translate all Starsystems using DeepL';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $this->info('Dispatching Systems Translation');

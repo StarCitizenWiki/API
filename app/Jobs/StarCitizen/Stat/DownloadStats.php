@@ -37,9 +37,6 @@ class DownloadStats implements ShouldQueue
         $this->year = $year ?? $this->inferYear($this->statFileName);
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(RsiDownloadClient $client): void
     {
         Log::info('Starting Stats Download Job.');

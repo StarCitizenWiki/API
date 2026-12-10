@@ -12,9 +12,6 @@ use function Laravel\Prompts\select;
 
 trait PromptsForGameVersion
 {
-    /**
-     * Prompt for the missing {version} argument shared by game data imports.
-     */
     protected function promptForMissingArgumentsUsing(): array
     {
         return [
@@ -22,9 +19,6 @@ trait PromptsForGameVersion
         ];
     }
 
-    /**
-     * Prompt for a game version code, or null when no versions exist.
-     */
     protected function promptForGameVersionCode(): ?string
     {
         $options = GameVersion::query()
@@ -72,11 +66,6 @@ trait PromptsForGameVersion
         return $gameVersion;
     }
 
-    /**
-     * Read and decode a JSON payload from a scunpacked storage disk.
-     *
-     * @param  GameVersion|string  $disk  GameVersion model or storage disk name
-     */
     protected function readScunpackedJson(GameVersion|string $disk, string $path): ?array
     {
         $diskName = $disk instanceof GameVersion ? $disk->getStorageDiskName() : $disk;

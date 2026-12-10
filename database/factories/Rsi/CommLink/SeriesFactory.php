@@ -15,8 +15,6 @@ class SeriesFactory extends Factory
     protected $model = Series::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

@@ -100,7 +100,6 @@ class ImportResources extends Command implements PromptsForMissingInput
             $imported++;
         }
 
-        // Commodity facets join resource data written above; the forever cache must be invalidated.
         FilterCache::bust(FilterCache::NAMESPACE_COMMODITIES);
 
         $this->info(sprintf(

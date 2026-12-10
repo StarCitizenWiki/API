@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class CategoryTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (DB::table('comm_link_categories')->where('name', 'Undefined')->exists()) {

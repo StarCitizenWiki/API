@@ -13,20 +13,11 @@ abstract class AbstractItemSpecificationResource extends AbstractBaseResource
 {
     use ExtractsJsonData;
 
-    /**
-     * Resolve this resource's specification data once, handling array or object storage.
-     */
     protected function specificationData(): array
     {
         return $this->parseSpecificationData($this->resource['data'] ?? $this->resource->data ?? null);
     }
 
-    /**
-     * Parse specification data that may be an array or object into an array.
-     *
-     * Handles the common pattern where specification data can be stored
-     * as either array or object format.
-     */
     protected function parseSpecificationData(mixed $data): array
     {
         if ($data === null) {
@@ -55,13 +46,6 @@ abstract class AbstractItemSpecificationResource extends AbstractBaseResource
         return is_array($stdItem) ? $stdItem : [];
     }
 
-    /**
-     * Build standardized damage array from damage data.
-     *
-     * Transforms damage data into the expected API format with
-     * physical, energy, distortion, thermal, biochemical, and stun values.
-     * Filters out damage types with zero values.
-     */
     protected function buildDamageArray(array $damageData, ?string $typePrefix = null): array
     {
         $damages = [];
@@ -81,9 +65,6 @@ abstract class AbstractItemSpecificationResource extends AbstractBaseResource
         return $damages;
     }
 
-    /**
-     * Calculate total damage from damage data array.
-     */
     protected function calculateTotalDamage(array $damageData): float
     {
         $total = 0;

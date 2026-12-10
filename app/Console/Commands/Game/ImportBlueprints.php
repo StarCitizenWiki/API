@@ -20,22 +20,15 @@ class ImportBlueprints extends Command implements PromptsForMissingInput
     use PromptsForGameVersion;
 
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'game:import-blueprints {version : Game version code to import} {--path=blueprints.json : Relative path to the blueprints JSON file on the scunpacked disk}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Import game blueprints for a specific game version';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $path = (string) $this->option('path');
@@ -132,7 +125,6 @@ class ImportBlueprints extends Command implements PromptsForMissingInput
             $imported++;
         }
 
-        // Blueprint facets (ingredient lists) are cached forever; the import must invalidate them.
         FilterCache::bust(FilterCache::NAMESPACE_BLUEPRINTS);
 
         $this->info(sprintf(

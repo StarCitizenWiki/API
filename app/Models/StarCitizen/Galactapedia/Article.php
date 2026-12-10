@@ -54,10 +54,8 @@ class Article extends Model
             $translation
         );
 
-        // Fix heading
         $translation = preg_replace('/^(#+)\s+?(\w)/', '$1 $2', $translation);
 
-        // Fix ticks
         $translation = str_replace(['“', '”'], '"', $translation);
         $translation = str_replace(self::$ticks, '\'', $translation);
 
@@ -78,9 +76,6 @@ class Article extends Model
         return self::normalizeContent($this->title);
     }
 
-    /**
-     * Creates a link to the rsi galactapedia
-     */
     public function getUrlAttribute(): string
     {
         return sprintf(
@@ -91,9 +86,6 @@ class Article extends Model
         );
     }
 
-    /**
-     * Categories of the article
-     */
     public function categories(): BelongsToMany
     {
         return $this->belongsToMany(
@@ -104,9 +96,6 @@ class Article extends Model
         );
     }
 
-    /**
-     * Tags of the article
-     */
     public function tags(): BelongsToMany
     {
         return $this->belongsToMany(
@@ -117,9 +106,6 @@ class Article extends Model
         );
     }
 
-    /**
-     * Article properties
-     */
     public function properties(): HasMany
     {
         return $this->hasMany(
@@ -127,9 +113,6 @@ class Article extends Model
         );
     }
 
-    /**
-     * Related articles
-     */
     public function related(): BelongsToMany
     {
         return $this->belongsToMany(
@@ -140,9 +123,6 @@ class Article extends Model
         );
     }
 
-    /**
-     * GraphQL Templates associated with this article
-     */
     public function templates(): BelongsToMany
     {
         return $this->belongsToMany(

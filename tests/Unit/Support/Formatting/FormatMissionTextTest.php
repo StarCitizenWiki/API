@@ -29,7 +29,6 @@ describe('description', function (): void {
     it('collapses duplicate newlines', function (): void {
         $result = FormatMissionText::description("Line one\n\n\nLine two");
 
-        // After collapsing, there should be only one newline -> one <br>
         expect(substr_count($result, '<br'))->toBe(1);
     });
 
@@ -64,7 +63,6 @@ describe('description', function (): void {
         $malicious = '<span class="text-secondary font-mono">injected</span>';
         $result = FormatMissionText::description($malicious);
 
-        // The raw span should be escaped, not preserved
         expect($result)->toContain('&lt;span')
             ->and($result)->not->toContain('<span class="text-secondary font-mono">injected</span>');
     });
@@ -74,9 +72,7 @@ describe('description', function (): void {
 
         $result = FormatMissionText::description($input);
 
-        // The fake span should be escaped
         expect($result)->toContain('&lt;span class=&quot;text-secondary font-mono&quot;&gt;fake&lt;/span&gt;');
-        // The real EM4 span should be preserved
         expect($result)->toContain('<span class="mission-token">real</span>');
     });
 

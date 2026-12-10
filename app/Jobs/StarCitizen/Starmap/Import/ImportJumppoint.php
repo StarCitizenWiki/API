@@ -12,9 +12,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Collection;
 
-/**
- * Class ParseJumppoint
- */
 class ImportJumppoint implements ShouldQueue
 {
     use Dispatchable;
@@ -25,8 +22,6 @@ class ImportJumppoint implements ShouldQueue
     protected Collection $rawData;
 
     /**
-     * Create a new job instance.
-     *
      * @param  array|Collection  $rawData
      */
     public function __construct($rawData)
@@ -34,9 +29,6 @@ class ImportJumppoint implements ShouldQueue
         $this->rawData = new Collection($rawData);
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
         $data = $this->getData();

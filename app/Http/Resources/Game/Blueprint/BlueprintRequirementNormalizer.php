@@ -7,12 +7,7 @@ namespace App\Http\Resources\Game\Blueprint;
 use App\Http\Resources\Game\Concerns\NormalizesValues;
 use Illuminate\Support\Str;
 
-/**
- * @internal
- *
- * Pure-function pipeline for normalizing blueprint requirements, ingredients,
- * modifiers, and summary properties from raw blueprint payload data.
- */
+/** @internal */
 final class BlueprintRequirementNormalizer
 {
     use NormalizesValues;
@@ -265,13 +260,11 @@ final class BlueprintRequirementNormalizer
      */
     private function resolveModifierLabel(string $propertyKey, array $modifier): string
     {
-        // Use the Name field from the raw data (e.g. "Integrity", "Quantum Speed", "Impact Force")
         $name = $this->arrayNullableString($modifier, 'name');
         if ($name !== null && $name !== '') {
             return $name;
         }
 
-        // Pre 4.8 data
         $normalizedPropertyKey = str_replace(
             ['temperaturemax', 'temperaturemin', 'damagemitigation', 'health_maxhealth', 'quantum_fuelrequirement'],
             ['temperature max', 'temperature min', 'damage mitigation', 'max_health', 'quantum_fuel_requirement'],

@@ -193,7 +193,6 @@ describe('empty filter values', function (): void {
         ]));
 
         $response->assertOk();
-        // Empty filter does not constrain the facet, so both tiers appear.
         expect($response->json('filters.max_medical_tier'))
             ->toBe([['value' => 'T3', 'label' => 'T3', 'count' => 1]]);
     });

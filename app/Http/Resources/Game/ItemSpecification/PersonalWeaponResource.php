@@ -21,25 +21,19 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'pellets_per_shot', description: 'Pellets per shot.', type: 'integer', example: 12, nullable: true),
         new OA\Property(property: 'damage_per_second', description: 'Damage per second.', type: 'double', example: 0, nullable: true),
 
-        // Heat / wear (projectile)
         new OA\Property(property: 'heat_per_shot', description: 'Heat generated per shot (projectile modes).', type: 'double', nullable: true),
         new OA\Property(property: 'wear_per_shot', description: 'Durability lost per shot (projectile modes).', type: 'double', nullable: true),
 
-        // Heat / wear (continuous / beam)
         new OA\Property(property: 'heat_per_second', description: 'Heat generated per second (beam / continuous-fire modes).', type: 'double', nullable: true),
         new OA\Property(property: 'wear_per_second', description: 'Durability lost per second (beam / continuous-fire modes).', type: 'double', nullable: true),
 
-        // Rapid
         new OA\Property(property: 'fire_during_spin_up', description: 'Whether the weapon fires during barrel spin-up (rapid mode).', type: 'boolean', nullable: true),
 
-        // Burst
         new OA\Property(property: 'shot_count', description: 'Number of shots per burst (burst mode).', type: 'integer', nullable: true),
         new OA\Property(property: 'cooldown_time', description: 'Cooldown time between bursts in seconds (burst mode).', type: 'double', nullable: true, x: ['suffix' => ' s']),
 
-        // Sequence
         new OA\Property(property: 'sequence_mode', description: 'Sequence mode identifier (sequence mode).', type: 'string', nullable: true),
 
-        // Beam (combat)
         new OA\Property(property: 'charge_up_time', description: 'Beam spool-up time in seconds (beam mode).', type: 'double', nullable: true, x: ['suffix' => ' s']),
         new OA\Property(property: 'charge_down_time', description: 'Beam spool-down time in seconds (beam mode).', type: 'double', nullable: true, x: ['suffix' => ' s']),
         new OA\Property(property: 'full_damage_range', description: 'Range at which full damage is applied (beam mode).', type: 'double', nullable: true, x: ['suffix' => ' m']),
@@ -49,7 +43,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'min_energy_draw', description: 'Minimum power draw (beam / salvage mode).', type: 'double', nullable: true),
         new OA\Property(property: 'max_energy_draw', description: 'Maximum power draw (beam / salvage mode).', type: 'double', nullable: true),
 
-        // Healing beam
         new OA\Property(property: 'healing_mode', description: 'Healing mode identifier (healingbeam mode).', type: 'string', nullable: true),
         new OA\Property(property: 'healing_per_second', description: 'SCU healed per second (healingbeam mode).', type: 'double', nullable: true),
         new OA\Property(property: 'ammo_per_mscu', description: 'Ammo consumed per medical SCU (healingbeam mode).', type: 'double', nullable: true),
@@ -63,7 +56,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'max_dose_for_auto_adjustment', description: 'Max dose for auto-adjustment (healingbeam mode).', type: 'double', nullable: true),
         new OA\Property(property: 'battery_drain_per_second', description: 'Battery drain per second (healingbeam mode).', type: 'double', nullable: true),
 
-        // Salvage / Repair
         new OA\Property(property: 'material_efficiency', description: 'Material recovery rate (salvage mode).', type: 'double', nullable: true),
         new OA\Property(property: 'max_health_repair_rate', description: 'Max hull repair rate (salvage mode).', type: 'double', nullable: true),
         new OA\Property(property: 'max_damage_map_repair_rate', description: 'Max damage-map repair rate (salvage mode).', type: 'double', nullable: true),
@@ -75,7 +67,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'salvage_can_fire_on_full', description: 'Can fire when target is at full health (salvage mode).', type: 'boolean', nullable: true),
         new OA\Property(property: 'damage_threshold', description: 'Damage threshold for salvage operations (salvage mode).', type: 'double', nullable: true),
 
-        // Collection beam (mining)
         new OA\Property(property: 'minimum_distance', description: 'Minimum mining distance (collectionbeam mode).', type: 'double', nullable: true, x: ['suffix' => ' m']),
         new OA\Property(property: 'maximum_distance', description: 'Maximum mining distance (collectionbeam mode).', type: 'double', nullable: true, x: ['suffix' => ' m']),
         new OA\Property(property: 'beam_radius', description: 'Collection beam radius (collectionbeam mode).', type: 'double', nullable: true),
@@ -83,7 +74,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'energy_draw', description: 'Power consumption (collectionbeam mode).', type: 'double', nullable: true),
         new OA\Property(property: 'mining_extractor_tag', description: 'Extractor classification tag (collectionbeam mode).', type: 'string', nullable: true),
 
-        // Tractor beam
         new OA\Property(property: 'toggle_mode', description: 'Toggle mode flag (tractorbeam mode).', type: 'boolean', nullable: true),
     ],
     type: 'object'
@@ -300,25 +290,19 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'pellets_per_shot' => Arr::get($mode, 'PelletsPerShot'),
                 'damage_per_second' => Arr::get($mode, 'DamagePerSecond'),
 
-                // Heat / wear (projectile)
                 'heat_per_shot' => Arr::get($mode, 'HeatPerShot'),
                 'wear_per_shot' => Arr::get($mode, 'WearPerShot'),
 
-                // Heat / wear (continuous / beam)
                 'heat_per_second' => Arr::get($mode, 'HeatPerSecond'),
                 'wear_per_second' => Arr::get($mode, 'WearPerSecond'),
 
-                // Rapid
                 'fire_during_spin_up' => Arr::get($mode, 'FireDuringSpinUp'),
 
-                // Burst
                 'shot_count' => Arr::get($mode, 'ShotCount'),
                 'cooldown_time' => Arr::get($mode, 'CooldownTime'),
 
-                // Sequence
                 'sequence_mode' => Arr::get($mode, 'SequenceMode'),
 
-                // Beam (combat)
                 'charge_up_time' => Arr::get($mode, 'ChargeUpTime'),
                 'charge_down_time' => Arr::get($mode, 'ChargeDownTime'),
                 'full_damage_range' => Arr::get($mode, 'FullDamageRange'),
@@ -328,7 +312,6 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'min_energy_draw' => Arr::get($mode, 'MinEnergyDraw'),
                 'max_energy_draw' => Arr::get($mode, 'MaxEnergyDraw'),
 
-                // Healing beam
                 'healing_mode' => Arr::get($mode, 'HealingMode'),
                 'healing_per_second' => Arr::get($mode, 'HealingPerSecond'),
                 'ammo_per_mscu' => Arr::get($mode, 'AmmoPerMSCU'),
@@ -342,7 +325,6 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'max_dose_for_auto_adjustment' => Arr::get($mode, 'MaxDoseForAutoAdjustment'),
                 'battery_drain_per_second' => Arr::get($mode, 'BatteryDrainPerSecond'),
 
-                // Salvage / Repair
                 'material_efficiency' => Arr::get($mode, 'MaterialEfficiency'),
                 'max_health_repair_rate' => Arr::get($mode, 'MaxHealthRepairRate'),
                 'max_damage_map_repair_rate' => Arr::get($mode, 'MaxDamageMapRepairRate'),
@@ -354,7 +336,6 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'salvage_can_fire_on_full' => Arr::get($mode, 'SalvageCanFireOnFull'),
                 'damage_threshold' => Arr::get($mode, 'DamageThreshold'),
 
-                // Collection beam (mining)
                 'minimum_distance' => Arr::get($mode, 'MinimumDistance'),
                 'maximum_distance' => Arr::get($mode, 'MaximumDistance'),
                 'beam_radius' => Arr::get($mode, 'BeamRadius'),
@@ -362,7 +343,6 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'energy_draw' => Arr::get($mode, 'EnergyDraw'),
                 'mining_extractor_tag' => Arr::get($mode, 'MiningExtractorTag'),
 
-                // Tractor beam
                 'toggle_mode' => Arr::get($mode, 'ToggleMode'),
             ])
             ->values()
@@ -372,12 +352,9 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
             'class' => $this->extractFromStdItem($this->resource, 'DescriptionData.Class'),
             'type' => $this->extractFromStdItem($this->resource, 'DescriptionData.Item Type'),
 
-            // deprecated
             'magazine_type' => '',
-            // deprecated
             'magazine_size' => Arr::get($weapon, 'Capacity'),
 
-            // deprecated
             'effective_range' => Arr::get($weapon, 'EffectiveRange'),
 
             'capacity' => Arr::get($weapon, 'Capacity'),
@@ -387,7 +364,6 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
             'damage_per_shot' => Arr::get($mode, 'Alpha'),
             'pellets_per_shot' => Arr::get($weapon, 'PelletsPerShot'),
 
-            // deprecated
             'rof' => Arr::get($mode, 'RoundsPerMinute'),
 
             'rpm' => Arr::get($mode, 'RoundsPerMinute'),
@@ -401,7 +377,7 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'dps_total' => Arr::get($damage, 'DpsTotal'),
                 'alpha_total' => Arr::get($damage, 'AlphaTotal'),
                 'max' => Arr::get($damage, 'MaxPerMag'),
-                'maximum' => Arr::get($damage, 'MaxPerMag'),  // deprecated: use max
+                'maximum' => Arr::get($damage, 'MaxPerMag'),
                 'dps' => [
                     'physical' => Arr::get($weapon, 'Damage.Dps.Physical'),
                     'energy' => Arr::get($weapon, 'Damage.Dps.Energy'),
@@ -424,8 +400,8 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'spread' => [
                     'min' => Arr::get($weapon, 'Spread.Minimum'),
                     'max' => Arr::get($weapon, 'Spread.Maximum'),
-                    'minimum' => Arr::get($weapon, 'Spread.Minimum'),  // deprecated: use min
-                    'maximum' => Arr::get($weapon, 'Spread.Maximum'),  // deprecated: use max
+                    'minimum' => Arr::get($weapon, 'Spread.Minimum'),
+                    'maximum' => Arr::get($weapon, 'Spread.Maximum'),
                     'first_attack' => Arr::get($weapon, 'Spread.FirstAttack'),
                     'per_attack' => Arr::get($weapon, 'Spread.Attack'),
                     'decay' => Arr::get($weapon, 'Spread.Decay'),
@@ -433,8 +409,8 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'ads_spread' => [
                     'min' => Arr::get($weapon, 'AdsSpread.Min') == 0 ? null : Arr::get($weapon, 'AdsSpread.Min'),
                     'max' => Arr::get($weapon, 'AdsSpread.Max') == 0 ? null : Arr::get($weapon, 'AdsSpread.Max'),
-                    'minimum' => Arr::get($weapon, 'AdsSpread.Min') == 0 ? null : Arr::get($weapon, 'AdsSpread.Min'),  // deprecated: use min
-                    'maximum' => Arr::get($weapon, 'AdsSpread.Max') == 0 ? null : Arr::get($weapon, 'AdsSpread.Max'),  // deprecated: use max
+                    'minimum' => Arr::get($weapon, 'AdsSpread.Min') == 0 ? null : Arr::get($weapon, 'AdsSpread.Min'),
+                    'maximum' => Arr::get($weapon, 'AdsSpread.Max') == 0 ? null : Arr::get($weapon, 'AdsSpread.Max'),
                     'first_attack' => Arr::get($weapon, 'AdsSpread.FirstAttack') == 0 ? null : Arr::get($weapon, 'AdsSpread.FirstAttack'),
                     'per_attack' => Arr::get($weapon, 'AdsSpread.Attack') == 0 ? null : Arr::get($weapon, 'AdsSpread.Attack'),
                     'decay' => Arr::get($weapon, 'AdsSpread.Decay') == 0 ? null : Arr::get($weapon, 'AdsSpread.Decay'),

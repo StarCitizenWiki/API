@@ -14,11 +14,6 @@ function paintWikiFixture(): string
     return file_get_contents(__DIR__.'/../../../Fixtures/Wiki/paints.wikitext') ?: '';
 }
 
-/**
- * Fakes the wiki api keyed on the request query shape: list=search requests
- * get the configured subpage titles, prop=revisions requests get the fixture
- * page, prop=imageinfo requests get the configured file pages.
- */
 function fakePaintWiki(array $filePages, array $searchTitles = [
     '300 series/Paints',
     '600 series/Paints',
@@ -129,7 +124,6 @@ it('writes one ranked entry per resolved file, preferring the isometric file', f
         ])
         ->and($deckTheHull->images[1]['original_url'])->toBe('https://media.starcitizen.tools/Gladius_Deck_The_Hull_in_space_-_Above.jpg');
 
-    // One search, one revisions batch, one imageinfo batch for the unique files.
     Http::assertSentCount(3);
 });
 
@@ -174,7 +168,6 @@ it('keeps paint entries when a later unresolved enrich clears managed ones', fun
 
     $deckTheHull->refresh();
 
-    // The state paint sync leaves behind: managed entry first, paints after.
     expect($deckTheHull->images)->toHaveCount(3)
         ->and($deckTheHull->images[0])->toBe($wikiImage);
 

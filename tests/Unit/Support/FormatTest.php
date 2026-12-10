@@ -150,7 +150,6 @@ describe('compact', function (): void {
     });
 
     it('formats values near rounding boundary', function (): void {
-        // 999999 should round to 1M
         expect(Format::compact(999_999))->toBe('1M');
     });
     it('returns NAN for NAN input', function (): void {
@@ -176,7 +175,6 @@ describe('valueWithUnit', function (): void {
     });
 
     it('adds plus sign when sign is true and value positive', function (): void {
-        // Sign prefix is only added for non-%/non-/s units
         expect(Format::valueWithUnit(5, 'kg', 1, sign: true))->toBe('+5.0 kg');
     });
 

@@ -157,7 +157,6 @@ it('excludes disabled galactapedia articles', function (): void {
 it('includes slug/uuid/code models in sitemap URLs', function (string $segment, string $route, string $model, ?string $dataModel, ?string $foreignKey): void {
     $version = createDefaultGameVersion();
 
-    // When slug is set the sitemap uses it; when null it falls back to uuid.
     $instance = $model::factory()->create();
     if ($dataModel !== null) {
         $dataModel::factory()->create([
@@ -400,13 +399,11 @@ describe('starmap show URLs', function (): void {
             expect($content)->not->toContain(route('web.starmap.celestial-objects.show', $object->code));
         }
 
-        // Index pages render real views and stay in the static segment.
         $staticContent = file_get_contents(storage_path('app/sitemaps/sitemap-static.xml'));
 
         expect($staticContent)->toContain(route('web.starmap.systems.index'));
         expect($staticContent)->toContain(route('web.starmap.celestial-objects.index'));
 
-        // Other segments are still generated.
         $commLinksContent = file_get_contents(storage_path('app/sitemaps/sitemap-comm-links.xml'));
 
         expect($commLinksContent)->toContain(route('web.comm-links.show', $commLink->cig_id));

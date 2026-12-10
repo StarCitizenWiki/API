@@ -55,7 +55,6 @@
 
     $sections = [];
 
-    // Info
     $infoRows = array_values(array_filter([
         ['label' => 'Class', 'value' => trim(($class ?? '') . ' ' . ($type ?? '')) ?: null],
         $range !== null ? ['label' => 'Range', 'value' => Format::valueWithUnit($range, 'm', 0)] : null,
@@ -67,7 +66,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $infoRows];
     }
 
-    // Damage
     $damageRows = array_values(array_filter([
         $dpsTotal !== null ? ['label' => 'DPS Total', 'value' => Format::valueWithUnit($dpsTotal, '', 0)] : null,
         $alphaTotal !== null ? ['label' => 'Alpha Total', 'value' => Format::valueWithUnit($alphaTotal, '', 0)] : null,
@@ -78,7 +76,6 @@
         $sections[] = ['title' => 'Damage', 'rows' => $damageRows];
     }
 
-    // Fire Rate
     $fireRateRows = $formatMetrics([
         ['label' => 'RPM', 'value' => $rpm, 'unit' => '/min', 'precision' => 0],
         ['label' => 'Pellets per Shot', 'value' => $pelletsPerShot, 'unit' => '', 'precision' => 0],
@@ -87,7 +84,6 @@
         $sections[] = ['title' => 'Fire Rate', 'rows' => $fireRateRows];
     }
 
-    // DPS Breakdown
     $dpsRows = collect($damageTypes)
         ->map(fn (string $t): array => ['label' => Str::headline($t), 'value' => data_get($dps, $t)])
         ->filter(fn (array $m): bool => $m['value'] !== null && $m['value'] > 0)
@@ -98,7 +94,6 @@
         $sections[] = ['title' => 'DPS Breakdown', 'rows' => $dpsRows];
     }
 
-    // Alpha Breakdown
     $alphaRows = collect($damageTypes)
         ->map(fn (string $t): array => ['label' => Str::headline($t), 'value' => data_get($alpha, $t)])
         ->filter(fn (array $m): bool => $m['value'] !== null && $m['value'] > 0)
@@ -109,7 +104,6 @@
         $sections[] = ['title' => 'Alpha Breakdown', 'rows' => $alphaRows];
     }
 
-    // Hip-fire Spread
     $spreadFields = [
         ['key' => 'first_attack', 'label' => 'First Attack'],
         ['key' => 'per_attack', 'label' => 'Per Attack'],
@@ -130,7 +124,6 @@
         $sections[] = ['title' => 'Hip-fire Spread', 'rows' => $hipRows];
     }
 
-    // ADS Spread
     $adsRows = [];
     foreach ($spreadFields as $f) {
         $val = data_get($adsSpread, $f['key']);
@@ -142,7 +135,6 @@
         $sections[] = ['title' => 'ADS Spread', 'rows' => $adsRows];
     }
 
-    // Heat / Wear
     $heatWearRows = $formatMetrics([
         ['label' => 'Heat Per Second', 'value' => data_get($mode, 'heat_per_second'), 'unit' => '/s', 'precision' => 2],
         ['label' => 'Wear Per Second', 'value' => data_get($mode, 'wear_per_second'), 'unit' => '/s', 'precision' => 2],
@@ -153,7 +145,6 @@
         $sections[] = ['title' => 'Heat / Wear', 'rows' => $heatWearRows];
     }
 
-    // Charge Timings
     $chargeTimingRows = $formatMetrics([
         ['label' => 'Time', 'value' => data_get($charge, 'time'), 'unit' => 's', 'precision' => 2],
         ['label' => 'Overcharge Time', 'value' => data_get($charge, 'overcharge_time'), 'unit' => 's', 'precision' => 2],
@@ -167,7 +158,6 @@
         $sections[] = ['title' => 'Charge Timings', 'rows' => $chargeTimingRows];
     }
 
-    // Charge Modifiers
     $chargeModRows = $formatMetrics([
         ['label' => 'Damage', 'value' => data_get($chargeModifier, 'damage'), 'unit' => '', 'precision' => 2],
         ['label' => 'Fire Rate', 'value' => data_get($chargeModifier, 'fire_rate'), 'unit' => '', 'precision' => 2],
@@ -181,7 +171,6 @@
         $sections[] = ['title' => 'Charge Modifiers', 'rows' => $chargeModRows];
     }
 
-    // Mode-specific sections (mutually exclusive)
     if ($fireType === 'beam') {
         $beamRows = $formatMetrics([
             ['label' => 'Charge Up Time', 'value' => data_get($mode, 'charge_up_time'), 'unit' => 's', 'precision' => 2],
@@ -272,7 +261,6 @@
         }
     }
 
-    // Fire Modes (when multiple)
     if (count($allModes) > 1) {
         $modeRows = [];
         foreach ($allModes as $m) {

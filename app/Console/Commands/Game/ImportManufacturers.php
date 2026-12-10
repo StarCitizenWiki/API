@@ -14,22 +14,15 @@ class ImportManufacturers extends Command
     use PromptsForGameVersion;
 
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'game:import-manufacturers {--path=manufacturers.json : Relative path to the manufacturers JSON file on the scunpacked disk} {--disk=scunpacked : Storage disk to read from}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Import game manufacturers from scunpacked data';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $path = (string) $this->option('path');

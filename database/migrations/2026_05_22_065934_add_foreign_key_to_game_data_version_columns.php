@@ -7,9 +7,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Cascade Delete game versioned data
-     */
     public function up(): void
     {
         $tables = [
@@ -20,7 +17,6 @@ return new class extends Migration
         ];
 
         foreach ($tables as $table => $fkName) {
-            // Remove orphaned rows before adding the constraint
             DB::table($table)
                 ->whereNotNull('game_version_id')
                 ->whereNotIn('game_version_id', DB::table('game_versions')->pluck('id'))

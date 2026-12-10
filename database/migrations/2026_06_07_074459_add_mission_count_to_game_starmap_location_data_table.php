@@ -15,7 +15,6 @@ return new class extends Migration
             $table->unsignedInteger('mission_count')->default(0)->after('block_travel');
         });
 
-        // Backfill
         DB::update(<<<'SQL'
             UPDATE game_starmap_location_data gsld
             SET mission_count = aggregated.cnt

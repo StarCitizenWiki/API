@@ -90,8 +90,6 @@ class ImportLabels extends Command
     }
 
     /**
-     * Load all configured INI translation sources, keyed by short locale code.
-     *
      * @return Collection<string, Collection<string, string>>
      */
     private function loadTranslations(): Collection
@@ -135,9 +133,6 @@ class ImportLabels extends Command
         return collect(parse_ini_file($path, scanner_mode: INI_SCANNER_RAW) ?: []);
     }
 
-    /**
-     * Drop the 24h persistent label caches so new translations are served immediately.
-     */
     private function flushLabelsCache(): void
     {
         $locales = array_unique([

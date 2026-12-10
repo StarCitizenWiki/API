@@ -58,9 +58,6 @@ final class CommLinkImageSearchService
     }
 
     /**
-     * Reads the upload before the GD check so the Web side keeps answering
-     * unreadable uploads with 422 ahead of the 501 availability error.
-     *
      * @return Collection<int, Image>
      */
     public function similarImagesFromUpload(UploadedFile $image, int $similarity): Collection

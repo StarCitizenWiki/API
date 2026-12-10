@@ -42,7 +42,6 @@ final class Labels
 
     private function normalizeLocale(string $localeCode): string
     {
-        // 'zh_CN' -> 'zh', 'de_DE' -> 'de', 'fr_FR' -> 'fr'
         return substr($localeCode, 0, 2);
     }
 }

@@ -40,14 +40,8 @@ class PersistSelectedGameVersion
                     if ($resolvedSessionCode === $defaultCode) {
                         $request->session()->forget('game_version_code');
                     } elseif ($requestedCode === null && $request->route('version') === null) {
-                        // No explicit version in URL but session has a valid non-default version.
-                        // Inject it into the query so internal API sub-requests pick it up.
-                        //
-                        // Skip path-versioned routes (e.g. /changelog/{version})
                         $request->query->set('version', $resolvedSessionCode);
                         $request->server->set('QUERY_STRING', $request->getQueryString());
-                        // The URL no longer identifies the rendered version, so downstream cache
-                        // middleware must treat this response as visitor-specific.
                         $request->attributes->set('session_game_version', $resolvedSessionCode);
                     }
                 }

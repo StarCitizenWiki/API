@@ -154,9 +154,6 @@ it('persists a null set name for groups without a qualifying set tag', function 
 
     $group = VariantGroup::query()->where('game_version_id', $version->id)->first();
     expect($group)->not->toBeNull()
-        // The name line owns the armor set name ("Kap Light Helmet" ->
-        // "Kap Light"); Set tags are only the fallback for unparseable
-        // names.
         ->and($group->set_name)->toBe('Kap Light');
 });
 
@@ -174,7 +171,6 @@ it('persists the set name from a Set-subtree entity tag', function (): void {
     EntityTag::query()->create(['uuid' => $kastakUuid, 'name' => 'KastakArms', 'parent_uuid' => $setUuid]);
     $lynxUuid = fake()->uuid();
     EntityTag::query()->create(['uuid' => $lynxUuid, 'name' => 'Lynx', 'parent_uuid' => $kastakUuid]);
-    // Manufacturer-side chain, must never qualify even though it is common
     $rrsUuid = fake()->uuid();
     $manufacturerUuid = fake()->uuid();
     EntityTag::query()->create(['uuid' => $manufacturerUuid, 'name' => 'Manufacturer']);
@@ -300,7 +296,6 @@ it('uses item name instead of Base for Ship classification variants', function (
 
     $items = VariantGroupItem::query()->where('variant_group_id', $group->id)->get()->keyBy('item_data_id');
 
-    // Both would normally get "Base" but for Ship.* items should use the item name
     expect($items[$baseData->id]->variant_name)->toBe('Frostbite')
         ->and($items[$variantData->id]->variant_name)->toBe('Frostbite');
 });
@@ -344,8 +339,6 @@ describe('unswitchable ship families', function (): void {
 
         new ComputeItemVariantGroupsJob($version->id)->handle();
 
-        // Turrets are stock hull structure: the shared Mount_Gimbal prefix
-        // must not group them.
         expect(VariantGroup::query()->where('game_version_id', $version->id)->count())->toBe(0)
             ->and($s3Data->fresh()->base_id)->toBeNull()
             ->and($s4Data->fresh()->base_id)->toBeNull();
@@ -374,7 +367,6 @@ describe('unswitchable ship families', function (): void {
             ]);
         };
 
-        // Countermeasures and fuel tanks are fixed stock parts: no groups expected.
         $make('Avenger Chaff Launcher', 'AEGS_Avenger_CML_Chaff', 'Ship.WeaponDefensive.CountermeasureLauncher');
         $make('Avenger Flare Launcher', 'AEGS_Avenger_CML_Flare', 'Ship.WeaponDefensive.CountermeasureLauncher');
         $make('Vanguard Harbinger Fuel Tank', 'HTNK_AEGS_Vanguard_Harbinger', 'Ship.FuelTank.Fuel');
@@ -414,8 +406,6 @@ describe('unswitchable ship families', function (): void {
             ]);
         };
 
-        // The tag signature alone would group these; ship families outside
-        // the routing must stay ungrouped.
         $make('Avenger Bobblehead', 'Flair_Avenger_Bobblehead');
         $make('Avenger Bobblehead Red', 'Flair_Avenger_Bobblehead_Red');
 
@@ -482,7 +472,6 @@ it('groups clothing color variants by extended class name prefix', function (): 
     expect($whiteGroupItem)->not->toBeNull()
         ->and($blackGroupItem)->not->toBeNull()
 
-        // White has lower color index so it should be base
         ->and($whiteGroupItem->is_base)->toBeTrue()
         ->and($blackGroupItem->is_base)->toBeFalse()
         ->and($blackData->fresh()->base_id)->toBe($whiteData->id);
@@ -491,15 +480,12 @@ it('groups clothing color variants by extended class name prefix', function (): 
 it('does not rewrite rows whose base_id is already null during the bulk reset', function (): void {
     $version = GameVersion::factory()->create(['code' => '4.1.1-LIVE', 'is_default' => true]);
 
-    // Non-player-relevant items are only ever touched by the bulk base_id
-    // reset, so they isolate the change-guard behaviour.
     $nullBase = ItemData::factory()->create([
         'game_version_id' => $version->id,
         'is_player_relevant' => false,
         'base_id' => null,
     ]);
 
-    // A pre-existing variant group triggers the $hadPreviousGroups reset path.
     VariantGroup::query()->create([
         'game_version_id' => $version->id,
         'set_name' => 'Test Set',
@@ -511,7 +497,6 @@ it('does not rewrite rows whose base_id is already null during the bulk reset', 
 
     (new ComputeItemVariantGroupsJob($version->id))->handle();
 
-    // The row already has base_id = null, so the guarded reset must skip it.
     expect($nullBase->fresh()->base_id)->toBeNull()
         ->and($nullBase->fresh()->updated_at->getTimestamp())->toBe($nullBaseTs->getTimestamp());
 });
@@ -537,7 +522,6 @@ it('clears rows that carry a stale base_id', function (): void {
 
     new ComputeItemVariantGroupsJob($version->id)->handle();
 
-    // The row had a base_id and is not part of any computed group, so it must be cleared
     expect($setBase->fresh()->base_id)->toBeNull();
 });
 
@@ -621,12 +605,8 @@ it('labels armor pools by tag-anchored majority and tolerates one untagged membe
     $createItemData('ADP-mk4 Helmet Woodland', 'cds_armor_heavy_helmet_01_01_01', $adp());
     $createItemData('ADP-mk4 Helmet Red Alert', 'cds_armor_heavy_helmet_01_iae2022_01', $adp());
     $createItemData('ADP-mk4 Helmet Righteous', 'cds_armor_heavy_helmet_02_03_xenothreat', $adp());
-    // CIG data bug: classed Helmet, named Core; line parsing rejects it
-    // and the cross-lane check keeps it out of the fallback pool too.
     $phantom = $createItemData('ADP-mk4 Core Justified', 'cds_armor_heavy_helmet_02_04_xenothreat', $adp());
-    // One CIG gap: bare Set row where siblings carry the named tag.
     $createItemData('ADP-mk4 Helmet Woodland', 'cds_armor_heavy_helmet_03_01_01', [['tag' => $setUuid, 'name' => 'Set']]);
-    // The tag covers DCP too, but consumers read the line: DCP splits off.
     $dcp = $createItemData('DCP Armor Helmet Hunter Camo', 'cds_combat_heavy_helmet_03_01_01', $adp());
 
     new ComputeItemVariantGroupsJob($version->id)->handle();
@@ -914,7 +894,6 @@ it('disables the cross-stem leaf merge when the Part row is missing', function (
 it('does not fuse distinct lines on a manufacturer-doubled Set leaf', function (): void {
     $version = GameVersion::query()->create(['code' => '4.10.8-LIVE', 'channel' => 'live', 'released_at' => now(), 'is_default' => true]);
 
-    // CIG publishes "QuirinusTech" twice: once under Set, once under Manufacturer.
     $setUuid = fake()->uuid();
     EntityTag::query()->create(['uuid' => $setUuid, 'name' => 'Set']);
     $qrtSetLeaf = fake()->uuid();
@@ -1077,7 +1056,6 @@ describe('weapon variant grammar', function (): void {
             ]);
         };
 
-        // 'SMG' is absorbed into the kind, so both magazines share stem 'C54'.
         $createItem('C54 SMG Magazine (50 cap)', 'gmni_smg_ballistic_01_mag', 'FPS.WeaponAttachment.Magazine', 'WeaponAttachment', 'Magazine');
         $bareMag = $createItem('C54 Magazine (50 cap)', 'gmni_smg_ballistic_01_mag_twin', 'FPS.WeaponAttachment.Magazine', 'WeaponAttachment', 'Magazine');
         $weapon = $createItem('C54 SMG', 'gmni_smg_ballistic_01', 'FPS.Weapon.Medium', 'WeaponPersonal', 'Medium');
@@ -1088,7 +1066,6 @@ describe('weapon variant grammar', function (): void {
         expect($groups)->toHaveCount(1)
             ->and($groups->first()->items()->count())->toBe(2)
             ->and($bareMag->fresh()->base_id)->not->toBeNull()
-            // A magazine never groups with the weapon of the same stem.
             ->and($weapon->fresh()->base_id)->toBeNull();
     });
 
@@ -1116,7 +1093,6 @@ describe('weapon variant grammar', function (): void {
         $colorTail = $createItem('FieldLite Flashlight Red', 'nvtc_ubarrel_flash_s1_02', 'FPS.WeaponAttachment.BottomAttachment', 'WeaponAttachment', 'BottomAttachment');
         $createItem('FieldLite "Scorched" Flashlight', 'nvtc_ubarrel_flash_s1_03', 'FPS.WeaponAttachment.BottomAttachment', 'WeaponAttachment', 'BottomAttachment');
 
-        // 'Black' is a product word here, not a colorway: the head set excludes it.
         $createItem('Black Prism (8x Telescopic)', 'ksar_optics_tsco_x8_s3', 'FPS.WeaponAttachment.IronSight', 'WeaponAttachment', 'IronSight');
         $prism = $createItem('Prism (8x Telescopic)', 'volt_optics_tsco_x8_s3', 'FPS.WeaponAttachment.IronSight', 'WeaponAttachment', 'IronSight');
 
@@ -1183,12 +1159,8 @@ describe('weapon variant grammar', function (): void {
             ]);
         };
 
-        // Five distinct multi-tool products share only the grin_multitool_01
-        // family; their tags would group them, but weapon items never fall
-        // back to tag grouping.
         $cutter = $createItem('OxyTorch Cutter Attachment', 'grin_multitool_01_cutter', ['grin_multitool_01'], 'FPS.WeaponAttachment.Utility', 'WeaponAttachment', 'Utility');
         $tractor = $createItem('TruHold Tractor Beam Attachment', 'grin_multitool_01_tractorbeam', ['grin_multitool_01'], 'FPS.WeaponAttachment.Utility', 'WeaponAttachment', 'Utility');
-        // The family anchor exists, but in a different type: it cannot rescue the Utility bucket.
         $createItem('Pyro RYT Multi-Tool', 'grin_multitool_01', ['grin_multitool_01'], 'FPS.Weapon.Gadget', 'WeaponPersonal', 'Gadget');
 
         new ComputeItemVariantGroupsJob($version->id)->handle();
@@ -1263,7 +1235,6 @@ describe('weapon variant grammar', function (): void {
         $groups = VariantGroup::query()->where('game_version_id', $version->id)->get();
         expect($groups)->toHaveCount(1)
             ->and($groups->first()->items()->count())->toBe(5)
-            // 'Carryable_1H_CU_Glowstick_Blue' sorts first, so Cyan is the base.
             ->and($red->fresh()->base_id)->toBe($cyan->id)
             ->and($pinkGrenade->fresh()->base_id)->toBeNull()
             ->and($pinkPrison->fresh()->base_id)->toBeNull();
@@ -1291,7 +1262,6 @@ describe('weapon variant grammar', function (): void {
 
         $createWeapon('Atzkav Sniper Rifle', 'lbco_sniper_energy_01');
         $createWeapon('Atzkav "Venom" Sniper Rifle', 'lbco_sniper_energy_01_acid01');
-        // CIG class typo: the family segment '_01' is missing, so only the name grammar can reach it.
         $deadeye = $createWeapon('Atzkav "Deadeye" Sniper Rifle', 'lbco_sniper_energy_imp01');
 
         new ComputeItemVariantGroupsJob($version->id)->handle();
@@ -1324,7 +1294,6 @@ describe('weapon variant grammar', function (): void {
 
         $createItem('Coda Pistol', 'ksar_pistol_ballistic_01', 'FPS.Weapon.Small', 'WeaponPersonal', 'Small');
         $createItem('Coda "Nighthawk" Pistol', 'ksar_pistol_ballistic_01_headhunters01', 'FPS.Weapon.Small', 'WeaponPersonal', 'Small');
-        // Single word, no kind word at all: a NULL-kind bucket of one stays ungrouped.
         $shiv = $createItem('Shiv', 'none_melee_01', 'FPS.Weapon.Knife', 'WeaponPersonal', 'Knife');
 
         new ComputeItemVariantGroupsJob($version->id)->handle();
@@ -1365,7 +1334,6 @@ describe('weapon variant grammar', function (): void {
         expect($groups)->toHaveCount(1)
             ->and($groups->first()->items()->count())->toBe(2)
             ->and($gcdArmy->fresh()->base_id)->not->toBeNull()
-            // Same stem, different kind and sub_type: the battery stays out.
             ->and($battery->fresh()->base_id)->toBeNull();
     });
 
@@ -1390,10 +1358,8 @@ describe('weapon variant grammar', function (): void {
         };
 
         $createOptic('Gamma (1x Holographic)', 'nvtc_optics_holo_x1_s1');
-        // Reaches the group via the family join only (its own stem bucket is a singleton).
         $createOptic('Gamma LL (1x Holographic)', 'nvtc_optics_holo_x1_s1_LAMP');
         $createOptic('Gamma "Black Op" (1x Holographic)', 'nvtc_optics_holo_x1_s1_tint01');
-        // Reaches the group via the name bucket only (outside the family bucket).
         $weaponMountTwin = $createOptic('Gamma (1x Holographic)', 'weaponMount_nvtc_optics_holo_x1_s1');
 
         new ComputeItemVariantGroupsJob($version->id)->handle();
@@ -1405,8 +1371,6 @@ describe('weapon variant grammar', function (): void {
     });
 });
 
-// Ship-component fixtures; class names, display names, sizes and grades mirror
-// Ship line fixtures; class names and display names mirror the game data.
 describe('ship lines', function (): void {
     it('merges one line across sizes and keeps grade families apart', function (): void {
         $version = GameVersion::query()->create(['code' => '4.10.2-line-cool-LIVE', 'channel' => 'live', 'released_at' => now(), 'is_default' => true]);
@@ -1432,8 +1396,6 @@ describe('ship lines', function (): void {
             $make('Cryo-Star EX', 'COOL_JSPN_S02_CryoStarEX_SCItem', 2, 2),
             $make('Cryo-Star XL', 'COOL_JSPN_S03_CryoStarXL_SCItem', 3, 2),
         ];
-        // Grade families are distinct products: Frost-Star is the grade-C
-        // sibling line, never fused into Cryo-Star.
         $frost = [
             $make('Frost-Star SL', 'COOL_JSPN_S00_FrostStarSL_SCItem', 0, 3),
             $make('Frost-Star', 'COOL_JSPN_S01_FrostStar_SCItem', 1, 3),
@@ -1448,7 +1410,6 @@ describe('ship lines', function (): void {
             ->and($groups->map(fn ($group) => $group->items()->count())->sort()->values()->all())->toBe([2, 4])
             ->and($groupOf($cryo[0]))->toBe($groupOf($cryo[3]))
             ->and($groupOf($cryo[0]))->not->toBe($groupOf($frost[0]))
-            // Output contract: no invented set_name for ship lines.
             ->and($groups->every(fn ($group) => $group->set_name === null))->toBeTrue();
     });
 
@@ -1470,8 +1431,6 @@ describe('ship lines', function (): void {
             ]);
         };
 
-        // A one-word name never corroborates: the SL marker stays part of
-        // the stem, so the two spellings key different lines.
         $make('HEX', 'COOL_JSPN_S00_CryoStarSL_SCItem');
         $make('Cryo-Star', 'COOL_JSPN_S01_CryoStar_SCItem');
 
@@ -1501,7 +1460,6 @@ describe('ship lines', function (): void {
         $make('M3A Cannon', 'BEHR_LaserCannon_S1', 1);
         $make('M4A Cannon', 'BEHR_LaserCannon_S2', 2);
         $make('M5A Cannon', 'BEHR_LaserCannon_S3', 3);
-        // A different maker's laser cannons are a different line.
         $make('Omnisky III Cannon', 'AMRS_LaserCannon_S1', 1);
         $make('Omnisky VI Cannon', 'AMRS_LaserCannon_S2', 2);
 
@@ -1532,8 +1490,6 @@ describe('ship lines', function (): void {
 
         $m3a = $make('M3A Cannon', 'BEHR_LaserCannon_S1');
         $m4a = $make('M4A Cannon', 'BEHR_LaserCannon_S2');
-        // The Vanguard loadout spelling carries its own identity token (VNG):
-        // a differently-named product, never a size step of the M-line.
         $cvsa = $make('CVSA Cannon', 'BEHR_LaserCannon_VNG_S2');
 
         new ComputeItemVariantGroupsJob($version->id)->handle();
@@ -1604,7 +1560,6 @@ describe('ship lines', function (): void {
 
         $cs10 = $make('EX-T10-CS "Executor" Torpedo', 'MISL_S10_CS_BEHR_Executor', 10);
         $cs12 = $make('EX-T12-CS "Executor" Torpedo', 'MISL_S12_CS_BEHR_Executor', 12);
-        // The seeker code is a warhead variant of the same line, like size.
         $em10 = $make('EX-T10-EM "Executor" Torpedo', 'MISL_S10_EM_BEHR_Executor', 10);
 
         new ComputeItemVariantGroupsJob($version->id)->handle();
@@ -1680,7 +1635,6 @@ describe('ship lines', function (): void {
             $make('Focus Module', 'Mining_Modules_Passive_Focus_MK1'),
             $make('Focus III Module', 'Mining_Modules_Passive_Focus_MK3'),
         ];
-        // Distinct active products never share a line.
         $surge = $make('Surge Module', 'Mining_Modules_Active_Surge');
         $brandt = $make('Brandt Module', 'Mining_Modules_Active_Brandt');
         $archetype = $make('Mining Modules', 'Mining_Modules');
@@ -1754,8 +1708,6 @@ describe('ship lines', function (): void {
             ]);
         };
 
-        // Factory loadout spellings of one rack family: each mount instance
-        // keys its own line and none reaches a second member.
         $make('RSI Zeus Missile Launcher', 'MRCK_S04_RSI_Zeus_Left');
         $make('RSI Zeus Missile Launcher', 'MRCK_S04_RSI_Zeus_Right');
         $make('RSI Polaris Torpedo Rack', 'MRCK_S10_RSI_Polaris_Torpedo');
@@ -1788,11 +1740,7 @@ describe('ship lines', function (): void {
 
         $make('AD4B Ballistic Gatling', 'APAR_BallisticGatling_S4', 'Ship.Weapon.Gun');
         $ad6b = $make('AD6B Ballistic Gatling', 'APAR_BallisticGatling_S6', 'Ship.Weapon.Gun');
-        // Hull-specific class spellings key their own stem; the bespoke
-        // flag itself marks ship-fitted-by-default, which nearly every
-        // swappable component carries.
         $bespoke = $make('Revenant Gatling', 'ANVL_BallisticGatling_Bespoke', 'Ship.Weapon.Gun', true);
-        // Functional-tweak flags are variant-specific spellings.
         $clean1 = $make('AllStop', 'SHLD_GODI_S01_AllStop_SCItem', 'Ship.Shield');
         $clean2 = $make('AllStop', 'SHLD_GODI_S02_AllStop_SCItem', 'Ship.Shield');
         $tweak = $make('AllStop', 'SHLD_GODI_S01_AllStop_SCItem_ResistGasclouds', 'Ship.Shield');
@@ -1942,15 +1890,10 @@ it('links armor set items by line and keeps the stem swap for line-less names', 
         ]);
     };
 
-    // One stem, two product lines: Argus helmets, TrueDef-Pro core/arms.
-    // The helmet lane has no same-line partner, so the index-matched fill
-    // links the stem's TrueDef-Pro body at the same class index.
     $argusHelmet = $createItemData('Argus Helmet', 'vgl_armor_light_helmet_01_01_01', 'FPS.Armor.Helmet');
     $trueDefArms = $createItemData('TrueDef-Pro Arms', 'vgl_armor_light_arms_01_01_01', 'FPS.Armor.Arms');
     $trueDefCore = $createItemData('TrueDef-Pro Core Base', 'vgl_armor_light_core_01_01_01', 'FPS.Armor.Torso');
-    // The line rule links the matching backpack like any swap part.
     $trueDefBackpack = $createItemData('TrueDef-Pro Backpack', 'vgl_armor_light_backpack_01_01_01', 'FPS.Armor.Backpack');
-    // Line-less names across one stem family keep the stem swap.
     $rsiHelmet = $createItemData('RSI Ivory Edition', 'clda_utility_heavy_helmet_02_01_01', 'FPS.Armor.Helmet');
     $rsiCore = $createItemData('RSI Graphite Edition', 'clda_utility_heavy_core_02_01_01', 'FPS.Armor.Torso');
 
@@ -1986,8 +1929,6 @@ it('fills set items across lane-local lines by class index', function (): void {
         ]);
     };
 
-    // One set, two lane-local lines: Balor HCH helmets, ADP body. CIG
-    // aligns their colorways by class index, not by line string.
     $balorBlue = $createItemData('Balor HCH Helmet Blue', 'cds_legacy_armor_heavy_helmet_01_01_07', 'FPS.Armor.Helmet');
     $adpCoreBlue = $createItemData('ADP Core Blue', 'cds_legacy_armor_heavy_core_01_01_07', 'FPS.Armor.Torso');
     $adpArmsBlue = $createItemData('ADP Arms Blue', 'cds_legacy_armor_heavy_arms_01_01_07', 'FPS.Armor.Arms');
@@ -2023,7 +1964,6 @@ it('culls cross-lane spellings from set item panels', function (): void {
         ]);
     };
 
-    // Helmet and legs SKUs named with the core slot word: linked nowhere.
     $phantomHelmet = $createItemData('ADP-mk4 Core Justified', 'cds_armor_heavy_helmet_02_04_xenothreat', 'FPS.Armor.Helmet');
     $arms = $createItemData('ADP-mk4 Arms Justified', 'cds_armor_heavy_arms_02_04_xenothreat', 'FPS.Armor.Arms');
     $core = $createItemData('ADP-mk4 Core Justified', 'cds_armor_heavy_core_02_04_xenothreat', 'FPS.Armor.Torso');
@@ -2085,16 +2025,12 @@ it('resolves edition orphans and sub-line collisions to one partner per lane', f
         ]);
     };
 
-    // Five name-identical helmets; the microtech undersuit's edition
-    // token has no helmet mate, so the numerically indexed base
-    // represents the lane. The base undersuit anchors the lane's line.
     $createItemData('Odyssey II Undersuit Alpha', 'rsi_odyssey_undersuit_01_01_01', 'FPS.Armor.Undersuit');
     $undersuit = $createItemData('Odyssey II Undersuit Alpha', 'rsi_odyssey_undersuit_01_01_microtech', 'FPS.Armor.Undersuit');
     foreach (['01', '05', '12', '13', '19'] as $suffix) {
         $createItemData('Odyssey II Helmet Alpha', 'rsi_odyssey_skull_helmet_01_'.$suffix, 'FPS.Armor.Helmet');
     }
 
-    // A backpack between two helmet sub-lines: shared name words decide.
     $backpack = $createItemData('Stirling Exploration Backpack', 'rsi_utility_heavy_backpack_02_01_01', 'FPS.Armor.Backpack');
     $createItemData('Stirling Exploration Helmet', 'clda_utility_heavy_helmet_04_01_01', 'FPS.Armor.Helmet');
     $createItemData('Stirling Hazard Helmet', 'clda_utility_heavy_helmet_06_01_01', 'FPS.Armor.Helmet');
@@ -2128,8 +2064,6 @@ it('resolves name-identical shop SKUs to one partner per lane', function (): voi
         ]);
     };
 
-    // Shop editions whose names do not carry the edition: three legs
-    // SKUs all called "TrueDef-Pro Legs".
     $createItemData('TrueDef-Pro Arms', 'vgl_armor_light_arms_01_01_01', 'FPS.Armor.Arms');
     $armsMicrotech = $createItemData('TrueDef-Pro Arms', 'vgl_armor_light_arms_01_01_microtech', 'FPS.Armor.Arms');
     $createItemData('TrueDef-Pro Core Base', 'vgl_armor_light_core_01_01_01', 'FPS.Armor.Torso');
@@ -2175,8 +2109,6 @@ it('collapses inverted armor grammar onto the shared line', function (): void {
         ]);
     };
 
-    // CIG also emits "{Line} {Colorway} Helmet"; the colorway before the
-    // slot word must not split the family ("Aztalan Helmet" mixes shapes).
     $createItemData('Aztalan Helmet', 'thp_light_helmet_01_01_01');
     $createItemData('Aztalan Tamarack Helmet', 'thp_light_helmet_01_01_03');
     $createItemData('Aztalan Galena Helmet', 'thp_light_helmet_01_01_12');
@@ -2222,7 +2154,6 @@ describe('variant grade links', function (): void {
         $cryoS1 = $make('Cryo-Star', 'COOL_JSPN_S01_CryoStar_SCItem', 1, 2);
         $frostS0 = $make('Frost-Star SL', 'COOL_JSPN_S00_FrostStarSL_SCItem', 0, 3);
         $frostS1 = $make('Frost-Star', 'COOL_JSPN_S01_FrostStar_SCItem', 1, 3);
-        // Single-size line: no variant group, but its grade cell still links.
         $winterS0 = $make('Winter-Star SL', 'COOL_JSPN_S00_WinterStarSL_SCItem', 0, 4);
 
         new ComputeItemVariantGroupsJob($this->version->id)->handle();
@@ -2232,12 +2163,10 @@ describe('variant grade links', function (): void {
             ->where('item_data_id', $item->id)
             ->count();
 
-        // Both size cells have one item per grade: 3*2 + 2*1 directed rows.
         expect(DB::table('game_item_variant_grade_items')->count())->toBe(8)
             ->and($peerCount($cryoS0))->toBe(2)
             ->and($peerCount($cryoS1))->toBe(1)
             ->and($peerCount($winterS0))->toBe(2)
-            // The single-size line has no group; grade links exist regardless.
             ->and(VariantGroupItem::query()->where('item_data_id', $winterS0->id)->exists())->toBeFalse();
     });
 
@@ -2281,12 +2210,9 @@ describe('variant grade links', function (): void {
             ]);
         };
 
-        // Clean cell: one item per grade.
         $make(1, 1, '');
         $make(1, 2, '');
 
-        // Ambiguous cell: a tweak twin duplicates grade 2, so the cell
-        // cannot say which spelling represents the grade.
         $twin = $make(0, 2, '');
         $make(0, 2, '_ResistGasclouds');
         $make(0, 1, '');
@@ -2373,13 +2299,10 @@ describe('spliced fallbacks', function (): void {
             ]);
         };
 
-        // CIG tags the 300-series hulls "300i_Paint", never "Paint_300";
-        // each colorway only adds its unique "@" tag.
         $makePaint('300 Series Citron Paint', 'Paint_300_Series_Solid_Yellow', ['ORIG_300i_Base', 'webcustom', '300i_Paint', '@300_Series_Solid_Yellow']);
         $makePaint('300 Series Electric Blue Paint', 'Paint_300_Series_Solid_Blue', ['ORIG_300i_Base', 'webcustom', '300i_Paint', '@300_Series_Solid_Blue']);
         $makePaint('300 Series Moonlight Paint', 'Paint_300_Series_Metallic_White', ['ORIG_300i_Base', 'webcustom', '300i_Paint', '@300_Series_Metallic_White']);
         $makePaint('300 Series Sterling Paint', 'Paint_300_Series_Metallic_Silver', ['ORIG_300i_Base', 'webcustom', '300i_Paint', '@300_Series_Metallic_Silver']);
-        // "Paint_300i_*" has no numeric class anchor and must stay ungrouped.
         $outsider = $makePaint('300 Series Golden Dawn Paint', 'Paint_300i_White_Red_Stripe', ['ORIG_300i_Base', 'webcustom', '300i_Paint', '@300i_White_Red_Stripe']);
 
         new ComputeItemVariantGroupsJob($version->id)->handle();
@@ -2438,14 +2361,11 @@ describe('spliced fallbacks', function (): void {
             ]);
         };
 
-        // Torso lane: two anchored "Carnifex Armor" colorways, one relaxed
-        // "Carnifex" line, and the slot-word-less stl edition.
         $core = $make('Carnifex Armor Core', 'gys_jacket_01_01_01', 'Char_Armor_Torso', 'FPS.Armor.Torso');
         $make('Carnifex Armor Core Brassy', 'gys_jacket_01_01_14', 'Char_Armor_Torso', 'FPS.Armor.Torso');
         $make('Carnifex Core Windfall', 'gys_jacket_stl01_01_01', 'Char_Armor_Torso', 'FPS.Armor.Torso');
         $luckyBreak = $make('Carnifex Armor Lucky Break', 'gys_jacket_stl01_02_01', 'Char_Armor_Torso', 'FPS.Armor.Torso');
 
-        // Legs lane: "Carnifex Pants Windfall" extends no anchored line.
         $make('Carnifex Armor Legs', 'gys_pants_01_01_01', 'Char_Armor_Legs', 'FPS.Armor.Legs');
         $make('Carnifex Armor Legs Brassy', 'gys_pants_01_01_14', 'Char_Armor_Legs', 'FPS.Armor.Legs');
         $pantsWindfall = $make('Carnifex Pants Windfall', 'gys_pants_stl01_01_01', 'Char_Armor_Legs', 'FPS.Armor.Legs');

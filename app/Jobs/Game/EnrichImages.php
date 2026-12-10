@@ -257,9 +257,6 @@ class EnrichImages implements ShouldQueue
 
         foreach ($resolved as $id => $imageData) {
             DB::transaction(function () use ($id, $imageData, $managed): void {
-                // Unmanaged sources (e.g. the paint sync) own their entries; replace only our own.
-                // The row lock serializes against SyncPaintImages, which writes the same column;
-                // the merge re-reads under the lock so a concurrent writer's entries survive.
                 $existing = ($this->modelClass)::query()->lockForUpdate()->where('id', $id)->value('images') ?? [];
 
                 ($this->modelClass)::where('id', $id)->update([
@@ -269,8 +266,6 @@ class EnrichImages implements ShouldQueue
         }
 
         if ($unresolvedIds !== []) {
-            // Mixed arrays can hold managed entries at any index, so no bulk gate can select
-            // the rows nor compute the kept entries for them; clear per row instead.
             $ids = ($this->modelClass)::query()->whereIn('id', $unresolvedIds)->pluck('id');
 
             foreach ($ids as $id) {
@@ -296,8 +291,6 @@ class EnrichImages implements ShouldQueue
     }
 
     /**
-     * Both persist branches must drop exactly the entries this job owns, so the filter lives in one place.
-     *
      * @param  array<int, mixed>  $entries
      * @param  array<int, string>  $managed
      * @return array<int, mixed>

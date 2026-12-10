@@ -16,9 +16,6 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
-/**
- * Class ParseCelestialObject
- */
 class ImportCelestialObject implements ShouldQueue
 {
     use Dispatchable;
@@ -28,14 +25,9 @@ class ImportCelestialObject implements ShouldQueue
 
     protected Collection $rawData;
 
-    /**
-     * @var int Starsystem Id
-     */
     private int $starsystemId;
 
     /**
-     * Create a new job instance.
-     *
      * @param  array|Collection  $rawData
      */
     public function __construct($rawData, int $starsystemId)
@@ -44,9 +36,6 @@ class ImportCelestialObject implements ShouldQueue
         $this->starsystemId = $starsystemId;
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
         $data = $this->getData();

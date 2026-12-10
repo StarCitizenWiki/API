@@ -14,9 +14,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Translate all systems
- */
 class TranslateSystems implements ShouldQueue
 {
     use Dispatchable;
@@ -25,9 +22,6 @@ class TranslateSystems implements ShouldQueue
     use SerializesModels;
     use TranslatesModelBatch;
 
-    /**
-     * Execute the job.
-     */
     public function handle(TranslationService $translator): void
     {
         Log::info('Translating Systems');

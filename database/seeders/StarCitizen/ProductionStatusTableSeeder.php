@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class ProductionStatusTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (DB::table('shipmatrix_production_statuses')->where('id', 1)->exists()) {

@@ -24,8 +24,6 @@ trait MapsUexPrices
     }
 
     /**
-     * Resolve the UEX API identifiers for a wiki uuid.
-     *
      * @param  Collection<string, string>  $uuidToUexUuidMap  wiki uuid => uex uuid
      * @param  Collection<string, int>  $uuidToUexIdMap  wiki uuid => uex id, for entities whose UEX uuid is empty
      * @param  Collection<string, string>  $reverseOverrides  wiki uuid => uex uuid overrides; empty when the family has none
@@ -44,8 +42,6 @@ trait MapsUexPrices
     }
 
     /**
-     * Map UEX price rows onto the terminal price rows stored in the uex_*_prices columns.
-     *
      * @param  Collection<int, array<string, mixed>>  $prices
      * @param  Collection<string, int>  $locationDataLookup
      * @param  array<int, string>  $priceFields  price keys copied verbatim from the API row

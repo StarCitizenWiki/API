@@ -24,7 +24,6 @@ function createHaulerMission(object $test): void
 }
 
 it('groups missions by title generator giver faction and legality by default', function (): void {
-    // TODO use PG Group
     if (DB::connection()->getDriverName() !== 'pgsql') {
         $this->markTestSkipped('Mission grouping requires PostgreSQL.');
     }
@@ -392,8 +391,6 @@ it('groups missions with same mission key together', function (): void {
     $data = $response->json('data');
     expect($data)->toHaveCount(2);
 
-    // One row is the grouped pair (variant_count > 0), the other is the
-    // single null-key mission (variant_count = 0 or absent).
     $withKey = collect($data)->first(fn (array $item) => ($item['variant_count'] ?? 0) > 0);
     $withoutKey = collect($data)->first(fn (array $item) => ($item['variant_count'] ?? 0) === 0);
     expect($withKey)->not->toBeNull()

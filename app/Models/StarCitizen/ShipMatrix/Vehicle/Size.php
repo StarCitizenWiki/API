@@ -7,9 +7,6 @@ namespace App\Models\StarCitizen\ShipMatrix\Vehicle;
 use App\Models\StarCitizen\ShipMatrix\AbstractShipMatrixLookup;
 use Illuminate\Database\Eloquent\Builder;
 
-/**
- * Vehicle Size Model
- */
 class Size extends AbstractShipMatrixLookup
 {
     /**
@@ -30,17 +27,11 @@ class Size extends AbstractShipMatrixLookup
         return 'slug';
     }
 
-    /**
-     * Ships
-     */
     public function scopeShip(Builder $query): void
     {
         $query->where('slug', '!=', 'vehicle');
     }
 
-    /**
-     * Ground Vehicles
-     */
     public function scopeGroundVehicle(Builder $query): void
     {
         $query->where('slug', 'vehicle');

@@ -55,8 +55,6 @@ class VersionDiff extends Model
     }
 
     /**
-     * Get change counts grouped by entity type key and change type.
-     *
      * @return array<string, array{added: int, removed: int, modified: int}>
      */
     public static function getChangeCounts(int $fromId, int $toId): array
@@ -82,10 +80,6 @@ class VersionDiff extends Model
         return $counts;
     }
 
-    /**
-     * Resolve the entity data model for the relevant version.
-     * For removed: from_version. For added/modified: to_version.
-     */
     public function resolveEntityData(): ?Model
     {
         $entity = $this->entity;
@@ -113,10 +107,6 @@ class VersionDiff extends Model
         return $this->resolveEntityData()?->class_name;
     }
 
-    /**
-     * Build the web URL for this entity using EntityTypeConfig route mapping.
-     * For removed entities, appends ?version= to point at the old version.
-     */
     public function resolveWebUrl(): ?string
     {
         $entity = $this->entity;
@@ -148,9 +138,6 @@ class VersionDiff extends Model
     }
 
     /**
-     * Build a nested tree from flat column_changes and data_changes.
-     * Delegates to DeepDiff::buildChangeTree.
-     *
      * @return array<string, mixed>
      */
     public function buildChangeTree(): array

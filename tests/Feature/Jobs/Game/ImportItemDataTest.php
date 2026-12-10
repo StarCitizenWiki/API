@@ -103,7 +103,6 @@ it('persists the row when source data changes', function (): void {
 
     dispatchItemImport($this->version->id, $payload);
 
-    // Simulate a genuine data change in the source item.
     $payload['Item']['name'] = 'Updated Weapon Name';
     dispatchItemImport($this->version->id, $payload);
 
@@ -111,13 +110,9 @@ it('persists the row when source data changes', function (): void {
         ->where('game_version_id', $this->version->id)
         ->first();
 
-    // The guard must let a genuine change through and persist it.
     expect($itemData->name)->toBe('Updated Weapon Name');
 });
 
-/**
- * Report whether the job's static item cache still holds the given uuid.
- */
 function itemImportCacheHas(string $uuid): bool
 {
     $cache = new ReflectionProperty(ImportItemData::class, 'itemCache');
@@ -125,10 +120,6 @@ function itemImportCacheHas(string $uuid): bool
     return array_key_exists($uuid, $cache->getValue());
 }
 
-/**
- * Throw once when the import writes the given table (and column), to inject a
- * failure at a specific item chain stage.
- */
 function failItemImportAtWrite(string $table, ?string $column = null): void
 {
     $armed = true;
@@ -154,7 +145,6 @@ it('recreates a new parent item on a same-process retry after a rolled-back impo
     $payload = itemPayload('99999999-9999-9999-9999-999999999999');
     $payload['Item']['reference'] = $itemUuid;
 
-    // The unknown manufacturer throws after the parent item was already created in the transaction.
     expect(fn () => dispatchItemImport($this->version->id, $payload, 'items/retry-new.json'))
         ->toThrow(RuntimeException::class);
 
@@ -191,7 +181,6 @@ it('drops uncommitted slug, translation, and description writes from the item ca
         'Entity' => ['Components' => ['SAttachableComponentParams' => ['AttachDef' => ['Localization' => ['__Description' => '@items_Test_Weapon_desc']]]]],
     ];
 
-    // Fail while persisting the item translation, after the data upsert, slug, and description writes.
     failItemImportAtWrite('game_items', 'translation');
 
     Storage::disk('scunpacked')->put('items/retry-existing.json', json_encode($payload, JSON_THROW_ON_ERROR));
@@ -212,9 +201,6 @@ it('drops uncommitted slug, translation, and description writes from the item ca
         ->and(ItemData::query()->where('item_id', $item->id)->count())->toBe(1);
 });
 
-/**
- * Dispatch an item import that is expected to fail with the given message.
- */
 function dispatchItemImportShouldFail(int $versionId, array $payload, string $file, string $message): void
 {
     Storage::disk('scunpacked')->put($file, json_encode($payload, JSON_THROW_ON_ERROR));
@@ -231,7 +217,6 @@ it('invalidates the entity tag lookup so a later import does not sync a rolled-b
         ['tag' => $tagUuid, 'name' => 'RollbackTag'],
     ];
 
-    // Fail while syncing the tag pivot, after the missing entity tag was created in the transaction.
     failItemImportAtWrite('game_item_data_entity_tag');
 
     dispatchItemImportShouldFail($this->version->id, $payloadA, 'items/tag-rollback.json', 'injected game_item_data_entity_tag write failure');
@@ -240,7 +225,6 @@ it('invalidates the entity tag lookup so a later import does not sync a rolled-b
     expect(EntityTag::query()->count())->toBe(0)
         ->and($lookup->getValue())->toBeNull();
 
-    // Same process, another item carrying the same tag: it must be recreated, not reused from the lookup.
     $payloadB = itemPayload($this->manufacturer->uuid);
     $payloadB['Item']['reference'] = '16161616-1616-1616-1616-161616161616';
     $payloadB['Item']['entity_tag_map'] = [
@@ -255,9 +239,6 @@ it('invalidates the entity tag lookup so a later import does not sync a rolled-b
     expect($itemDataB->entityTags->pluck('uuid'))->toContain($tagUuid);
 });
 
-/**
- * Build a minimal, valid item payload.
- */
 function itemPayload(string $manufacturerUuid): array
 {
     return [

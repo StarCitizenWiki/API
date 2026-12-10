@@ -66,7 +66,6 @@
                                             </button>
                                         </div>
 
-                                        {{-- Exception Viewer Modal --}}
                                         <dialog id="exceptionModal{{ $job->id }}" class="modal">
                                             <div class="modal-box max-w-4xl">
                                                 <h3 class="text-lg font-semibold">Exception Details</h3>

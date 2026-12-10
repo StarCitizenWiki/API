@@ -10,14 +10,9 @@ use App\Exceptions\Translation\RateLimitException;
 use App\Exceptions\Translation\TranslationException;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Shared DeepL exception ladder for translation jobs
- */
 trait HandlesTranslationExceptions
 {
     /**
-     * Wrap a translation call in the shared exception ladder.
-     *
      * @param  callable(): string  $translate
      * @param  array<string, mixed>  $context  log context identifying the translated item
      * @return string|false|null the translation, false when the job was failed or released, null when the item was skipped

@@ -29,12 +29,10 @@ class BackfillShipmatrixIds extends Command
             ->whereNull('shipmatrix_id')
             ->with(['manufacturer', 'gameVersion', 'vehicle']);
 
-        // Filter by game version if specified
         if ($version = $this->option('game-version')) {
             $query->whereHas('gameVersion', fn ($q) => $q->where('code', $version));
         }
 
-        // Apply limit if specified
         if ($limit = $this->option('limit')) {
             $query->limit((int) $limit);
         }
@@ -51,10 +49,9 @@ class BackfillShipmatrixIds extends Command
 
         $matched = 0;
         $failed = 0;
-        $updates = []; // Collect for batch update
+        $updates = [];
 
         foreach ($vehicles as $vehicle) {
-            // Build payload for matching
             $payload = [
                 'UUID' => $vehicle->vehicle->uuid ?? null,
                 'Name' => $vehicle->name,
@@ -77,7 +74,6 @@ class BackfillShipmatrixIds extends Command
             }
         }
 
-        // Batch update all matched records
         if (! $this->option('dry-run') && ! empty($updates)) {
             foreach ($updates as $id => $shipmatrixId) {
                 VehicleData::where('id', $id)->update(['shipmatrix_id' => $shipmatrixId]);

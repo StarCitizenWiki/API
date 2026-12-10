@@ -47,7 +47,6 @@ it('shows mission with faction without reputation ladder', function (): void {
 it('shows mission without faction', function (): void {
     $missionData = createMissionWithFaction($this->gameVersion, Faction::factory()->create());
 
-    // Override faction_id to null
     $missionData->update(['faction_id' => null]);
 
     $response = $this->getJson("/api/missions/{$missionData->mission->uuid}");

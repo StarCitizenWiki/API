@@ -24,9 +24,6 @@ function bindVehicle(GameVersion $version, string $name = 'Test Ship', array $ov
     return $vehicle;
 }
 
-// CustomEagerLoadInclude accepts these include names but invokes $query->with([]):
-// the query params are a documented no-op and must not 500. The real components
-// assertion lives in VehicleShipMatrixIntegrationTest.
 it('accepts documented no-op includes on vehicle show route without error', function (string $include): void {
     $vehicle = bindVehicle($this->defaultVersion);
 

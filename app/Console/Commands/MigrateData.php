@@ -321,7 +321,6 @@ class MigrateData extends Command
             );
         }
 
-        // sync sequences for non-pivot tables.
         $isPivot = in_array(
             $targetTable, [
                 'comm_link_image',
@@ -465,7 +464,6 @@ class MigrateData extends Command
             $wrappedTable = $to->getQueryGrammar()->wrapTable($table);
             $wrappedPk = $to->getQueryGrammar()->wrap($pk);
 
-            // Get current sequence value before syncing
             $seqName = $to->selectOne('SELECT pg_get_serial_sequence(?, ?)', [$table, $pk])?->pg_get_serial_sequence;
 
             if ($seqName === null) {

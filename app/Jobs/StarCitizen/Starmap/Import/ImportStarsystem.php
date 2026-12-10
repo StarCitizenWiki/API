@@ -14,9 +14,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Collection;
 
-/**
- * Class ParseStarsytem
- */
 class ImportStarsystem implements ShouldQueue
 {
     use Dispatchable;
@@ -27,8 +24,6 @@ class ImportStarsystem implements ShouldQueue
     protected Collection $rawData;
 
     /**
-     * Create a new job instance.
-     *
      * @param  array|Collection  $rawData
      */
     public function __construct($rawData)
@@ -36,9 +31,6 @@ class ImportStarsystem implements ShouldQueue
         $this->rawData = new Collection($rawData);
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
         $systemData = $this->getData();

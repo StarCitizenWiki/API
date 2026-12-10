@@ -785,13 +785,8 @@ class VehicleResource extends AbstractBaseResource
     use IdentifiesVehicleShowRoute;
     use ResolvesGameVersion;
 
-    /**
-     * Manual overrides for vehicles with incorrect PortTags in the raw data.
-     * Key: vehicle class_name, Value: correct PortTags array.
-     */
     private const array PORT_TAGS_OVERRIDES = [
-        // TODO: check on next update
-        'ARGO_MOTH' => ['ARGO_MOTH'], // CIG bug: raw data has MOLE_Base
+        'ARGO_MOTH' => ['ARGO_MOTH'],
     ];
 
     private VehicleFlightBuilder $flightBuilder;
@@ -845,10 +840,6 @@ class VehicleResource extends AbstractBaseResource
 
         $portKey = $apiVersion === 'v2' ? 'hardpoints' : 'ports';
 
-        // Canonical and alias routes carry no api_version; every non-v2 show
-        // route serves the v3 shape. The legacy turret summaries stay in every
-        // response; the deprecation notices appear only where the replacement
-        // is actually served.
         $servesMountingPositions = $apiVersion !== 'v2'
             && $this->isVehicleShowRoute($request)
             && isset($payload['MountingPositions']);
@@ -1250,9 +1241,6 @@ class VehicleResource extends AbstractBaseResource
         return array_filter($result, static fn ($value): bool => $value !== null);
     }
 
-    /**
-     * Resolve foci translations directly without creating full resource.
-     */
     private function resolveShipMatrixFoci(mixed $shipMatrixVehicle, Request $request): array
     {
         if (! $shipMatrixVehicle->relationLoaded('foci')) {
@@ -1266,9 +1254,6 @@ class VehicleResource extends AbstractBaseResource
             ->all();
     }
 
-    /**
-     * Get components for the ship-matrix vehicle.
-     */
     private function getComponents(VehicleData $vehicleData): array
     {
         if (! $vehicleData->relationLoaded('shipMatrixVehicle')) {
@@ -1289,12 +1274,6 @@ class VehicleResource extends AbstractBaseResource
     }
 
     /**
-     * Build lightweight port data for index routes.
-     *
-     * Filters to primary hardpoint categories only (HardpointCategory::primary()).
-     * Each port is rendered via PortResource which uses PortItemSummaryResource
-     * (no DB queries) instead of the full PortItemResource.
-     *
      * @param  array<string, mixed>  $payload
      * @return list<array<string, mixed>>
      */
@@ -1312,9 +1291,6 @@ class VehicleResource extends AbstractBaseResource
         return PortResource::collection(array_values($filtered))->resolve($request);
     }
 
-    /**
-     * Standalone warbond price in USD from the live pledge store
-     */
     private function resolveWarbondPrice(VehicleData $vehicleData): ?int
     {
         if (! $vehicleData->relationLoaded('shipMatrixVehicle')) {
@@ -1489,11 +1465,6 @@ class VehicleResource extends AbstractBaseResource
         return $result !== [] ? $result : null;
     }
 
-    /**
-     * Resolve parts eagerly with this vehicle's own damage limits. On an index
-     * page serialization runs after every toArray(), so a shared lookup would
-     * bleed the last vehicle's limits into all of them.
-     */
     private function buildParts(array $payload, Request $request): array
     {
         $lookup = $this->buildDamageLimitsLookup($payload);
@@ -1504,8 +1475,6 @@ class VehicleResource extends AbstractBaseResource
     }
 
     /**
-     * Build a name-keyed lookup from DamageBeforeDestruction and DamageBeforeDetach.
-     *
      * @return array<string, array{destruction_damage?: int, detach_damage?: int}>
      */
     private function buildDamageLimitsLookup(array $payload): array
@@ -1525,8 +1494,6 @@ class VehicleResource extends AbstractBaseResource
     }
 
     /**
-     * Build no-fuel flight parameters from IFCS data.
-     *
      * @param  array<string, mixed>  $flight
      * @return array<string, mixed>|null
      */

@@ -68,7 +68,6 @@ describe('new dimension blocks', function () {
 
         $dim = $response->json('data.dimension');
 
-        // New blocks
         expect($dim['dimensions'])->toBe([
             'width' => 0.458,
             'height' => 0.354,
@@ -85,7 +84,6 @@ describe('new dimension blocks', function () {
                 'length' => 0.75,
             ]);
 
-        // Volume stays shared
         expect($dim['volume'])->toBe(0.019)
             ->and($dim['volume_converted'])->toBe(19000)
             ->and($dim['volume_converted_unit'])->toBe('µSCU');
@@ -260,12 +258,10 @@ describe('backwards compat', function () {
 
         $dim = $response->json('data.dimension');
 
-        // Flat fields prefer UIDimensions
         expect($dim['width'])->toBe(1.5)
             ->and($dim['height'])->toBe(2.5)
             ->and($dim['length'])->toBe(3.5);
 
-        // true_dimension shows the original Dimensions
         expect($dim['true_dimension']['width'])->toBeIn([1, 1.0])
             ->and($dim['true_dimension']['height'])->toBeIn([2, 2.0])
             ->and($dim['true_dimension']['length'])->toBeIn([3, 3.0]);

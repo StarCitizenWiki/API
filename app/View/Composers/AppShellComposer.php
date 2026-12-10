@@ -40,8 +40,6 @@ class AppShellComposer
                 'changelogVersionCode' => $changelogVersionCode,
             ]);
         } catch (Exception $e) {
-            // If the game_versions table doesn't exist (e.g., in tests),
-            // provide empty values to avoid breaking the view
             $view->with([
                 'gameVersions' => collect(),
                 'selectedGameVersion' => null,

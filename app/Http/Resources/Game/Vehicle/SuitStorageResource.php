@@ -55,11 +55,6 @@ class SuitStorageResource extends AbstractBaseResource
     }
 
     /**
-     * Group identical locker configurations and add a count.
-     *
-     * Lockers with the same class_name and slots_total are collapsed into
-     * a single entry with a count, keeping one representative port.
-     *
      * @param  list<array<string, mixed>>  $lockers
      * @return list<array<string, mixed>>
      */

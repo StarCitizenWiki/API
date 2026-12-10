@@ -12,8 +12,6 @@ use Illuminate\Database\Eloquent\Builder;
 class BackfillImageHashes extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'comm-link:backfill-image-hashes
@@ -22,8 +20,6 @@ class BackfillImageHashes extends Command
         {--all : Include images that already have hashes}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Dispatch comm-link image hashing jobs.';

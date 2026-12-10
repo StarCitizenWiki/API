@@ -228,12 +228,12 @@ class MissionIndexResource extends AbstractBaseResource
                 fn (): array => $this->mapBlueprints($request),
             ),
             'has_chain' => ($this->resource->prerequisite_groups_count ?? 0) > 0,
-            'has_prerequisites' => ($this->resource->prerequisite_groups_count ?? 0) > 0,  // deprecated: use has_chain
+            'has_prerequisites' => ($this->resource->prerequisite_groups_count ?? 0) > 0,
             'has_hauling' => is_iterable($haulingOrders) && count($haulingOrders) > 0,
             'min_standing' => $minStandingData,
             'max_standing' => $maxStandingData,
-            'min_standing_name' => $minStandingData['name'] ?? null,  // deprecated: use min_standing.name
-            'max_standing_name' => $maxStandingData['name'] ?? null,  // deprecated: use max_standing.name
+            'min_standing_name' => $minStandingData['name'] ?? null,
+            'max_standing_name' => $maxStandingData['name'] ?? null,
             'cost' => Arr::has($data, 'Cost') && Arr::get($data, 'Cost') !== null ? (int) Arr::get($data, 'Cost') : null,
             'min_crime_stat' => $this->resource->min_crime_stat,
             'max_crime_stat' => $this->resource->max_crime_stat,
@@ -245,8 +245,8 @@ class MissionIndexResource extends AbstractBaseResource
             'max_players_per_instance' => $this->resource->max_players_per_instance,
             'max_instances_per_player' => is_array($lifetime) ? ($lifetime['MaxInstancesPerPlayer'] ?? null) : null,
             'cooldown' => $cooldownData,
-            'cooldown_seconds' => $cooldownData['personal_seconds'] ?? null,  // deprecated: use cooldown.personal_seconds
-            'cooldown_label' => $cooldownData['label'] ?? null,  // deprecated: use cooldown.label
+            'cooldown_seconds' => $cooldownData['personal_seconds'] ?? null,
+            'cooldown_label' => $cooldownData['label'] ?? null,
 
             'reaccept_after_abandoning' => $this->parseNullableBool(Arr::get($data, 'ReacceptAfterAbandoning')) ?? false,
             'reaccept_after_failing' => $this->parseNullableBool(Arr::get($data, 'ReacceptAfterFailing')) ?? false,
@@ -255,7 +255,7 @@ class MissionIndexResource extends AbstractBaseResource
             'reward_scope' => $this->resource->reward_scope,
             'reputation_amount' => $this->resource->reputation_amount,
             'version' => $this->resource->gameVersion?->code,
-            'game_version' => $this->resource->gameVersion?->code, // deprecated: use version
+            'game_version' => $this->resource->gameVersion?->code,
             'link' => $this->urlWithVersion(
                 route('missions.show', ['mission' => $mission?->uuid]),
                 $request,

@@ -37,8 +37,6 @@ readonly class AddCloudflareCacheTags
             return $response;
         }
 
-        // A session game version was injected, so the response varies per visitor while the URL
-        // stays identical: it must never enter a shared cache and cannot carry shared purge tags.
         if ($request->attributes->get('session_game_version') !== null) {
             $response->headers->set('Cache-Control', 'no-store, private');
 
@@ -64,13 +62,6 @@ readonly class AddCloudflareCacheTags
         return $response;
     }
 
-    /**
-     * Resolve a version-based cache tag from the resolved GameVersion.
-     *
-     * Returns "<scope>-default" when the resolved version is the default,
-     * otherwise extracts major.minor.patch (e.g. "4.8.0" from "4.8.0-LIVE.123")
-     * and returns "<scope>-v4.8.0".
-     */
     private function resolveVersionTag(Request $request, string $scope): ?string
     {
         $gameVersion = $request->attributes->get('game_version');

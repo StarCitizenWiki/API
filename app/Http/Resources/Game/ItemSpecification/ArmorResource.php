@@ -197,8 +197,6 @@ class ArmorResource extends AbstractItemSpecificationResource
         $durability = $stdItem['Durability'] ?? [];
         $resistance = $durability['Resistance'] ?? [];
 
-        // Compute each multiplier once: the _change fields reuse the same value,
-        // halving the number of nested-array reads for signal/damage/resistance.
         $sigCs = $signalMultipliers['CrossSection'] ?? null;
         $sigIr = $signalMultipliers['Infrared'] ?? null;
         $sigEm = $signalMultipliers['Electromagnetic'] ?? null;

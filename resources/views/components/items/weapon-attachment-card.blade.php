@@ -8,7 +8,6 @@
 
     $sections = [];
 
-    // Iron Sight
     $ironSight = data_get($weaponAttachment, 'iron_sight', []);
     $ironSightRows = array_values(array_filter([
         ['label' => 'Default Range', 'value' => data_get($ironSight, 'default_range') !== null ? Format::valueWithUnit(data_get($ironSight, 'default_range'), 'm', 2) : null],
@@ -23,7 +22,6 @@
         $sections[] = ['title' => 'Iron Sight', 'rows' => $ironSightRows];
     }
 
-    // Laser Pointer
     $laserPointer = data_get($weaponAttachment, 'laser_pointer', []);
     $laserRange = data_get($laserPointer, 'range');
     $laserColor = data_get($laserPointer, 'color_css');
@@ -36,7 +34,6 @@
         $sections[] = ['title' => 'Laser Pointer', 'rows' => $laserRows];
     }
 
-    // Flashlight
     $flashlightRaw = data_get($weaponAttachment, 'flashlight', []);
     foreach ($flashlightRaw as $profileType => $profile) {
         if (! is_array($profile) || collect($profile)->filter(static fn ($v) => $v !== null)->isEmpty()) {
@@ -54,7 +51,6 @@
         }
     }
 
-    // Magazine
     $magazine = data_get($weaponAttachment, 'magazine', []);
     $magazineRows = array_values(array_filter([
         ['label' => 'Initial Ammo Count', 'value' => data_get($magazine, 'initial_ammo_count') !== null ? Format::numberOrDash(data_get($magazine, 'initial_ammo_count'), 0) : null],
@@ -66,7 +62,6 @@
         $sections[] = ['title' => 'Magazine', 'rows' => $magazineRows];
     }
 
-    // Compensator (or Stabilizer)
     $compensator = data_get($weaponAttachment, 'compensator', data_get($weaponAttachment, 'stabilizer', []));
     $compensatorRows = [];
     if (data_get($compensator, 'attachment_point') !== null) {
@@ -90,7 +85,6 @@
         $sections[] = ['title' => 'Compensator', 'rows' => $compensatorRows];
     }
 
-    // Flash Hider
     $flashHider = data_get($weaponAttachment, 'flash_hider', []);
     $flashHiderRows = [];
     if (data_get($flashHider, 'attachment_point') !== null) {

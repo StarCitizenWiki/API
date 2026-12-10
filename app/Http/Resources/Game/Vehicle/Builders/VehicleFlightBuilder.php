@@ -4,12 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Game\Vehicle\Builders;
 
-/**
- * @internal
- *
- * Pure-function pipeline for building flight-related vehicle data:
- * speed, agility, fuel, propulsion, and quantum travel.
- */
+/** @internal */
 final class VehicleFlightBuilder
 {
     /**

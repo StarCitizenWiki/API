@@ -201,7 +201,6 @@ describe('attached_vehicle bubbling', function (): void {
 
         $parentPort = $response->json('data.ports.0');
 
-        // Parent has the attached vehicle directly
         expect($parentPort['attached_vehicle'])
             ->uuid->toBe($attachedVehicle->uuid)
             ->name->toBe('Drake Command Module')
@@ -213,14 +212,12 @@ describe('attached_vehicle bubbling', function (): void {
         expect($parentPort['ports'])->not->toBeNull();
         expect($parentPort['ports'])->toHaveCount(1);
 
-        // The NOITEM_Vehicle child also carries attached_vehicle
         $childPort = $parentPort['ports'][0];
         expect($childPort['name'])->toBe('itemport_vehicle_attach');
         expect($childPort['attached_vehicle'])
             ->uuid->toBe($attachedVehicle->uuid)
             ->name->toBe('Drake Command Module');
 
-        // Child's own ports are preserved
         expect($childPort['ports'])->not->toBeNull();
     });
 
@@ -261,7 +258,6 @@ describe('attached_vehicle bubbling', function (): void {
         $parentPort = $response->json('data.ports.0');
         expect($parentPort['attached_vehicle'])->toBeNull();
 
-        // Empty vehicle attach child is still present as a port
         $childNames = collect($parentPort['ports'] ?? [])->map(fn ($p) => $p['name'] ?? null)->filter()->all();
         expect($childNames)->toContain('itemport_vehicle_attach');
     });

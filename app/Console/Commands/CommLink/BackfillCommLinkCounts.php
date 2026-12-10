@@ -10,8 +10,6 @@ use Illuminate\Console\Command;
 class BackfillCommLinkCounts extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'comm-link:backfill-counts
@@ -19,8 +17,6 @@ class BackfillCommLinkCounts extends Command
         {--dry-run : Run the command without making changes}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Backfill comm-link images_count and links_count from pivot tables.';

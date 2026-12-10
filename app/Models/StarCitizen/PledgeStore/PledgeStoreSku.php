@@ -48,9 +48,6 @@ class PledgeStoreSku extends Model
         'images' => 'array',
     ];
 
-    /**
-     * Get a value from the raw data payload using dot notation.
-     */
     public function getData(string $key, mixed $default = null): mixed
     {
         if ($this->data === null) {
@@ -61,8 +58,6 @@ class PledgeStoreSku extends Model
     }
 
     /**
-     * Tracked fields that trigger a history entry when changed.
-     *
      * @return array<string, mixed>
      */
     public function trackedAttributes(): array

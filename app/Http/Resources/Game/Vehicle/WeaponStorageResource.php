@@ -63,11 +63,6 @@ class WeaponStorageResource extends AbstractBaseResource
     }
 
     /**
-     * Group identical rack configurations and add a count.
-     *
-     * Racks with the same class_name, slots_total, slots_rifle, and slots_pistol
-     * are collapsed into a single entry with a count, keeping one representative port.
-     *
      * @param  list<array<string, mixed>>  $racks
      * @return list<array<string, mixed>>
      */

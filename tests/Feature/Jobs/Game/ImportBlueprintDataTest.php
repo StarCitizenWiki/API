@@ -55,7 +55,6 @@ it('persists the row when source data changes', function (): void {
 
     runBlueprintImport($this->version->code, $payload);
 
-    // Simulate a genuine data change in the source blueprint.
     $payload[0]['Output']['Name'] = 'Updated Output Name';
     $payload[0]['Output']['Class'] = 'updated_output_class';
     runBlueprintImport($this->version->code, $payload);
@@ -64,14 +63,10 @@ it('persists the row when source data changes', function (): void {
         ->where('game_version_id', $this->version->id)
         ->first();
 
-    // The guard must let a genuine change through and persist it.
     expect($blueprintData->output_name)->toBe('Updated Output Name')
         ->and($blueprintData->output_class)->toBe('updated_output_class');
 });
 
-/**
- * Build a minimal, valid blueprint payload.
- */
 function blueprintPayload(string $resourceUuid): array
 {
     return [

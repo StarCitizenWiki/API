@@ -8,9 +8,6 @@ use DOMElement;
 use DOMXPath;
 use Symfony\Component\DomCrawler\Crawler;
 
-/**
- * Generic collector over g-* custom elements
- */
 final class JsonWalker
 {
     private const SKIP_KEY_FRAGMENTS = [
@@ -101,7 +98,6 @@ final class JsonWalker
             $this->walkValue($attribute->value, $name, $suppressText);
         }
 
-        // No DOM fallback once the attributes produced blocks of their own.
         if ($suppressText || count($this->textBlocks) > $textCountBefore) {
             return;
         }
@@ -111,7 +107,6 @@ final class JsonWalker
 
     private function fallbackText(DOMElement $node): void
     {
-        // Templates emit inner html
         $clone = $node->cloneNode(true);
 
         if (! $clone instanceof DOMElement) {
@@ -143,7 +138,6 @@ final class JsonWalker
         $nested = (new DOMXPath($node->ownerDocument))
             ->query('.//*[starts-with(local-name(), "g-")]', $node) ?: [];
 
-        // snapshot so to not live mutate list
         foreach (iterator_to_array($nested) as $child) {
             $child->parentNode?->removeChild($child);
         }
@@ -187,8 +181,6 @@ final class JsonWalker
     }
 
     /**
-     * Corpus shape is {small, medium, large} holding pure layout junk
-     *
      * @param  array<string, mixed>  $value
      */
     private function walkDispositions(array $value, bool $suppressText): void
@@ -218,7 +210,6 @@ final class JsonWalker
             return;
         }
 
-        // Rich text often embeds media urls, so HTML wins over image matching
         if ($this->isHtmlString($value)) {
             if (! $suppressText) {
                 $this->addTextBlock($value);
@@ -323,7 +314,6 @@ final class JsonWalker
         $segments = $this->keySegments($key);
 
         foreach (self::SKIP_KEY_FRAGMENTS as $fragment) {
-            // Short fragments match whole key segments only, otherwise "id" would swallow data containers like "uiData" or "gridOptions".
             if (mb_strlen($fragment) <= 4) {
                 if (in_array($fragment, $segments, true)) {
                     return true;
@@ -384,8 +374,6 @@ final class JsonWalker
             return true;
         }
 
-        // Heap json exposes original upload filenames ("L22Wolf-Copy.jpg") next to
-        // the real urls; only values with a path segment are servable, bare names are not.
         return str_contains($value, '/')
             && preg_match(self::IMAGE_EXTENSION_PATTERN, $value) === 1;
     }

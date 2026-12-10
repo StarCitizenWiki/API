@@ -31,7 +31,6 @@
                         @method('PUT')
 
                         <div class="flex flex-col gap-6">
-                            {{-- English Translation --}}
                             <div class="form-control">
                                 <label class="label">
                                     <span class="label-text font-semibold">{{ \App\Models\System\Language::LABEL_MAP[\App\Models\System\Language::ENGLISH] }}</span>
@@ -46,7 +45,6 @@
                                 >{{ old('translations.'.\App\Models\System\Language::ENGLISH, $translations[\App\Models\System\Language::ENGLISH]) }}</textarea>
                             </div>
 
-                            {{-- German Translation --}}
                             <div class="form-control">
                                 <label class="label">
                                     <span class="label-text font-semibold">{{ \App\Models\System\Language::LABEL_MAP[\App\Models\System\Language::GERMAN] }}</span>
@@ -61,7 +59,6 @@
                                 >{{ old('translations.'.\App\Models\System\Language::GERMAN, $translations[\App\Models\System\Language::GERMAN]) }}</textarea>
                             </div>
 
-                            {{-- Chinese Translation --}}
                             <div class="form-control">
                                 <label class="label">
                                     <span class="label-text font-semibold">{{ \App\Models\System\Language::LABEL_MAP[\App\Models\System\Language::CHINESE] }}</span>
@@ -76,7 +73,6 @@
                                 >{{ old('translations.'.\App\Models\System\Language::CHINESE, $translations[\App\Models\System\Language::CHINESE]) }}</textarea>
                             </div>
 
-                            {{-- French Translation --}}
                             <div class="form-control">
                                 <label class="label">
                                     <span class="label-text font-semibold">{{ \App\Models\System\Language::LABEL_MAP[\App\Models\System\Language::FRENCH] }}</span>

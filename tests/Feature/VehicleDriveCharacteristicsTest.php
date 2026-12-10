@@ -21,8 +21,6 @@ beforeEach(function (): void {
     ]);
 });
 
-// --- API Tests ---
-
 it('returns drive data for PhysicalWheeled ground vehicles', function (): void {
     $vehicle = Vehicle::factory()->create();
 
@@ -252,8 +250,6 @@ it('does not return friction or suspension in drive data', function (): void {
     $response->assertJsonMissingPath('data.drive.suspension');
 });
 
-// --- Blade Tests ---
-
 it('renders drive characteristics card on ground vehicle page', function (): void {
     $vehicle = Vehicle::factory()->create([
         'slug' => 'test-ground-vehicle',
@@ -295,8 +291,6 @@ it('renders drive characteristics card on ground vehicle page', function (): voi
 
     $response = $this->get(route('web.vehicles.show', $vehicle->uuid));
 
-    // Speed values are presentation-layer formatting covered by the API tests above.
-    // Blade test verifies the card renders with correct type categorization.
     $response->assertOk()
         ->assertSeeText('Drive Characteristics')
         ->assertSeeText('Wheeled')

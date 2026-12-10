@@ -9,8 +9,6 @@ use Illuminate\Support\Str;
 class WeaponSnapshotService
 {
     /**
-     * Compute weapon statistics from vehicle loadout structure.
-     *
      * @param  array<int, array<string, mixed>>  $loadout
      * @return array{
      *     pilot_guns_count: int,
@@ -40,8 +38,6 @@ class WeaponSnapshotService
     }
 
     /**
-     * Recursively traverse ports and count weapon statistics.
-     *
      * @param  array<int, array<string, mixed>>  $ports
      * @param  array<int, array<string, mixed>>  $turretAncestors
      * @param  array<string, int>  $counts
@@ -89,9 +85,6 @@ class WeaponSnapshotService
         }
     }
 
-    /**
-     * Check if port is a gimbal mount.
-     */
     private function isGimbal(array $port): bool
     {
         $hardpointName = $port['HardpointName'] ?? '';
@@ -103,9 +96,6 @@ class WeaponSnapshotService
             || Str::contains(Str::lower($subtype), ['gimbal', 'mount_gimbal']);
     }
 
-    /**
-     * Check if port is a manned turret.
-     */
     private function isMannedTurret(array $port): bool
     {
         $type = $this->extractType($port);
@@ -120,9 +110,6 @@ class WeaponSnapshotService
         );
     }
 
-    /**
-     * Check if port is a remote turret.
-     */
     private function isRemoteTurret(array $port): bool
     {
         $type = $this->extractType($port);
@@ -134,18 +121,14 @@ class WeaponSnapshotService
             return false;
         }
 
-        // If it's a turret and contains "Remote", it's remote
         if (Str::contains($className, 'Remote')) {
             return true;
         }
 
-        // If it's a turret but not manned, it's remote
         return ! $this->isMannedTurret($port);
     }
 
     /**
-     * Check if ancestors array contains a non-gimbal turret.
-     *
      * @param  array<int, array<string, mixed>>  $ancestors
      */
     private function hasNonGimbalTurretAncestor(array $ancestors): bool
@@ -153,9 +136,6 @@ class WeaponSnapshotService
         return count($ancestors) > 0;
     }
 
-    /**
-     * Extract Type from port's Type field (format: "Type.Subtype").
-     */
     private function extractType(array $port): string
     {
         $typeField = $port['Type'] ?? '';
@@ -168,9 +148,6 @@ class WeaponSnapshotService
         return $parts[0] ?? '';
     }
 
-    /**
-     * Extract Subtype from port's Type field (format: "Type.Subtype").
-     */
     private function extractSubtype(array $port): string
     {
         $typeField = $port['Type'] ?? '';

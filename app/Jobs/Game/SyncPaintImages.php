@@ -33,9 +33,6 @@ class SyncPaintImages implements ShouldQueue
 
     private const int THUMBNAIL_WIDTH = 600;
 
-    /**
-     * Execute the job.
-     */
     public function handle(StarCitizenToolsClient $client = new StarCitizenToolsClient): void
     {
         $startedAt = microtime(true);
@@ -99,8 +96,6 @@ class SyncPaintImages implements ShouldQueue
     }
 
     /**
-     * Search all `{series}/Paints` subpages, following the search offset.
-     *
      * @return Collection<int, string>
      */
     private function enumerateSubpages(StarCitizenToolsClient $client): Collection
@@ -139,8 +134,6 @@ class SyncPaintImages implements ShouldQueue
     }
 
     /**
-     * Split the page into heading sections and collect every UUID with its ordered file candidates
-     *
      * @param  array<string, array<int, string>>  $candidatesByUuid
      * @param  array<string, int|float>  $stats
      */
@@ -185,8 +178,6 @@ class SyncPaintImages implements ShouldQueue
     }
 
     /**
-     * Collects every file title in the section
-     *
      * @return array<int, array{file: string, column: string|null}>
      */
     private function extractSectionFiles(string $section): array
@@ -221,7 +212,6 @@ class SyncPaintImages implements ShouldQueue
                 continue;
             }
 
-            // Captions and row separators restart the column walk
             if (str_starts_with($line, '|+') || str_starts_with($line, '|-')) {
                 $column = 0;
 
@@ -313,8 +303,6 @@ class SyncPaintImages implements ShouldQueue
     }
 
     /**
-     * Resolve the unique candidate files across all pages, keyed by the returned page title (including the `File:` prefix).
-     *
      * @param  array<string, array<int, string>>  $candidatesByUuid
      * @param  array<string, int|float>  $stats
      * @return array<string, array<string, mixed>>
@@ -355,8 +343,6 @@ class SyncPaintImages implements ShouldQueue
     }
 
     /**
-     * Write all resolved image entries per UUID with a known item, ranked order preserved
-     *
      * @param  array<string, array<int, string>>  $candidatesByUuid
      * @param  array<string, array<string, mixed>>  $resolved
      * @param  array<string, int|float>  $stats
@@ -378,8 +364,6 @@ class SyncPaintImages implements ShouldQueue
                 continue;
             }
 
-            // EnrichImages writes the same column; the row lock serializes the merge so a
-            // concurrent writer's entries survive, and only our own paint entries get replaced.
             $updated = DB::transaction(function () use ($uuid, $entries): bool {
                 $existing = Item::query()->lockForUpdate()->where('uuid', $uuid)->value('images') ?? [];
 

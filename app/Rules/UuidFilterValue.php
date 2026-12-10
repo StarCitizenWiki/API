@@ -8,12 +8,6 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Str;
 
-/**
- * UUID filter value. Configured delimiter-separated lists are allowed; each item must be a
- * UUID because the value is bound to a uuid column. Array values
- * (filter[x][]) are validated per element; empty arrays pass because the
- * filter callbacks ignore empty filters.
- */
 class UuidFilterValue implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void

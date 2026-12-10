@@ -123,7 +123,6 @@ final class TerminalLocationMapper
         $bySystem = $starmapIndex['by_system'];
         $byName = $starmapIndex['by_name'];
 
-        // Manual terminal overrides
         if ($overrides->has($displayname)) {
             $overrideName = $overrides->get($displayname);
 
@@ -137,7 +136,6 @@ final class TerminalLocationMapper
             return $byName->get($overrideName);
         }
 
-        // Exact terminal name in system
         if ($systemName !== null && $systemName !== '') {
             $uuid = $bySystem->get(strtolower($systemName))?->get($displayname);
             if ($uuid !== null) {
@@ -145,7 +143,6 @@ final class TerminalLocationMapper
             }
         }
 
-        // Case-insensitive terminal name search
         $lower = strtolower($displayname);
         if ($systemName !== null && $systemName !== '') {
             $systemMap = $bySystem->get(strtolower($systemName));
@@ -165,7 +162,6 @@ final class TerminalLocationMapper
             }
         }
 
-        // Last resort fuzzy substring search
         foreach ($byName as $name => $uuid) {
             if (str_contains(strtolower($name), $lower) || str_contains($lower, strtolower($name))) {
                 Log::info('UEXcorp terminal matched via fuzzy substring', [

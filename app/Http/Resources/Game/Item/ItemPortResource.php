@@ -160,8 +160,6 @@ class ItemPortResource extends AbstractBaseResource
     }
 
     /**
-     * Extract normalized type and sub_type from the port's CompatibleTypes or Types.
-     *
      * @return array{0: string|null, 1: string|null}
      */
     private function extractPortTypeAndSubtype(): array
@@ -187,8 +185,6 @@ class ItemPortResource extends AbstractBaseResource
     }
 
     /**
-     * Extract sub-ports from an equipped item's stdItem data.
-     *
      * @return array<int, array<string, mixed>>
      */
     private function extractItemPorts(ItemData $itemData): array

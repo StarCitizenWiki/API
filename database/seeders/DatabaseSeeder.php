@@ -10,20 +10,14 @@ use Database\Seeders\Rsi\CommLink\ChannelTableSeeder;
 use Database\Seeders\Rsi\CommLink\SeriesTableSeeder;
 use Database\Seeders\StarCitizen\ProductionNoteTableSeeder;
 use Database\Seeders\StarCitizen\ProductionStatusTableSeeder;
-use Database\Seeders\StarCitizen\StatTableSeeder;
 use Database\Seeders\StarCitizen\Vehicle\SizeTableSeeder;
 use Database\Seeders\StarCitizen\Vehicle\TypeTableSeeder;
 use Database\Seeders\System\LanguageTableSeeder;
 use Illuminate\Database\Seeder;
 
-/**
- * Class DatabaseSeeder
- */
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
-     *
      * @return void
      */
     public function run()
@@ -40,34 +34,21 @@ class DatabaseSeeder extends Seeder
         ]);
     }
 
-    /**
-     * System Tables
-     */
     private function seedSystemTables()
     {
         $this->call(LanguageTableSeeder::class);
     }
 
-    /**
-     * API Tables
-     */
     private function seedApiTables()
     {
-        /** Stats */
-        // $this->call(StatTableSeeder::class);
 
-        /** Star Citizen General */
         $this->call(ProductionStatusTableSeeder::class);
         $this->call(ProductionNoteTableSeeder::class);
 
-        /** Vehicles */
         $this->call(SizeTableSeeder::class);
         $this->call(TypeTableSeeder::class);
     }
 
-    /**
-     * Comm Links
-     */
     private function seedRsiTables()
     {
         $this->call(CategoryTableSeeder::class);

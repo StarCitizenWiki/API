@@ -233,7 +233,6 @@ it('skips blank UUID overrides so UEX does not return all vehicle prices', funct
         return Http::response(status: 404);
     });
 
-    // Empty UUID in map, no ID map, vehicle should be skipped entirely
     $job = new EnrichVehiclePrices($version->id, [$wikiUuid], [$wikiUuid => ''], []);
     $job->handle();
 
@@ -255,7 +254,7 @@ it('enriches vehicle prices using id_vehicle fallback for empty-UUID vehicles', 
     $version = GameVersion::factory()->create(['is_default' => true, 'code' => '4.7.1']);
 
     $wikiUuid = 'b616b3ad-123c-40f2-80bd-b8f4109633aa';
-    $uexId = 251; // Golem's UEX id
+    $uexId = 251;
     $vehicle = Vehicle::factory()->create(['uuid' => $wikiUuid]);
     $vehicleData = VehicleData::factory()->create([
         'vehicle_id' => $vehicle->id,
@@ -279,7 +278,6 @@ it('enriches vehicle prices using id_vehicle fallback for empty-UUID vehicles', 
     Http::fake(function ($request) use (&$capturedQueryParams) {
         $url = $request->url();
 
-        // Capture query params to verify id_vehicle is used
         if (str_contains($url, 'vehicles_purchases_prices')) {
             parse_str(parse_url($url, PHP_URL_QUERY) ?: '', $params);
             $capturedQueryParams = $params;
@@ -310,11 +308,9 @@ it('enriches vehicle prices using id_vehicle fallback for empty-UUID vehicles', 
         return Http::response(status: 404);
     });
 
-    // Empty UUID in map, but provide UEX id for fallback
     $job = new EnrichVehiclePrices($version->id, [$wikiUuid], [$wikiUuid => ''], [$wikiUuid => $uexId]);
     $job->handle();
 
-    // Verify id_vehicle was used, not uuid
     expect($capturedQueryParams)->toHaveKey('id_vehicle')
         ->and($capturedQueryParams['id_vehicle'])->toBe('251')
         ->and($capturedQueryParams)->not->toHaveKey('uuid');

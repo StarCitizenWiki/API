@@ -10,12 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-/**
- * @internal
- *
- * Builds the interactive aspect tree from normalized requirement groups.
- * Receives a URL-generation callable to avoid coupling to the resource hierarchy.
- */
+/** @internal */
 final class BlueprintAspectState
 {
     /**
@@ -96,7 +91,6 @@ final class BlueprintAspectState
                     $hasDynamicModifiers = true;
                 }
 
-                // Expand slider range to cover value_segments when they extend beyond quality_range
                 $segments = is_array($modifier['value_segments'] ?? null) ? $modifier['value_segments'] : [];
 
                 if ($segments !== []) {

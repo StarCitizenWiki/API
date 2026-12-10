@@ -42,8 +42,6 @@ class ImportVehicleData implements ShouldQueue
     ) {}
 
     /**
-     * Execute the job.
-     *
      * @throws JsonException
      */
     public function handle(): void
@@ -87,8 +85,6 @@ class ImportVehicleData implements ShouldQueue
                 $this->updateDisplayNameSlug($vehicle, $vehicleData);
             });
         } catch (Throwable $e) {
-            // A rolled-back transaction leaves the cached vehicle with a dead id or
-            // uncommitted slug/display attributes; drop it so a same-process retry refetches it.
             unset(self::$vehicleCache[$payload['UUID']]);
 
             throw $e;
@@ -145,8 +141,6 @@ class ImportVehicleData implements ShouldQueue
     }
 
     /**
-     * Resolve the highest medical tier from a list of medical beds.
-     *
      * @param  array<int, array{Tier?: string}>  $medicalBeds
      */
     private function resolveMaxMedicalTier(array $medicalBeds): ?string
@@ -196,12 +190,6 @@ class ImportVehicleData implements ShouldQueue
         return trim((string) preg_replace($pattern, '', $name));
     }
 
-    /**
-     * Get possible short names for a manufacturer to use for prefix stripping.
-     *
-     * Returns an array of candidates to try when stripping manufacturer prefixes,
-     * ordered from most specific to least specific.
-     */
     private function getManufacturerShortNames(array $manufacturerData): array
     {
         $manufacturerName = Arr::get($manufacturerData, 'Name');
@@ -232,14 +220,6 @@ class ImportVehicleData implements ShouldQueue
         return array_unique($candidates);
     }
 
-    /**
-     * Generate a display name by stripping manufacturer prefix from the vehicle name.
-     *
-     * Examples:
-     * - "RSI Constellation Andromeda" > "Constellation Andromeda"
-     * - "Anvil F7C Hornet" > "F7C Hornet"
-     * - "F8C Lightning PYAM Exec" > "F8C Lightning PYAM Exec" (no prefix)
-     */
     private function generateDisplayName(array $payload, ?int $manufacturerId): ?string
     {
         $rawName = $payload['Name'] ?? null;

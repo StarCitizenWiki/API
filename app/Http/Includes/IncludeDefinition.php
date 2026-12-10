@@ -7,11 +7,6 @@ namespace App\Http\Includes;
 use Spatie\QueryBuilder\AllowedInclude;
 use Spatie\QueryBuilder\Includes\IncludeInterface;
 
-/**
- * Single source of truth for a controller's include.
- * Each instance carries the public name and the optional Spatie AllowedInclude.
- * Controllers define one array of these and derive both allowedIncludes() and includeNames().
- */
 final class IncludeDefinition
 {
     /**
@@ -23,9 +18,6 @@ final class IncludeDefinition
         public readonly ?AllowedInclude $spatieInclude = null,
     ) {}
 
-    /**
-     * Standard Eloquent relationship include.
-     */
     public static function relationship(string $name, ?string $relation = null): self
     {
         return new self(
@@ -34,9 +26,6 @@ final class IncludeDefinition
         );
     }
 
-    /**
-     * Custom include using an IncludeInterface implementation (e.g. CustomEagerLoadInclude).
-     */
     public static function custom(string $name, IncludeInterface $include): self
     {
         return new self(
@@ -46,8 +35,6 @@ final class IncludeDefinition
     }
 
     /**
-     * Callback-based include for scoped eager loading.
-     *
      * @param  callable  $callback  function (Illuminate\Database\Eloquent\Relation $query): void
      */
     public static function callback(string $name, callable $callback): self
@@ -67,10 +54,6 @@ final class IncludeDefinition
         return new self($name);
     }
 
-    /**
-     * Resolve to an AllowedInclude for Spatie's QueryBuilder.
-     * Returns null for always-loaded includes.
-     */
     public function toSpatieInclude(): ?AllowedInclude
     {
         return $this->spatieInclude;

@@ -17,8 +17,6 @@ use function Laravel\Prompts\text;
 class AddGameVersion extends Command implements PromptsForMissingInput
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'game:add-version
@@ -29,15 +27,10 @@ class AddGameVersion extends Command implements PromptsForMissingInput
         {--alias-of= : Existing real game version code this code should resolve to instead of creating an imported version}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Add a new game version';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $rawCode = (string) $this->argument('code');
@@ -127,8 +120,6 @@ class AddGameVersion extends Command implements PromptsForMissingInput
     }
 
     /**
-     * Prompt for missing input arguments using the returned questions.
-     *
      * @return array<string, callable>
      */
     protected function promptForMissingArgumentsUsing(): array

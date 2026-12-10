@@ -6,16 +6,6 @@ use App\Models\StarCitizen\PledgeStore\PledgeStoreSku;
 use App\Models\StarCitizen\PledgeStore\PledgeStoreSkuHistory;
 use Illuminate\Support\Str;
 
-/*
- * Tests for the one-time backfill command that creates pledge_store_sku_history
- * entries from legacy shipmatrix_vehicle_skus data.
- *
- * The command matches by vehicle name + warbond flag, converts dollars to cents,
- * and uses the original created_at as the history timestamp.
- *
- * We set up the old table data directly and the new pledge_store_skus via factory.
- */
-
 describe('backfill pledge store history', function (): void {
     it('creates history entries for matched SKUs with different prices', function (): void {
         $newSku = PledgeStoreSku::factory()->create([
@@ -26,7 +16,6 @@ describe('backfill pledge store history', function (): void {
             'stock_available' => true,
         ]);
 
-        // Legacy data: same vehicle name, warbond, different price
         insertOldSku('300i', 'Warbond Edition', 55, true, '2024-01-07 13:54:02');
 
         $this->artisan('pledge-store:backfill-history')
@@ -41,7 +30,6 @@ describe('backfill pledge store history', function (): void {
             ->and($history->getData('nativePrice.amount'))->toBe(5500)
             ->and($history->getData('stock.available'))->toBeTrue()
             ->and($history->getData('tags'))->toBe([['name' => 'Warbond']]);
-        // $55 * 100
     });
 
     it('converts dollar prices to cents', function (): void {
@@ -63,23 +51,19 @@ describe('backfill pledge store history', function (): void {
     });
 
     it('matches warbond editions correctly', function (): void {
-        // Current prices differ from legacy prices so the assertion
-        // would fail if backfill stored the current price instead of the legacy one.
         $standardSku = PledgeStoreSku::factory()->create([
             'name' => 'Gladius',
             'product_id' => 72,
             'is_warbond' => false,
-            'native_price' => 12000,  // current: $120
+            'native_price' => 12000,
         ]);
         $warbondSku = PledgeStoreSku::factory()->create([
             'name' => 'Gladius',
             'product_id' => 72,
             'is_warbond' => true,
-            'native_price' => 11000,  // current: $110
+            'native_price' => 11000,
         ]);
 
-        // Legacy prices are $90 (standard) and $80 (warbond) -- deliberately
-        // different from the current prices above.
         insertOldSku('Gladius', 'Standard Edition', 90, true, '2024-01-07 10:00:00');
         insertOldSku('Gladius', 'Warbond Edition', 80, true, '2024-01-07 10:00:01');
 
@@ -89,7 +73,6 @@ describe('backfill pledge store history', function (): void {
         $standardHistory = PledgeStoreSkuHistory::where('pledge_store_sku_id', $standardSku->id)->first();
         $warbondHistory = PledgeStoreSkuHistory::where('pledge_store_sku_id', $warbondSku->id)->first();
 
-        // History must contain the *legacy* price, not the current one.
         expect($standardHistory)->not->toBeNull()
             ->and($standardHistory->getData('nativePrice.amount'))->toBe(9000)
             ->and($warbondHistory)->not->toBeNull()
@@ -125,7 +108,6 @@ describe('backfill pledge store history', function (): void {
             'native_price' => 6000,
         ]);
 
-        // Delisted ship that does not exist in pledge_store_skus
         insertOldSku('Bengal Carrier', 'Standard Edition', 5000, true, '2024-01-07 10:00:00');
 
         $this->artisan('pledge-store:backfill-history')
@@ -141,7 +123,6 @@ describe('backfill pledge store history', function (): void {
             'native_price' => 30000,
         ]);
 
-        // Same vehicle, two different warbond SKUs from different dates with different prices
         insertOldSku('Paladin', 'Warbond Edition', 275, true, '2025-05-25 00:01:36');
         insertOldSku('Paladin', 'Warbond Edition', 325, true, '2025-10-12 00:00:56');
 
@@ -158,16 +139,15 @@ describe('backfill pledge store history', function (): void {
     });
 
     it('only matches against standalone ship SKUs (product_id 72)', function (): void {
-        // Paint SKU with same name - should NOT be matched
         PledgeStoreSku::factory()->create([
             'name' => '300i',
-            'product_id' => 268, // paints
+            'product_id' => 268,
             'native_price' => 500,
         ]);
 
         $shipSku = PledgeStoreSku::factory()->create([
             'name' => '300i',
-            'product_id' => 72, // standalone ships
+            'product_id' => 72,
             'is_warbond' => false,
             'native_price' => 6000,
         ]);
@@ -205,13 +185,8 @@ describe('backfill pledge store history', function (): void {
     });
 });
 
-/*
- * Helpers
- */
-
 function insertOldSku(string $vehicleName, string $skuTitle, int $priceDollars, bool $available, string $createdAt): void
 {
-    // Ensure the vehicle exists in shipmatrix_vehicles
     $vehicleId = DB::table('shipmatrix_vehicles')->where('name', $vehicleName)->value('id');
 
     if ($vehicleId === null) {

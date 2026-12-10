@@ -136,7 +136,6 @@ it('skips empty-string translations', function (): void {
             '--chunk' => 1,
         ])->assertSuccessful();
 
-        // Empty-string locale 'es' must not appear in the result
         expect(json_decode((string) DB::connection($connection)->table('shipmatrix_production_statuses')->where('id', $data['status']->id)->value('translation'), true))->toBe([
             'en' => 'Operational',
         ]);

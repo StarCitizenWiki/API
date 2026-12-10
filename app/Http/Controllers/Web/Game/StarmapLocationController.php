@@ -59,7 +59,6 @@ class StarmapLocationController extends Controller
                 ['children', 'resources', 'missions'],
             );
         } catch (NotFoundHttpException $exception) {
-            // Drifted slug suffixes from old imports still get hit; redirect to the canonical slug.
             $redirect = $this->resolveNumericSuffixRedirect($request, $identifier);
 
             if ($redirect !== null) {
@@ -77,17 +76,12 @@ class StarmapLocationController extends Controller
         ]);
     }
 
-    /**
-     * 301 to the canonical slug when the requested identifier is its base or a
-     * numeric-suffix variant. Null when no unique match exists.
-     */
     private function resolveNumericSuffixRedirect(Request $request, string $identifier): ?RedirectResponse
     {
         if (Str::isUuid($identifier)) {
             return null;
         }
 
-        // Try the identifier, plus the identifier with one trailing suffix stripped.
         $bases = [$identifier];
 
         if (preg_match('/^(.+)-[0-9]+$/', $identifier, $matches) === 1 && $matches[1] !== $identifier) {
@@ -111,7 +105,6 @@ class StarmapLocationController extends Controller
             ->unique()
             ->values();
 
-        // Only resolve a single, distinct slug; ambiguous shared names stay 404.
         if ($canonicalSlugs->count() !== 1 || $canonicalSlugs->first() === $identifier) {
             return null;
         }

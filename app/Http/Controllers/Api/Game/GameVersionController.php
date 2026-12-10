@@ -21,9 +21,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 #[CacheTag('gameversions')]
 class GameVersionController extends Controller
 {
-    /**
-     * Build base query with filters and sorts for game versions.
-     */
     private function buildBaseQuery(Request $request): QueryBuilder
     {
         return QueryBuilder::for(GameVersion::class, $request)

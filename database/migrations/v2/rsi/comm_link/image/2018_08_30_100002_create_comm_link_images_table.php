@@ -8,9 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create(
@@ -18,7 +15,7 @@ return new class extends Migration
             static function (Blueprint $table) {
                 $table->id();
                 $table->text('src');
-                $table->text('alt'); // Thanks RSI???
+                $table->text('alt');
                 $table->boolean('local')->default(false);
                 $table->string('dir')->nullable();
                 $table->foreignId('base_image_id')
@@ -32,9 +29,6 @@ return new class extends Migration
         );
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('comm_link_images');

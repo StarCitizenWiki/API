@@ -15,8 +15,6 @@ class SimilarSearchRequest extends FormRequest
     }
 
     /**
-     * Get the validation rules that apply to the request.
-     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -28,8 +26,6 @@ class SimilarSearchRequest extends FormRequest
     }
 
     /**
-     * Get all of the input and files for the request.
-     *
      * @return array<string, mixed>
      */
     public function all($keys = null): array

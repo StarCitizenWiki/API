@@ -132,7 +132,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'sub_type', description: 'Item sub-type identifier, e.g. Small, Medium, Rocket.', type: 'string', nullable: true),
         new OA\Property(property: 'sub_type_label', description: 'Human-readable label for the item sub-type', type: 'string', nullable: true),
 
-        // Attachment convenience (WeaponAttachment only)
         new OA\Property(
             property: 'position',
             description: 'Only returned for WeaponAttachment items (non-placeholder). Maps sub_type to a display slot name.',
@@ -141,7 +140,6 @@ use OpenApi\Attributes as OA;
             nullable: true
         ),
 
-        // Turret-like convenience fields injected at root for turret/mount/launcher types
         new OA\Property(property: 'max_mounts', description: 'Only returned for turret-like items.', type: 'integer', nullable: true),
         new OA\Property(property: 'max_missiles', description: 'Only returned for MissileLauncher turret-like items.', type: 'integer', nullable: true),
         new OA\Property(property: 'max_bombs', description: 'Only returned for BombLauncher turret-like items.', type: 'integer', nullable: true),
@@ -193,7 +191,6 @@ use OpenApi\Attributes as OA;
             nullable: true,
         ),
 
-        // NOTE: resource returns `ports`, not `item_ports`
         new OA\Property(
             property: 'ports',
             description: 'Item ports derived from stdItem.Ports.',
@@ -211,7 +208,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'resource_network', ref: '#/components/schemas/resource_network', nullable: true),
         new OA\Property(property: 'emission', ref: '#/components/schemas/item_emission', nullable: true),
 
-        // Root-level "stdItem" blocks
         new OA\Property(property: 'seat', ref: '#/components/schemas/seat', nullable: true),
         new OA\Property(property: 'ammunition', ref: '#/components/schemas/ammunition', nullable: true),
 
@@ -240,7 +236,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'radar', ref: '#/components/schemas/radar', nullable: true),
         new OA\Property(property: 'cargo_grid', ref: '#/components/schemas/item_inventory', nullable: true),
 
-        // Item Specifications
         new OA\Property(
             property: 'clothing',
             description: 'Note: FPS armor currently also populates this key due to resource logic. Prefer returning suit_armor instead.',
@@ -275,7 +270,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'weapon_rack', ref: '#/components/schemas/weapon_rack', nullable: true),
         new OA\Property(property: 'weapon_modifier', ref: '#/components/schemas/weapon_modifier', nullable: true),
 
-        // WeaponAttachment: blocks are emitted as top-level keys (only when non-empty)
         new OA\Property(property: 'iron_sight', ref: '#/components/schemas/weapon_attachment_iron_sight', nullable: true),
         new OA\Property(property: 'laser_pointer', ref: '#/components/schemas/weapon_attachment_laser_pointer', nullable: true),
         new OA\Property(property: 'flashlight', ref: '#/components/schemas/weapon_attachment_flashlight', nullable: true),
@@ -650,10 +644,6 @@ class ItemResource extends AbstractBaseResource
         );
     }
 
-    /**
-     * Resolve an ammo-feeder backpack's magazine reference to an item link.
-     * Returns null when the item has no feeder or the magazine can't be resolved.
-     */
     private function mapAmmoFeed(ItemData $itemData, Request $request): ?array
     {
         $reference = data_get($itemData->data, 'ammo_feed.magazine_reference');
@@ -705,11 +695,6 @@ class ItemResource extends AbstractBaseResource
         return $itemData->craftingBlueprints->first()?->relationLoaded('ingredients') ?? false;
     }
 
-    /**
-     * Eager load ItemData for all equipped items in ports to prevent N+1 queries.
-     *
-     * Only runs on item show routes where equipped items are displayed.
-     */
     private function eagerLoadPortEquippedItems(ItemData $itemData, Request $request): void
     {
         if (! $request->routeIs('items.show', 'weapons.show', 'attachments.show', 'clothes.show', 'armor.show', 'food.show', 'sc.vehicles.show', 'vehicle-items.show')) {

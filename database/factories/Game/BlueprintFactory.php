@@ -15,8 +15,6 @@ class BlueprintFactory extends Factory
     protected $model = Blueprint::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

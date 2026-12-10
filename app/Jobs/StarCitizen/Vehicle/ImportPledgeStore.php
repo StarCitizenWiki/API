@@ -42,10 +42,7 @@ class ImportPledgeStore implements ShouldQueue
     public int $throttleUs = self::THROTTLE_MICROSECONDS;
 
     /**
-     * Each entry defines a product filter with facets.
-     * Results are deduplicated by cig_id across all queries.
-     *
-     * @var array<int, array{products: array<int>, facet?: string, types?: array<string>}>
+     * @var array<string, array{products: array<int>, facet?: string, types?: array<string>}>
      */
     private const array BROWSE_QUERIES = [
         'game-packages' => [
@@ -106,9 +103,6 @@ class ImportPledgeStore implements ShouldQueue
 
     private int $storePricingExponent = 2;
 
-    /**
-     * Execute the job.
-     */
     public function handle(RsiDownloadClient $rsiClient): void
     {
         $this->cookieJar = new CookieJar;
@@ -197,7 +191,7 @@ class ImportPledgeStore implements ShouldQueue
 
     /**
      * @param  array{products: array<int>, facet?: string, types?: array<string>}  $config
-     * @return Collection<int, array<string, mixed>>|null Returns null on fetch failure to prevent partial-data delisting.
+     * @return Collection<int, array<string, mixed>>|null
      */
     private function fetchCategory(mixed $client, string $label, array $config): ?Collection
     {
@@ -412,7 +406,6 @@ QUERY;
             $this->syncShipRelations($existing, $apiSku['ships'] ?? [], $vehicleIdMap);
         }
 
-        // Mark delisted SKUs as unavailable
         $delisted = PledgeStoreSku::query()
             ->whereNotIn('cig_id', $seenCigIds)
             ->where('stock_available', true)
@@ -420,7 +413,6 @@ QUERY;
 
         foreach ($delisted as $sku) {
             $sku->stock_available = false;
-            // Update the raw data to reflect the delisted state
             $currentData = $sku->data?->toArray() ?? [];
             if (isset($currentData['stock'])) {
                 $currentData['stock']['available'] = false;
@@ -443,8 +435,6 @@ QUERY;
     }
 
     /**
-     * Build a lookup of shipmatrix vehicle ids indexed by cig_id,
-     *
      * @param  Collection<int, array<string, mixed>>  $apiSkus
      * @return array<int, int> ship cig_id => shipmatrix_vehicles.id
      */
@@ -470,8 +460,6 @@ QUERY;
     }
 
     /**
-     * Sync the pledge_store_sku_ship join rows for a SKU from its `ships[]` payload.
-     *
      * @param  array<int, array{id: mixed, ...}>  $ships
      * @param  array<int, int>  $vehicleIdMap
      */
@@ -490,8 +478,6 @@ QUERY;
     }
 
     /**
-     * Extract normalized columns and store full API response in `data`.
-     *
      * @param  array<string, mixed>  $apiSku
      * @return array<string, mixed>
      */
@@ -561,9 +547,6 @@ QUERY;
     }
 
     /**
-     * Fetch image media keys via the GetSkusCardsList GraphQL query
-     * and update the `images` column on each SKU.
-     *
      * @param  array<int, string>  $skuIds
      */
     private function syncImages(mixed $client, array $skuIds): void
@@ -635,7 +618,6 @@ QUERY;
             return null;
         }
 
-        // Extract key from URL like: https://media.robertsspaceindustries.com/utwlo4yrdqw7g/slideshow.jpg
         if (preg_match('#robertsspaceindustries\.com/([^/]+)/#', $slideshow, $matches)) {
             return $matches[1];
         }

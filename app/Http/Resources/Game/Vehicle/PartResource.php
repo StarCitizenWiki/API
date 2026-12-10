@@ -36,8 +36,6 @@ class PartResource extends AbstractBaseResource
     use ResolvesGameVersion;
 
     /**
-     * Damage limits of the vehicle this part belongs to, keyed by part name.
-     *
      * @var array<string, array{destruction_damage?: int, detach_damage?: int}>
      */
     protected array $damageLimitsLookup = [];
@@ -78,18 +76,6 @@ class PartResource extends AbstractBaseResource
         ];
     }
 
-    /**
-     * Generates a display name for a part by extracting positional prefixes.
-     *
-     * This method replicates the logic from v2/app/Models/SC/Vehicle/VehiclePart.php
-     * to ensure consistent display name generation across API versions.
-     *
-     * Examples:
-     * - "LEFT_WING" -> "Wing (left)"
-     * - "FRONT_MID_LOWER_WING" -> "Wing (front mid lower)"
-     * - "NOSE" -> "Nose"
-     * - "LEFT" -> "Left" (position as entire name)
-     */
     private function generateDisplayName(?string $name): ?string
     {
         if ($name === null) {

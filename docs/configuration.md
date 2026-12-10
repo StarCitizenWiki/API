@@ -51,7 +51,11 @@ Full reference for all environment variables. Configure these in your `.env` fil
 
 | Variable                     | Priority | Default  | Description              |
 |------------------------------|----------|----------|--------------------------|
-| `FORTIFY_ALLOW_REGISTRATION` | ⚪        | `false`  | Allow user registration  |
+| `FORTIFY_ALLOW_REGISTRATION` | ⚪        | `false`  | Enable the Fortify `/register` route. When disabled, the route returns 404. |
+
+## Reverse proxy
+
+`TRUSTED_PROXIES` can override the bundled list with comma-separated peers. Use `*` only for local development. An empty value selects the bundled Cloudflare and Traefik ranges.
 
 ## Analytics
 

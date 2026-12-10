@@ -1,10 +1,3 @@
-/**
- * Quantum drive travel calculator.
- *
- * Given a distance in GM, computes estimated travel time and fuel
- * requirement using the linear scaling established by the game's
- * TravelTime10GMSeconds and FuelConsumptionSCUPerGM fields.
- */
 export function quantumDriveCalc(config) {
     const travelTime10gm = num(config?.travelTime10gm);
     const fuelConsumption = num(config?.fuelConsumption);
@@ -45,8 +38,6 @@ export function quantumDriveCalc(config) {
             }
         },
 
-        // --- Distance selection ---
-
         get systems() {
             return [...new Set(this.entities.map((e) => e.system))];
         },
@@ -81,8 +72,6 @@ export function quantumDriveCalc(config) {
             return m === null ? null : m / 1e9;
         },
 
-        // --- Planet row calcs ---
-
         get selectionTime() {
             const gm = this.distanceFromSelection;
             if (gm === null || gm <= 0 || travelTime10gm <= 0) return null;
@@ -116,8 +105,6 @@ export function quantumDriveCalc(config) {
         get selectionExceedsTank() {
             return this.selectionTankPercent !== null && this.selectionTankPercent > 100;
         },
-
-        // --- Custom row calcs (distanceInput) ---
 
         get distance() {
             return num(this.distanceInput);

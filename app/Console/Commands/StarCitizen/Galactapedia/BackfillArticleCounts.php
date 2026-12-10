@@ -10,8 +10,6 @@ use Illuminate\Console\Command;
 class BackfillArticleCounts extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'galactapedia:backfill-counts
@@ -19,8 +17,6 @@ class BackfillArticleCounts extends Command
         {--dry-run : Run command without making changes}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Backfill galactapedia article counts from pivot tables.';

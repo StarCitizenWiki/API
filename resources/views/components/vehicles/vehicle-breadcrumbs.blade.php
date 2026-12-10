@@ -1,7 +1,7 @@
 <?php declare(strict_types=1); ?>
 
 @props([
-    'vehicle' => 'array', // API response array with vehicle data
+    'vehicle' => 'array',
     'manufacturerCode' => 'string|null',
     'breadcrumbs' => [],
 ])

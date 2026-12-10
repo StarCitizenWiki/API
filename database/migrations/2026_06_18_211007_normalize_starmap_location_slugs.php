@@ -6,11 +6,6 @@ use App\Models\Game\StarmapLocation;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Heal slugs that drifted under repeated imports: singletons drop a stale -N
- * suffix; duplicate name families are renumbered by uuid. ImportStarmapData
- * now preserves slugs, so this cannot recur.
- */
 return new class extends Migration
 {
     public function up(): void
@@ -59,10 +54,6 @@ return new class extends Migration
     public function down(): void {}
 
     /**
-     * Canonical slug per row (id => slug), keyed by family: the first member by
-     * uuid claims the base, the rest get sequential -N. Singletons with a stale
-     * suffix heal to the clean base.
-     *
      * @return array<int, string>
      */
     private function proposedSlugs(): array

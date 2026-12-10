@@ -15,8 +15,6 @@ class ChannelFactory extends Factory
     protected $model = Channel::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

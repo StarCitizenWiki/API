@@ -42,7 +42,6 @@ trait ImportsScUnpackedPayload
         $manufacturer = self::$manufacturerLookup->get($manufacturerUuid);
 
         if ($manufacturer === null) {
-            // Manufacturers may have been created since the cache was loaded.
             self::$manufacturerLookup = Manufacturer::query()->get(['id', 'uuid'])->keyBy('uuid');
             $manufacturer = self::$manufacturerLookup->get($manufacturerUuid);
         }

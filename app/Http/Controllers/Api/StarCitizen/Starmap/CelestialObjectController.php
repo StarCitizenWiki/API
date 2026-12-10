@@ -30,9 +30,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 class CelestialObjectController extends Controller
 {
     /**
-     * Build base query with filters and sorts for celestial objects.
-     */
-    /**
      * @return array<int, IncludeDefinition>
      */
     private function includeDefinitions(): array

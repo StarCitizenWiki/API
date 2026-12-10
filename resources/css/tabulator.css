@@ -1,25 +1,14 @@
-/* ==========================================================================
-   Tabulator 6.3.x DaisyUI Theme Override
-   ========================================================================== */
-
-/* -----------------------------
-   1) Theme tokens (scoped)
-   ----------------------------- */
 .tabulator.tabulator {
-    /* Core surfaces */
     --tb-bg: var(--color-base-100);
     --tb-bg-alt: var(--color-base-200);
     --tb-bg-strong: var(--color-base-300);
 
-    /* Text */
     --tb-text: var(--color-base-content);
     --tb-text-muted: color-mix(in oklab, var(--tb-text) 70%, transparent);
 
-    /* Borders/dividers */
     --tb-border: var(--color-base-300);
     --tb-divider: var(--color-base-200);
 
-    /* Brand/semantic */
     --tb-primary: var(--color-primary);
     --tb-primary-content: var(--color-primary-content);
     --tb-info: var(--color-info);
@@ -27,40 +16,31 @@
     --tb-warning: var(--color-warning);
     --tb-error: var(--color-error);
 
-    /* Shape/sizing */
     --tb-border-w: var(--border);
     --tb-radius: var(--radius-box);
     --tb-radius-field: var(--radius-field);
 
-    /* Interaction */
     --tb-focus: var(--tb-primary);
     --tb-hover: color-mix(in oklab, var(--tb-bg-alt) 80%, var(--tb-bg));
     --tb-header-hover: color-mix(in oklab, var(--tb-bg-strong) 55%, var(--tb-bg-alt));
     --tb-row-hover: color-mix(in oklab, var(--tb-primary) 8%, var(--tb-bg-strong));
 
-    /* Sort active */
     --tb-sort-active-bg: color-mix(in oklab, var(--tb-primary) 10%, var(--tb-bg-alt));
     --tb-sort-active-bar: color-mix(in oklab, var(--tb-primary) 55%, var(--tb-border));
     --tb-sort-active-icon: color-mix(in oklab, var(--tb-primary) 85%, var(--tb-text));
 
-    /* Selected state */
     --tb-selected-bg: color-mix(in oklab, var(--tb-primary) 28%, var(--tb-bg));
     --tb-selected-text: var(--tb-text);
     --tb-selected-border: color-mix(in oklab, var(--tb-primary) 55%, var(--tb-border));
 
-    /* Shadows */
     --tb-shadow-sm: 0 1px 2px 0 color-mix(in oklab, var(--tb-text) 18%, transparent);
     --tb-shadow-md: 0 6px 18px 0 color-mix(in oklab, var(--tb-text) 18%, transparent);
 
-    /* Typography */
-    font-size: 0.875rem; /* daisy default-ish */
+    font-size: 0.875rem;
     line-height: 1.25rem;
     color: var(--tb-text);
 }
 
-/* -----------------------------
-   2) Base container & surfaces
-   ----------------------------- */
 .tabulator.tabulator,
 .tabulator.tabulator .tabulator-tableholder,
 .tabulator.tabulator .tabulator-table,
@@ -75,7 +55,6 @@
     overflow: clip;
 }
 
-/* Placeholder */
 .tabulator.tabulator .tabulator-placeholder {
     border-top: var(--tb-border-w) solid var(--tb-divider);
 }
@@ -84,9 +63,6 @@
     padding: 1rem;
 }
 
-/* -----------------------------
-   3) Header, columns, sorting
-   ----------------------------- */
 .tabulator.tabulator .tabulator-header {
     position: sticky;
     top: 4rem;
@@ -107,7 +83,6 @@
     background-color: inherit;
 }
 
-/* Column headers */
 .tabulator.tabulator .tabulator-col {
     background-color: inherit;
     border-right: var(--tb-border-w) solid var(--tb-border);
@@ -126,7 +101,6 @@
     color: var(--tb-text);
 }
 
-/* Sortable hover */
 @media (hover: hover) and (pointer: fine) {
     .tabulator.tabulator .tabulator-header .tabulator-col.tabulator-sortable:hover {
         background-color: var(--tb-header-hover);
@@ -146,7 +120,6 @@
     }
 }
 
-/* Sort arrows */
 .tabulator.tabulator .tabulator-col .tabulator-col-sorter {
     color: var(--tb-text-muted);
 }
@@ -155,7 +128,6 @@
     border-bottom-color: var(--tb-text-muted);
 }
 
-/* Active sort highlight */
 .tabulator.tabulator .tabulator-header .tabulator-col:is(
   [aria-sort="ascending"],
   [aria-sort="descending"],
@@ -197,7 +169,6 @@
     border-bottom-color: var(--tb-sort-active-icon);
 }
 
-/* Header title editor (editableTitle) */
 .tabulator.tabulator .tabulator-title-editor {
     width: 100%;
     background-color: var(--tb-bg);
@@ -212,7 +183,6 @@
     border-color: var(--tb-focus);
 }
 
-/* Header filters */
 .tabulator.tabulator .tabulator-header-filter {
     padding-top: 0.35rem;
 }
@@ -249,7 +219,6 @@
     border-color: var(--tb-focus);
 }
 
-/* Column resize handles/guides */
 .tabulator.tabulator .tabulator-col-resize-handle {
     background: transparent;
 }
@@ -257,14 +226,12 @@
     background-color: color-mix(in oklab, var(--tb-focus) 55%, transparent);
 }
 
-/* Moving columns indicator */
 .tabulator.tabulator .tabulator-col.tabulator-moving,
 .tabulator.tabulator .tabulator-col.tabulator-moving .tabulator-col-content {
     background-color: color-mix(in oklab, var(--tb-bg-strong) 70%, var(--tb-bg));
     box-shadow: var(--tb-shadow-sm);
 }
 
-/* Frozen columns */
 .tabulator.tabulator .tabulator-header .tabulator-col.tabulator-frozen {
     background-color: var(--tb-bg);
     z-index: 20;
@@ -291,9 +258,6 @@
     border-color: var(--tb-border);
 }
 
-/* -----------------------------
-   4) Rows, cells, selection
-   ----------------------------- */
 .tabulator.tabulator .tabulator-row {
     background-color: var(--tb-bg);
     border-bottom: var(--tb-border-w) solid var(--tb-divider);
@@ -306,12 +270,10 @@
     background-color: var(--tb-bg-alt);
 }
 
-/* Hover */
 .tabulator.tabulator .tabulator-row:hover {
     background-color: var(--tb-row-hover);
 }
 
-/* Cells */
 .tabulator.tabulator .tabulator-cell {
     padding: 0.5rem 0.75rem;
     border-right: var(--tb-border-w) solid color-mix(in oklab, var(--tb-divider) 85%, transparent);
@@ -320,14 +282,12 @@
     border-right: none;
 }
 
-/* Row header column (rowHeader option) */
 .tabulator.tabulator .tabulator-row-header {
     background-color: color-mix(in oklab, var(--tb-bg) 70%, var(--tb-bg));
     color: var(--tb-text);
     border-right: var(--tb-border-w) solid var(--tb-border);
 }
 
-/* Selected row */
 .tabulator.tabulator .tabulator-row.tabulator-selected {
     background-color: var(--tb-selected-bg);
     color: var(--tb-selected-text);
@@ -340,20 +300,15 @@
     border-right-color: color-mix(in oklab, var(--tb-selected-border) 70%, transparent);
 }
 
-/* Selectable/unselectable hints (class exists in docs; not always styled in core) */
 .tabulator.tabulator .tabulator-row.tabulator-unselectable {
     opacity: 0.65;
 }
 
-/* Link styling inside cells */
 .tabulator.tabulator .tabulator-cell a {
     color: color-mix(in oklab, var(--tb-primary) 70%, var(--tb-text));
     text-decoration: underline;
 }
 
-/* -----------------------------
-   5) Editing & validation
-   ----------------------------- */
 .tabulator.tabulator.tabulator-editing .tabulator-cell.tabulator-editing {
     background-color: var(--tb-bg);
     outline: 2px solid var(--tb-focus);
@@ -364,7 +319,6 @@
     background-color: color-mix(in oklab, var(--tb-hover) 70%, transparent);
 }
 
-/* Common editor elements inside a cell */
 .tabulator.tabulator .tabulator-cell.tabulator-editing input,
 .tabulator.tabulator .tabulator-cell.tabulator-editing select,
 .tabulator.tabulator .tabulator-cell.tabulator-editing textarea {
@@ -384,14 +338,12 @@
     border-color: var(--tb-focus);
 }
 
-/* Validation fail */
 .tabulator.tabulator .tabulator-cell.tabulator-validation-fail {
     border-color: color-mix(in oklab, var(--tb-error) 70%, var(--tb-border));
     outline: 2px solid color-mix(in oklab, var(--tb-error) 70%, transparent);
     outline-offset: -2px;
 }
 
-/* Edit list (select/autocomplete) */
 .tabulator-edit-list {
     background-color: var(--color-base-100);
     color: var(--color-base-content);
@@ -433,9 +385,6 @@
     padding-left: 1.25rem;
 }
 
-/* -----------------------------
-   6) Grouping & calcs rows
-   ----------------------------- */
 .tabulator.tabulator .tabulator-group {
     background-color: color-mix(in oklab, var(--tb-bg-strong) 60%, var(--tb-bg));
     color: var(--tb-text);
@@ -456,7 +405,6 @@
     border-left: var(--tb-border-w) solid color-mix(in oklab, var(--tb-border) 60%, transparent);
 }
 
-/* Column calcs rows */
 .tabulator.tabulator .tabulator-calcs-holder {
     background-color: var(--tb-bg-alt);
     border-bottom: var(--tb-border-w) solid var(--tb-divider);
@@ -470,9 +418,6 @@
     background-color: color-mix(in oklab, var(--tb-bg-alt) 80%, var(--tb-bg));
 }
 
-/* -----------------------------
-   7) Row handles, moving, resizing
-   ----------------------------- */
 .tabulator.tabulator .tabulator-row-handle {
     cursor: grab;
     padding: 0.5rem 0.35rem;
@@ -500,7 +445,6 @@
     box-shadow: var(--tb-shadow-sm);
 }
 
-/* Row resize guides */
 .tabulator.tabulator .tabulator-row-resize-handle {
     background: transparent;
 }
@@ -508,14 +452,10 @@
     background-color: color-mix(in oklab, var(--tb-focus) 55%, transparent);
 }
 
-/* Generic "moving" class (used in some interactions) */
 .tabulator.tabulator .tabulator-moving {
     box-shadow: var(--tb-shadow-sm);
 }
 
-/* -----------------------------
-   8) Responsive collapse
-   ----------------------------- */
 .tabulator.tabulator .tabulator-responsive-collapse {
     background-color: color-mix(in oklab, var(--tb-bg-alt) 70%, var(--tb-bg));
     border-top: var(--tb-border-w) solid var(--tb-divider);
@@ -540,9 +480,6 @@
     color: inherit;
 }
 
-/* -----------------------------
-   9) Data trees
-   ----------------------------- */
 .tabulator.tabulator .tabulator-data-tree-control {
     display: inline-flex;
     align-items: center;
@@ -563,7 +500,6 @@
     color: inherit;
 }
 
-/* Branch indentation visuals */
 .tabulator.tabulator .tabulator-data-tree-branch {
     color: color-mix(in oklab, var(--tb-text) 55%, transparent);
 }
@@ -571,11 +507,7 @@
     opacity: 0.35;
 }
 
-/* -----------------------------
-   10) Range selection (selectRange module)
-   ----------------------------- */
 .tabulator.tabulator.tabulator-ranges .tabulator-cell {
-    /* keep borders subtle while ranges draw their own overlay */
 }
 
 .tabulator.tabulator .tabulator-range-overlay {
@@ -614,9 +546,6 @@
     background-color: color-mix(in oklab, var(--tb-primary) 10%, var(--tb-bg-alt));
 }
 
-/* -----------------------------
-   11) Footer & pagination
-   ----------------------------- */
 .tabulator.tabulator .tabulator-footer {
     background-color: var(--tb-bg);
     color: var(--tb-text);
@@ -662,7 +591,6 @@
     border-color: var(--tb-primary);
 }
 
-/* Pagination counter / size controls */
 .tabulator.tabulator .tabulator-page-counter,
 .tabulator.tabulator .tabulator-page-size {
     color: var(--tb-text-muted);
@@ -682,10 +610,6 @@
     border-color: var(--tb-focus);
 }
 
-/* -----------------------------
-   12) Menus, popups, tooltips, alerts
-   ----------------------------- */
-/* Popup container base */
 .tabulator-popup-container {
     background-color: var(--color-base-100);
     color: var(--color-base-content);
@@ -694,7 +618,6 @@
     box-shadow: 0 10px 30px 0 color-mix(in oklab, var(--color-base-content) 20%, transparent);
 }
 
-/* Tooltips */
 .tabulator-popup-container.tabulator-tooltip {
     padding: 0.45rem 0.65rem;
     font-size: 0.875rem;
@@ -703,7 +626,6 @@
     border-color: color-mix(in oklab, var(--color-base-300) 80%, transparent);
 }
 
-/* Menus */
 .tabulator-popup-container.tabulator-menu {
     padding: 0.25rem;
     min-width: 12rem;
@@ -736,7 +658,6 @@
     color: var(--color-base-content);
 }
 
-/* Header popup/menu buttons (icons in header) */
 .tabulator-header-popup-button,
 .tabulator-header-menu-button {
     display: inline-flex;
@@ -756,7 +677,6 @@
     color: var(--color-base-content);
 }
 
-/* Alerts overlay (Tabulator 6.3 default CSS uses tabulator-alert*) */
 .tabulator-alert {
     background: color-mix(in oklab, #000 40%, transparent);
 }
@@ -774,7 +694,6 @@
     color: color-mix(in oklab, var(--color-error) 70%, var(--color-base-content));
 }
 
-/* Loader classes exist in the 6.3 docs; if your build uses them, theme them too */
 .tabulator-loader,
 .tabulator-loader-msg,
 .tabulator-loading,
@@ -789,9 +708,6 @@
     box-shadow: var(--tb-shadow-sm);
 }
 
-/* -----------------------------
-   13) Spreadsheet tabs
-   ----------------------------- */
 .tabulator-spreadsheet-tabs {
     display: flex;
     gap: 0.25rem;
@@ -818,15 +734,11 @@
     color: var(--color-primary-content);
 }
 
-/* -----------------------------
-   14) Formatter helpers (traffic light, toggle)
-   ----------------------------- */
 .tabulator-traffic-light {
     border-radius: 999px;
     box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-base-300) 70%, transparent) inset;
 }
 
-/* Tabulator "toggle" formatter */
 .tabulator-toggle {
     border: var(--border) solid var(--color-base-300);
     background-color: var(--color-base-200);
@@ -844,9 +756,6 @@
     background-color: color-mix(in oklab, var(--color-primary) 18%, var(--color-base-200));
 }
 
-/* -----------------------------
-   15) Data loading overlay
-   ----------------------------- */
 .tabulator-loader {
     display: flex;
     align-items: center;
@@ -862,9 +771,6 @@
     color: var(--tb-error);
 }
 
-/* -----------------------------
-   16) Filter options loading indicator
-   ----------------------------- */
 .tabulator-filters-loading > [data-tabulator],
 [data-tabulator].tabulator-filters-loading {
     position: relative;
@@ -902,9 +808,6 @@
     pointer-events: none;
 }
 
-/* -----------------------------
-   17) Printing
-   ----------------------------- */
 @media print {
     .tabulator.tabulator.tabulator-print-table {
         border-color: #000;

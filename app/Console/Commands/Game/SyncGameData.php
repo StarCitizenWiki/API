@@ -33,15 +33,11 @@ class SyncGameData extends Command
     use PromptsForGameVersion;
 
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'game:sync-data {--game-version= : Specific game version code}';
 
     /**
-     * The console command name aliases.
-     *
      * @var array<int, string>
      */
     protected $aliases = ['game:sync'];
@@ -49,15 +45,10 @@ class SyncGameData extends Command
     private const int BATCH_SIZE = 1000;
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Sync game labels, manufacturers, entity tags, resource types, and game data imports, then import UEX prices.';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $gameVersion = $this->resolveGameVersion();
@@ -105,8 +96,6 @@ class SyncGameData extends Command
             return self::FAILURE;
         }
 
-        // Items and vehicles are imported as one batch so they run in parallel,
-        // and finalization only runs once both are fully committed.
         $jobs = $this->collectItemJobs($gameVersion)->concat($this->collectVehicleJobs($gameVersion));
 
         if ($jobs->isEmpty()) {
@@ -122,9 +111,6 @@ class SyncGameData extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * Run every step that depends on items and vehicles already being imported.
-     */
     private static function finalizeSync(GameVersion $gameVersion): int
     {
         SyncVehicleInstalledItems::dispatch($gameVersion->id);
@@ -160,20 +146,14 @@ class SyncGameData extends Command
         return $status;
     }
 
-    /**
-     * Recompute {@see ItemData::$is_craftable} for the given game version,
-     * writing only rows whose value actually changes.
-     */
     private static function syncItemCraftability(int $gameVersionId): void
     {
-        // Flip to true: items that have a blueprint but are currently flagged as not craftable.
         ItemData::where('game_version_id', $gameVersionId)
             ->whereHas('craftingBlueprints')
             ->where('is_craftable', false)
             ->chunkById(5000, fn ($items) => ItemData::whereIn('id', $items->pluck('id'))
                 ->update(['is_craftable' => true]));
 
-        // Flip to false: items without a blueprint but currently flagged as craftable.
         ItemData::where('game_version_id', $gameVersionId)
             ->whereDoesntHave('craftingBlueprints')
             ->where('is_craftable', true)
@@ -181,11 +161,6 @@ class SyncGameData extends Command
                 ->update(['is_craftable' => false]));
     }
 
-    /**
-     * Syncing must not silently fall back to the default version, so prompt for
-     * a code when the option is omitted, then resolve the chosen code through
-     * the shared resolver to keep error handling identical.
-     */
     private function resolveGameVersion(): ?GameVersion
     {
         $versionCode = $this->option('game-version');

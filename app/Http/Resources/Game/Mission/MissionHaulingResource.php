@@ -69,10 +69,6 @@ class MissionHaulingResource extends AbstractBaseResource
         parent::__construct($resource);
     }
 
-    /**
-     * Build hauling orders
-     * Some missions define hauling items as tag searches, resolve them here
-     */
     public function mapHaulingOrders(mixed $data, Request $request): ?array
     {
         $orders = Arr::get($data, 'HaulingOrders');
@@ -91,11 +87,6 @@ class MissionHaulingResource extends AbstractBaseResource
         return $result !== [] ? $result : null;
     }
 
-    /**
-     * Generate synthetic hauling orders from ItemCounts.TagSearchTerms.
-     *
-     * Each tag search term group becomes one hauling order containing all matching items.
-     */
     private function mapSyntheticHaulingOrders(mixed $data, Request $request): ?array
     {
         $tagTerms = Arr::get($data, 'ItemCounts.TagSearchTerms');

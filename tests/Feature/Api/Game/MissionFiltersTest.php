@@ -28,14 +28,12 @@ it('narrows faction facet when a text filter is applied', function (string $filt
         ->forMission($nonMatchingMission)
         ->create(array_merge(['faction_id' => $otherFaction->id], $nonMatchingData));
 
-    // Without filter: both factions appear in the facet.
     $unfiltered = $this->getJson('/api/missions/filters');
     $unfiltered->assertSuccessful()->assertJsonStructure(['filters']);
     $unfilteredFacets = collect($unfiltered->json('filters.faction'));
     expect($unfilteredFacets->firstWhere('value', 'Nine Tails'))->not->toBeNull()
         ->and($unfilteredFacets->firstWhere('value', 'Outsiders'))->not->toBeNull();
 
-    // With filter: only the matching faction remains, the other is excluded.
     $filtered = $this->getJson('/api/missions/filters?'.$filterParam.'='.urlencode($filterValue));
     $filtered->assertSuccessful()->assertJsonStructure(['filters']);
     $filteredFacets = collect($filtered->json('filters.faction'));

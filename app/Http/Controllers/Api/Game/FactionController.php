@@ -71,7 +71,6 @@ class FactionController extends Controller
             ->allowedFilters(...$this->allowedFilters())
             ->allowedSorts('name', 'faction_type')
             ->defaultSort('name')
-            // Only default-exclude hidden rows; the exact filter must still be able to match them.
             ->when($request->input('filter.hide_in_delphi_app') === null, static fn (Builder $query): Builder => $query->where('hide_in_delphi_app', false))
             ->jsonPaginate()
             ->appends($request->query());

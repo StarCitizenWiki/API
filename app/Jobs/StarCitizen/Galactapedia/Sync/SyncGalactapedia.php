@@ -18,9 +18,6 @@ class SyncGalactapedia implements ShouldQueue
 
     public int $timeout = 120;
 
-    /**
-     * Execute the job.
-     */
     public function handle(GalactapediaClient $client): void
     {
         FilterCache::bust(FilterCache::NAMESPACE_GALACTAPEDIA);

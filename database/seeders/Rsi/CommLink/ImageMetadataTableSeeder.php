@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class ImageMetadataTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         DB::unprepared(file_get_contents(database_path('dumps/images/metadata_1_-_24636.sql')));

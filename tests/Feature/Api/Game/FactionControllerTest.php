@@ -192,7 +192,6 @@ it('suggests a space-separated query for hyphenated faction identifiers', functi
     $response->assertStatus(422)
         ->assertJsonValidationErrors('faction');
 
-    // urlencode renders spaces as '+', which query strings parse back as spaces.
     expect($response->json('errors.faction.0'))->toContain('filter[query]=nine+tails')
         ->not->toContain('nine-tails');
 });

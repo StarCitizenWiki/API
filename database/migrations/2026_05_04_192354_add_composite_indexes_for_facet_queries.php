@@ -8,13 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Add composite indexes to speed up facet GROUP BY queries and listing queries.
-     *
-     * The primary optimization is for the items `type` facet which groups 19K rows
-     * and takes ~36ms. A covering index on (game_version_id, type) allows an
-     * index-only scan avoiding heap fetches.
-     */
     public function up(): void
     {
         Schema::table('game_item_data', static function (Blueprint $table) {

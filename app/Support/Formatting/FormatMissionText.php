@@ -10,9 +10,6 @@ class FormatMissionText
 {
     private const string SPAN_CLASS = 'mission-token';
 
-    /**
-     * Render mission text as safe HTML.
-     */
     public static function description(?string $description, ?array $tokens = null): ?string
     {
         if ($description === null) {
@@ -34,9 +31,6 @@ class FormatMissionText
         return nl2br($html);
     }
 
-    /**
-     * If the whole description is a single mission-token placeholder, expose each possible token value as its own rendered HTML variant.
-     */
     public static function descriptionVariants(?string $description, ?array $tokens = null): ?array
     {
         if ($description === null || $tokens === null) {
@@ -213,8 +207,6 @@ class FormatMissionText
      */
     private static function popDifficultySuffix(array $parts): array
     {
-        // Two-part suffixes must be checked first, otherwise "very_hard" is
-        // consumed as a bare "hard" and "very" leaks into the mission title.
         $count = count($parts);
 
         if ($count >= 2) {
@@ -241,8 +233,6 @@ class FormatMissionText
             'medium' => 'Medium',
             'super' => 'Super',
             'intro' => 'Intro',
-            // Contract DebugNames carry the two-part difficulties as CamelCase
-            // single segments (VeryHard, VHard, VeryEasy, VEasy).
             'veryhard' => 'Very Hard',
             'vhard' => 'Very Hard',
             'veryeasy' => 'Very Easy',

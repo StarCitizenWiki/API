@@ -102,7 +102,6 @@ it('persists the row when source data changes', function (): void {
 
     dispatchVehicleImport($this->version->id, $payload);
 
-    // Simulate a genuine data change in the source ship.
     $payload['Name'] = 'Updated Ship Name';
     dispatchVehicleImport($this->version->id, $payload);
 
@@ -110,13 +109,9 @@ it('persists the row when source data changes', function (): void {
         ->where('game_version_id', $this->version->id)
         ->first();
 
-    // The guard must let a genuine change through and persist it.
     expect($vehicleData->name)->toBe('Updated Ship Name');
 });
 
-/**
- * Report whether the job's static vehicle cache still holds the given uuid.
- */
 function vehicleImportCacheHas(string $uuid): bool
 {
     $cache = new ReflectionProperty(ImportVehicleData::class, 'vehicleCache');
@@ -124,10 +119,6 @@ function vehicleImportCacheHas(string $uuid): bool
     return array_key_exists($uuid, (array) $cache->getValue());
 }
 
-/**
- * Throw once when the import writes the given table (and column), to inject a
- * failure at a specific vehicle chain stage.
- */
 function failVehicleImportAtWrite(string $table, ?string $column = null): void
 {
     $armed = true;
@@ -153,7 +144,6 @@ it('recreates a new parent vehicle on a same-process retry after a rolled-back i
     $payload = vehiclePayload('99999999-9999-9999-9999-999999999999');
     $payload['UUID'] = $vehicleUuid;
 
-    // The unknown manufacturer throws after the parent vehicle was already created in the transaction.
     expect(fn () => dispatchVehicleImport($this->version->id, $payload, 'ships/retry-new.json'))
         ->toThrow(RuntimeException::class);
 
@@ -188,7 +178,6 @@ it('rolls back installed-item pivots and drops the uncommitted cached vehicle wh
     $payload['UUID'] = $vehicleUuid;
     $payload['Loadout'] = [['UUID' => $item->uuid]];
 
-    // Fail while persisting the display name slug, after the data upsert, pivot sync, and slug writes.
     failVehicleImportAtWrite('game_vehicles', 'display_name_slug');
 
     Storage::disk('scunpacked')->put('ships/retry-existing.json', json_encode($payload, JSON_THROW_ON_ERROR));
@@ -208,9 +197,6 @@ it('rolls back installed-item pivots and drops the uncommitted cached vehicle wh
         ->and(DB::table('game_item_data_vehicle_data')->count())->toBe(1);
 });
 
-/**
- * Build a minimal, valid vehicle payload.
- */
 function vehiclePayload(string $manufacturerUuid): array
 {
     return [

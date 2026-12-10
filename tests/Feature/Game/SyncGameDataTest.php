@@ -86,8 +86,6 @@ beforeEach(function (): void {
     Storage::disk('scunpacked')->put('resources/resources.json', json_encode([], JSON_THROW_ON_ERROR));
     Storage::disk('scunpacked')->put('resources/locations.json', json_encode([], JSON_THROW_ON_ERROR));
 
-    // game:import-resource-data hard-fails without starmap data, so provide a
-    // minimal starmap fixture that the inline starmap importer can ingest.
     Storage::disk('scunpacked')->put('starmap.json', json_encode([
         [
             'UUID' => '11111111-1111-1111-1111-111111111111',
@@ -212,7 +210,6 @@ it('fails before dispatching the import batch when blueprint import fails', func
         ],
     ], JSON_THROW_ON_ERROR));
 
-    // Break blueprints so the command aborts before the batch is dispatched.
     File::put(config('translations.labels_json'), 'not-json');
 
     $this->artisan('game:sync-data', ['--game-version' => $version->code])
@@ -245,8 +242,6 @@ it('dispatches item and vehicle import jobs in a single batch', function (): voi
 
     Bus::assertBatchCount(1);
 
-    // Items and vehicles merge into a single batch (previously two), wrapped in
-    // AddBatchJobs loaders. Locking in the single-batch dispatch guards the merge.
     Bus::assertBatched(fn ($batch): bool => $batch->jobs->every(
         static fn ($job): bool => $job instanceof AddBatchJobs
     ));
@@ -309,7 +304,6 @@ it('prompts for a game version when the option is omitted', function (): void {
         ->expectsQuestion('Select game version to import', $newest->code)
         ->assertExitCode(Command::SUCCESS);
 
-    // The prompt answer must drive the sync, not the default version fallback.
     expect(BlueprintData::query()
         ->where('game_version_id', $newest->id)
         ->where('key', 'BP_PROMPTED')

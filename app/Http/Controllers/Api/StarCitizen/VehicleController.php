@@ -57,9 +57,6 @@ class VehicleController extends Controller
         ];
     }
 
-    /**
-     * Build base query with filters and sorts for Ship Matrix vehicles.
-     */
     private function buildBaseQuery(Request $request): QueryBuilder
     {
         return QueryBuilder::for(Vehicle::class, $request)

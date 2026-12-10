@@ -15,9 +15,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Import all msrps by requesting the pledge-store upgrade api endpoint
- */
 class ImportMsrp implements ShouldQueue
 {
     use Dispatchable;
@@ -29,9 +26,6 @@ class ImportMsrp implements ShouldQueue
 
     private CookieJar $cookieJar;
 
-    /**
-     * Execute the job.
-     */
     public function handle(RsiDownloadClient $rsiClient): void
     {
         $this->cookieJar = new CookieJar;

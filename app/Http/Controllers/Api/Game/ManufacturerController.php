@@ -25,9 +25,6 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 #[CacheTag('manufacturers')]
 class ManufacturerController extends Controller
 {
-    /**
-     * Build base query with groupBy for manufacturers.
-     */
     private function buildBaseQuery(Request $request): QueryBuilder
     {
         return QueryBuilder::for(Manufacturer::class, $request)
@@ -120,8 +117,6 @@ class ManufacturerController extends Controller
                     ->where('uuid', $identifier)
                     ->firstOrFail();
             } else {
-                // Exact match wins over rows that merely contain the term; the
-                // fallback is name-ordered with escaped wildcards so results are deterministic.
                 $manufacturer = QueryBuilder::for(Manufacturer::class, $request)
                     ->where(fn (Builder $query): Builder => $query
                         ->where('name', $identifier)
@@ -205,10 +200,6 @@ class ManufacturerController extends Controller
         return $this->deprecatedSearchResponse(ManufacturerLinkResource::collection($manufacturers));
     }
 
-    /**
-     * OR-group of escaped ILIKE conditions on name and code so % and _ in the
-     * identifier match literally, like the items/vehicles lookups.
-     */
     private function matchNameOrCodeLike(Builder $query, string $pattern): Builder
     {
         return $query

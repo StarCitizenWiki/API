@@ -15,8 +15,6 @@ class ManufacturerFactory extends Factory
     protected $model = Manufacturer::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

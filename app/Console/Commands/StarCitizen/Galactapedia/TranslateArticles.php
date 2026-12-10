@@ -13,22 +13,15 @@ use Illuminate\Database\Eloquent\Collection;
 class TranslateArticles extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'galactapedia:translate';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Translate all available Galactapedia articles.';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         Article::query()

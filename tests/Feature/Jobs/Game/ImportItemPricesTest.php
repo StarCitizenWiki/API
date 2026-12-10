@@ -236,7 +236,6 @@ it('logs api failures and leaves existing prices untouched', function (): void {
 
     $job = new ImportItemPrices($version->id);
 
-    // The job throws so the queue retries it instead of permanently failing.
     expect(fn () => $job->handle())->toThrow(RequestException::class);
 
     $prices = $itemData->refresh()->uex_prices;
@@ -368,7 +367,6 @@ it('imports prices for items with empty UUID via slug matching', function (): vo
 
     $version = GameVersion::factory()->create(['is_default' => true]);
 
-    // Item in DB with slug matching UEX item_name
     $item = Item::factory()->create(['slug' => 'test-empty-uuid-item']);
     $itemData = ItemData::factory()->create([
         'item_id' => $item->id,
@@ -386,7 +384,6 @@ it('imports prices for items with empty UUID via slug matching', function (): vo
         if (str_contains($request->url(), 'items_prices_all')) {
             return Http::response([
                 'data' => [
-                    // slug match
                     [
                         'item_uuid' => '',
                         'id_item' => 5139,
@@ -397,7 +394,6 @@ it('imports prices for items with empty UUID via slug matching', function (): vo
                         'date_modified' => 1700000000,
                         'item_name' => 'Test Empty UUID Item',
                     ],
-                    // Different terminal for same item
                     [
                         'item_uuid' => '',
                         'id_item' => 5139,
@@ -450,7 +446,6 @@ it('prefers name override over slug match for empty-UUID items', function (): vo
 
     $version = GameVersion::factory()->create(['is_default' => true]);
 
-    // Use fake values that won't collide with production data
     $slugItem = Item::factory()->create(['slug' => 'test-weapon-variant']);
     ItemData::factory()->create([
         'item_id' => $slugItem->id,
@@ -466,7 +461,6 @@ it('prefers name override over slug match for empty-UUID items', function (): vo
         'game_version_id' => $version->id,
     ]);
 
-    // Override: map the UEX name to the turret variant instead of slug-matched weapon
     config(['uexcorp.item_name_to_uuid_overrides' => [
         'Test Override Item' => 'dead0000-0000-0000-0000-000000000001',
     ]]);
@@ -499,7 +493,6 @@ it('prefers name override over slug match for empty-UUID items', function (): vo
     $job = new ImportItemPrices($version->id);
     $job->handle();
 
-    // Override target gets prices, not the slug-matched item
     expect($overrideItemData->refresh()->uex_prices)->toBeArray()
         ->and($overrideItemData->uex_prices)->toHaveCount(1)
         ->and($overrideItemData->uex_prices[0])->toMatchArray([
@@ -557,7 +550,6 @@ it('updates item prices when the UEX source data changes', function (): void {
 
     $firstUpdatedAt = $itemData->refresh()->updated_at;
 
-    // Genuine change in the UEX source.
     $priceBuy = 999;
 
     Carbon::setTestNow('2024-01-01 11:00:00');
@@ -606,11 +598,9 @@ it('imports prices on the retry after a failed api request', function (): void {
 
     $job = new ImportItemPrices($version->id);
 
-    // Attempt 1: API fails, the job throws so the queue can retry it.
     expect(fn () => $job->handle())->toThrow(RequestException::class)
         ->and($itemData->refresh()->uex_prices)->toBeNull();
 
-    // Attempt 2 (queue retry): the API recovers and the data lands.
     $job->handle();
 
     expect($itemData->refresh()->uex_prices)->toBeArray()
@@ -678,7 +668,6 @@ describe('mapped row shape', function (): void {
 
         $row = $itemData->refresh()->uex_prices[0];
 
-        // jsonb storage normalizes key order, so assert the full key set and values instead of ordering.
         expect($row)->toBeArray()
             ->and(array_keys($row))->toHaveCount(10)
             ->and($row)->toMatchArray([

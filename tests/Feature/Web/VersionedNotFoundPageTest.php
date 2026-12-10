@@ -77,7 +77,6 @@ describe('versioned 404 pages', function (): void {
 
         $content = $response->getContent();
 
-        // The nav keeps the selected version in its links, so target the hint anchor itself.
         expect(preg_match('/<a[^>]*href="[^"]*version=4\.10\.2-LIVE\.12881860"[^>]*>\s*View in 4\.10\.2\s*<\/a>/', $content))->toBe(1);
 
         $response->assertStatus(404)

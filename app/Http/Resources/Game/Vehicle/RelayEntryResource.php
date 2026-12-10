@@ -72,9 +72,6 @@ class RelayEntryResource extends AbstractBaseResource
         ];
     }
 
-    /**
-     * Group connected hardpoints by equipment category.
-     */
     private function buildGroupedHardpoints(array $connected): array
     {
         $groups = [];
@@ -102,9 +99,6 @@ class RelayEntryResource extends AbstractBaseResource
         return $result;
     }
 
-    /**
-     * Normalize a connected hardpoint entry into a consistent shape.
-     */
     private function normalizeHardpoint(array|string $hp): ?array
     {
         if (is_string($hp)) {
@@ -129,9 +123,6 @@ class RelayEntryResource extends AbstractBaseResource
         ];
     }
 
-    /**
-     * Assign a display category using the shared trait, with hardpoint-name fallback.
-     */
     private function categorizeHardpoint(array $hp): string
     {
         $type = $hp['type'] ?? null;

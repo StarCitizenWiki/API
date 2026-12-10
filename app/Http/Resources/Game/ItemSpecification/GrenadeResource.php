@@ -100,8 +100,8 @@ class GrenadeResource extends AbstractItemSpecificationResource
             'aoe' => [
                 'min' => Arr::get($grenade, 'MinAreaOfEffect'),
                 'max' => $areaOfEffectMax,
-                'minimum' => Arr::get($grenade, 'MinAreaOfEffect'),  // deprecated: use min
-                'maximum' => $areaOfEffectMax,  // deprecated: use max
+                'minimum' => Arr::get($grenade, 'MinAreaOfEffect'),
+                'maximum' => $areaOfEffectMax,
             ],
 
             'area_of_effect' => $areaOfEffectMax,

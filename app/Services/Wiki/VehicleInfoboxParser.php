@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Wiki;
 
-/**
- * Extracts the {{Vehicle}} infobox params from a wiki page.
- */
 final class VehicleInfoboxParser
 {
     private const string TEMPLATE_START = '/\{\{Vehicle(?=\s*(?:\||}|\z))/';

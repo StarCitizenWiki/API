@@ -375,7 +375,6 @@ describe('naming', function () {
 
         $result = resolveRelatedItems($base);
 
-        // No Set-subtree entity tag exists, so set_name must be null
         expect($result['set_name'])->toBeNull()
             ->and($result['base_item']['variant_name'])->toBe('Rifle')
             ->and($result['variant_items'][0]['variant_name'])->toBeIn(['Eclipse', 'Pathfinder'])
@@ -651,11 +650,6 @@ describe('naming', function () {
     });
 
     it('resolves set name via entity tags when manufacturer name collides', function (): void {
-        // Regression: "Lynx" is both an armor set name and a manufacturer name.
-        // Entity tags for Lynx items include: Light, Common, FPS, Legs, Human,
-        // KastakArms, Lynx, Grey - where only "Lynx" qualifies: its parent
-        // chain passes the unique 'Set' row and its name appears in the
-        // member names (KastakArms passes the chain but never the name check).
         $setUuid = fake()->uuid();
         EntityTag::query()->create(['uuid' => $setUuid, 'name' => 'Set']);
         $kastakUuid = fake()->uuid();
@@ -730,14 +724,11 @@ describe('naming', function () {
         expect($result['set_name'])->toBe('Lynx')
             ->and($result['variant_items'])->toHaveCount(2);
 
-        // Also verify that querying a variant still shows "Lynx" as set name
         $variantResult = resolveRelatedItems($red);
         expect($variantResult['set_name'])->toBe('Lynx');
     });
 
     it('persists null set name when entity tags are absent', function (): void {
-        // Without entity tags there is no game-data set name, so set_name
-        // must be null even though the group itself still forms.
         $base = ItemData::factory()
             ->for($this->gameVersion, 'gameVersion')
             ->for($this->manufacturer)
@@ -776,9 +767,6 @@ describe('naming', function () {
     });
 
     it('persists null set name for ungrouped player-relevant set items', function (): void {
-        // The "Monde" armor set has items across Helmet/Core/Arms/Legs.
-        // With no entity tags there is no game-data set name; set items are
-        // still linked, but set_name must stay null.
         ItemData::factory()
             ->for($this->gameVersion, 'gameVersion')
             ->for($this->manufacturer)
@@ -844,7 +832,6 @@ describe('variant axes', function (): void {
                 ]);
         };
 
-        // J-Span shape: three grade families, Frost-Star spanning all sizes.
         $frostSl = $make('Frost-Star SL', 'COOL_JSPN_S00_FrostStarSL_SCItem', 0, 3);
         $frost = $make('Frost-Star', 'COOL_JSPN_S01_FrostStar_SCItem', 1, 3);
         $frostEx = $make('Frost-Star EX', 'COOL_JSPN_S02_FrostStarEX_SCItem', 2, 3);
@@ -864,8 +851,6 @@ describe('variant axes', function (): void {
             ->toBe([$cryoSl->item->uuid, $winterSl->item->uuid])
             ->and($result['by_color'])->toBe([]);
 
-        // The base is a peer like any other member: a non-base member's
-        // by_size must include the base item.
         $s1 = resolveRelatedItems($frost);
 
         expect($s1['by_size'])->toHaveCount(3)
@@ -920,8 +905,6 @@ describe('variant axes', function (): void {
                 ]);
         };
 
-        // Single-size lines never form variant groups; their grade cell
-        // still links.
         $sl = $make('Argo SL', 2);
         $argoB = $make('Argo B', 3);
         $argoC = $make('Argo C', 4);
@@ -955,8 +938,6 @@ describe('variant axes', function (): void {
                 ]);
         };
 
-        // ADP-style colorway lane: same line and slot, differing colorway
-        // index only.
         $base = $make('ADP Arms', 'adp_arms_01_01_01');
         $grey = $make('ADP Arms Grey', 'adp_arms_01_01_02');
         $tan = $make('ADP Arms Tan', 'adp_arms_01_01_07');

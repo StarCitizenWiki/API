@@ -13,10 +13,7 @@ use App\Models\Game\StarmapLocation;
 use App\Models\Game\StarmapLocationData;
 
 /**
- * Create a ResourceData row linked to a commodity via ResourceCommodity.
- * Shared by ResourceShowTest and ResourceFiltersTest.
- *
- * @param  array<string, mixed>  $overrides  ResourceData factory attributes.
+ * @param  array<string, mixed>  $overrides
  */
 function createResourceData(Commodity $commodity, string $kind = 'mineable', array $overrides = []): ResourceData
 {
@@ -37,10 +34,7 @@ function createResourceData(Commodity $commodity, string $kind = 'mineable', arr
 }
 
 /**
- * Attach a StarmapLocation + StarmapLocationData + ResourceLocation trio to a ResourceData.
- * Returns the ResourceLocation so callers can navigate relations if needed.
- *
- * @param  array<string, mixed>  $overrides  ResourceLocation factory attributes.
+ * @param  array<string, mixed>  $overrides
  */
 function attachLocation(
     ResourceData $resourceData,

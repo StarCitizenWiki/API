@@ -47,7 +47,6 @@ class CommodityController extends Controller
             ['blueprints', 'items'],
         );
 
-        // The API redirects starmap location UUIDs to the per-location listing; this page has no equivalent.
         if (isset($resource['__redirect'])) {
             abort(404);
         }

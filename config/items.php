@@ -29,22 +29,6 @@ if (! function_exists('numFormat')) {
 }
 
 return [
-    /*
-    |--------------------------------------------------------------------------
-    | Shared Column Groups
-    |--------------------------------------------------------------------------
-    |
-    | Define reusable column groups here that can be referenced across
-    | multiple item types. These groups support nested columns and all
-    | standard column configuration options.
-    |
-    | Usage in type_overrides:
-    |   'shared' => ['groupName'],
-    |   'shared_overrides' => [
-    |       'groupName' => ['title' => 'Custom Title'],
-    |   ],
-    |
-    */
     'shared_groups' => [
         'resourceNetwork.power_usage' => [
             'title' => 'Power Usage',
@@ -169,30 +153,6 @@ return [
                             'formatter' => 'pct',
                             'headerSort' => false,
                         ],
-                        // [
-                        //     'title' => 'Distortion',
-                        //     'field' => 'durability.resistance.distortion',
-                        //     'formatter' => 'pct',
-                        //     'headerSort' => false,
-                        // ],
-                        // [
-                        //     'title' => 'Thermal',
-                        //     'field' => 'durability.resistance.thermal',
-                        //     'formatter' => 'pct',
-                        //     'headerSort' => false,
-                        // ],
-                        // [
-                        //     'title' => 'Biochemical',
-                        //     'field' => 'durability.resistance.biochemical',
-                        //     'formatter' => 'pct',
-                        //     'headerSort' => false,
-                        // ],
-                        // [
-                        //     'title' => 'Stun',
-                        //     'field' => 'durability.resistance.stun',
-                        //     'formatter' => 'pct',
-                        //     'headerSort' => false,
-                        // ],
                     ],
                 ],
             ],
@@ -391,31 +351,6 @@ return [
         ],
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Type-Specific Overrides
-    |--------------------------------------------------------------------------
-    |
-    | Customize table configuration for specific item types. Available options:
-    |
-    | - 'title': Custom page title
-    | - 'shared': Array of shared group keys to include
-    | - 'shared_insert_at': Position to insert shared groups (optional)
-    |     * Positive: Insert immediately before the view button column
-    |     *     (the value is replaced by the view button index, so only
-    |     *     the relative order of shared/add positions is honored)
-    |     * Negative: Count from end (-1 = before last column)
-    |     * Null/Omitted: Append at end (default)
-    | - 'shared_overrides': Customize shared groups (e.g., change title)
-    | - 'add_columns': Array of additional columns
-    | - 'add_columns_insert_at': Position to insert additional columns (optional)
-    |     * Same position rules as shared_insert_at
-    | - 'remove_fields': Array of field names to remove
-    | - 'header_filter_options_map': Add/override filter mappings
-    |
-    | Note: View button column automatically stays at end regardless of insertions.
-    |
-    */
     'type_overrides' => [
         'Armor' => [
             'title' => 'Vehicle Armor',
@@ -487,30 +422,6 @@ return [
                             'field' => 'armor.deflection.energy',
                             'headerSort' => false,
                         ],
-                        // [
-                        //     'title' => 'Distortion',
-                        //     'field' => 'armor.deflection.distortion',
-                        //     'formatter' => 'pct',
-                        //     'headerSort' => false,
-                        // ],
-                        // [
-                        //     'title' => 'Thermal',
-                        //     'field' => 'armor.deflection.thermal',
-                        //     'formatter' => 'pct',
-                        //     'headerSort' => false,
-                        // ],
-                        // [
-                        //     'title' => 'Biochemical',
-                        //     'field' => 'armor.deflection.biochemical',
-                        //     'formatter' => 'pct',
-                        //     'headerSort' => false,
-                        // ],
-                        // [
-                        //     'title' => 'Stun',
-                        //     'field' => 'armor.deflection.stun',
-                        //     'formatter' => 'pct',
-                        //     'headerSort' => false,
-                        // ],
                     ],
                 ],
                 [
@@ -562,10 +473,6 @@ return [
                             'columns' => [
                                 ['title' => 'Physical', 'field' => 'armor.resistance_multiplier.physical_change', 'formatter' => 'pctDelta', 'headerSort' => false],
                                 ['title' => 'Energy', 'field' => 'armor.resistance_multiplier.energy_change', 'formatter' => 'pctDelta', 'headerSort' => false],
-                                // ['title' => 'Distortion', 'field' => 'armor.resistance_multiplier.distortion_change', 'formatter' => 'pctDelta', 'headerSort' => false],
-                                // ['title' => 'Thermal', 'field' => 'armor.resistance_multiplier.thermal_change', 'formatter' => 'pctDelta', 'headerSort' => false],
-                                // ['title' => 'Biochemical', 'field' => 'armor.resistance_multiplier.biochemical_change', 'formatter' => 'pctDelta', 'headerSort' => false],
-                                // ['title' => 'Stun', 'field' => 'armor.resistance_multiplier.stun_change', 'formatter' => 'pctDelta', 'headerSort' => false],
                             ],
                         ],
                     ],
@@ -1721,51 +1628,6 @@ return [
                                 ],
                             ],
                         ],
-                        // [
-                        //     'title' => 'Thermal',
-                        //     'columns' => [
-                        //         [
-                        //             'title' => 'Max',
-                        //             'field' => 'shield.absorption.thermal.max',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //         [
-                        //             'title' => 'Min',
-                        //             'field' => 'shield.absorption.thermal.min',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //     ],
-                        // ],
-                        // [
-                        //     'title' => 'Biochemical',
-                        //     'columns' => [
-                        //         [
-                        //             'title' => 'Max',
-                        //             'field' => 'shield.absorption.biochemical.max',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //         [
-                        //             'title' => 'Min',
-                        //             'field' => 'shield.absorption.biochemical.min',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //     ],
-                        // ],
-                        // [
-                        //     'title' => 'Stun',
-                        //     'columns' => [
-                        //         [
-                        //             'title' => 'Max',
-                        //             'field' => 'shield.absorption.stun.max',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //         [
-                        //             'title' => 'Min',
-                        //             'field' => 'shield.absorption.stun.min',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //     ],
-                        // ],
                     ],
                 ],
                 [
@@ -1822,51 +1684,6 @@ return [
                                 ],
                             ],
                         ],
-                        // [
-                        //     'title' => 'Thermal',
-                        //     'columns' => [
-                        //         [
-                        //             'title' => 'Max',
-                        //             'field' => 'shield.resistance.thermal.max',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //         [
-                        //             'title' => 'Min',
-                        //             'field' => 'shield.resistance.thermal.min',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //     ],
-                        // ],
-                        // [
-                        //     'title' => 'Biochemical',
-                        //     'columns' => [
-                        //         [
-                        //             'title' => 'Max',
-                        //             'field' => 'shield.resistance.biochemical.max',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //         [
-                        //             'title' => 'Min',
-                        //             'field' => 'shield.resistance.biochemical.min',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //     ],
-                        // ],
-                        // [
-                        //     'title' => 'Stun',
-                        //     'columns' => [
-                        //         [
-                        //             'title' => 'Max',
-                        //             'field' => 'shield.resistance.stun.max',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //         [
-                        //             'title' => 'Min',
-                        //             'field' => 'shield.resistance.stun.min',
-                        //             'formatter' => 'pct',
-                        //         ],
-                        //     ],
-                        // ],
                     ],
                 ],
             ],
@@ -2010,10 +1827,6 @@ return [
                 [
                     'title' => 'Yaw Axis',
                     'columns' => [
-                        // [
-                        //     'title' => 'Slaved Only',
-                        //     'field' => 'turret.yaw_axis.slaved_only',
-                        // ],
                         [
                             'title' => 'Speed',
                             'field' => 'turret.yaw_axis.speed',
@@ -2031,10 +1844,6 @@ return [
                 [
                     'title' => 'Pitch Axis',
                     'columns' => [
-                        // [
-                        //     'title' => 'Slaved Only',
-                        //     'field' => 'turret.pitch_axis.slaved_only',
-                        // ],
                         [
                             'title' => 'Speed',
                             'field' => 'turret.pitch_axis.speed',
@@ -2051,12 +1860,6 @@ return [
                 ],
             ],
         ],
-        // 'weapon' => [
-        //     'title' => 'Weapons',
-        //     'add_columns' => [],
-        //     'remove_fields' => [],
-        //     'header_filter_options_map' => [],
-        // ],
         'WeaponDefensive' => [
             'title' => 'Countermeasures',
             'remove_fields' => ['sub_type_label', 'classification_label'],
@@ -2681,8 +2484,6 @@ return [
             ],
         ],
 
-        // Categories
-
         'clothes' => [
             'title' => 'Clothing',
             'remove_fields' => ['sub_type_label'],
@@ -2902,10 +2703,6 @@ return [
                             'field' => 'suit_armor.slot',
                             'headerSort' => false,
                         ],
-                        // [
-                        //     'title' => 'Type',
-                        //     'field' => 'suit_armor.armor_type',
-                        // ],
                     ],
                 ],
 

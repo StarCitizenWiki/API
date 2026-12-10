@@ -283,7 +283,6 @@ class Metadata extends AbstractBaseElement
     {
         $title = (string) $this->metaData->get('title');
 
-        // Try URL-slug-based channel resolution when CSS selectors didn't match
         if ($this->metaData->get('channel_id') === 1) {
             $url = $this->metaData->get('url');
 
@@ -297,7 +296,6 @@ class Metadata extends AbstractBaseElement
             }
         }
 
-        // MANUAL_SETTINGS still apply category/series even if channel was resolved from URL
         $channelResolved = $this->metaData->get('channel_id') !== 1;
 
         foreach (self::MANUAL_SETTINGS as $pattern => $settings) {

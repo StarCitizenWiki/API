@@ -12,8 +12,6 @@ use Illuminate\Support\Collection;
 class BackfillChannelFromUrl extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'comm-link:backfill-channel
@@ -22,8 +20,6 @@ class BackfillChannelFromUrl extends Command
         {--dry-run : Run the command without making changes}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Backfill comm-link channel_id from the URL column slug.';
@@ -41,7 +37,6 @@ class BackfillChannelFromUrl extends Command
         $updated = 0;
         $skipped = 0;
 
-        // Records with Undefined channel
         $this->info(sprintf('Fixing undefined channels (channel_id = %d)...', $undefinedId ?? 0));
 
         CommLink::query()
@@ -77,7 +72,6 @@ class BackfillChannelFromUrl extends Command
 
         $this->info(sprintf('%s %d records, skipped %d.', $dryRun ? 'Would update' : 'Updated', $updated, $skipped));
 
-        // Mismatched channels
         if ($fixMismatches) {
             $this->info('Fixing mismatched channels...');
             $mismatchUpdated = 0;

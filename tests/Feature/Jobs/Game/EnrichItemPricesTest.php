@@ -197,7 +197,6 @@ it('matches current-family and previous-family prices with major.minor prefix', 
 
     $itemData->refresh();
 
-    // Current family keeps 4.8.0, previous family keeps every 4.7.x patch
     expect($itemData->uex_prices)->toBeArray()
         ->and($itemData->uex_prices)->toHaveCount(3)
         ->and($itemData->uex_prices[0])->toMatchArray([
@@ -485,7 +484,6 @@ it('skips blank UUID overrides so UEX does not return all item prices', function
         return Http::response(status: 404);
     });
 
-    // Empty UUID in map, no ID map, item should be skipped entirely
     $job = new EnrichItemPrices($version->id, [$wikiUuid], [$wikiUuid => ''], []);
     $job->handle();
 
@@ -559,11 +557,9 @@ it('enriches item prices using id_item fallback for empty-UUID items', function 
         return Http::response(status: 404);
     });
 
-    // Empty UUID in map, but provide UEX id for fallback
     $job = new EnrichItemPrices($version->id, [$wikiUuid], [$wikiUuid => ''], [$wikiUuid => $uexId]);
     $job->handle();
 
-    // Verify id_item was used, not uuid
     expect($capturedQueryParams)->toHaveKey('id_item')
         ->and($capturedQueryParams['id_item'])->toBe('987')
         ->and($capturedQueryParams)->not->toHaveKey('uuid');

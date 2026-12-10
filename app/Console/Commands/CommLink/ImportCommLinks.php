@@ -16,8 +16,6 @@ use Illuminate\Support\Str;
 class ImportCommLinks extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'comm-link:import
@@ -26,15 +24,10 @@ class ImportCommLinks extends Command
         {--force : Force import even if content matches}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Import Comm-Link HTML from storage.';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         if ($this->option('all')) {

@@ -19,8 +19,6 @@ class BuildItemFieldCatalog extends Command
     private const array COLUMNABLE_ARRAY_ITEM_TYPES = ['integer', 'number', 'string'];
 
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'items:build-field-catalog
@@ -28,8 +26,6 @@ class BuildItemFieldCatalog extends Command
         {--output= : JSON file to write}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Build a generated item field catalog from the OpenAPI game_item schema';
@@ -45,16 +41,10 @@ class BuildItemFieldCatalog extends Command
     private array $fields = [];
 
     /**
-     * Path prefixes that originate from a deprecated schema. Fields emitted
-     * under any of these prefixes are marked deprecated.
-     *
      * @var array<string, true>
      */
     private array $deprecatedPaths = [];
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $inputPath = (string) ($this->option('input') ?: base_path('swagger.yaml'));
@@ -152,7 +142,6 @@ class BuildItemFieldCatalog extends Command
                 return;
             }
 
-            // mark the path prefix as deprecated so leaves emitted through it inherit the flag,
             if ($resolved['deprecated'] ?? false) {
                 if ($path !== '') {
                     $this->deprecatedPaths[$path] = true;
@@ -212,9 +201,6 @@ class BuildItemFieldCatalog extends Command
                     formatterParams: $this->schemaFormatterParams($schema),
                 );
 
-                // For translation-object arrays (e.g. `description: { en_EN: ..., de_DE: ... }`),
-                // emit a synthetic locale-suffixed sibling so the column builder can offer the
-                // current-language text as a selectable column.
                 if ($this->isTranslationSchema($schema['items'] ?? [])) {
                     $localeField = $path.'.en_EN';
                     $this->addField(
@@ -231,7 +217,6 @@ class BuildItemFieldCatalog extends Command
                 }
             }
 
-            // Arrays of objects are intentionally not expanded into indexed dot paths.
             return;
         }
 
@@ -389,12 +374,6 @@ class BuildItemFieldCatalog extends Command
         return $types !== [] && array_diff($types, self::COLUMNABLE_ARRAY_ITEM_TYPES) === [];
     }
 
-    /**
-     * Detect whether a schema describes a translation object (locale-keyed
-     * properties like `en`, `de_DE`, `fr`, `zh_CN`). A schema matches when all
-     * of its property names are either a 2-letter language code or a
-     * `xx_YY` locale code. The schema may be passed directly or via `$ref`.
-     */
     private function isTranslationSchema(array $schema): bool
     {
         $ref = $schema['$ref'] ?? null;

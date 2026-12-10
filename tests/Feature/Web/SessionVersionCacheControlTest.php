@@ -16,7 +16,6 @@ describe('session-versioned web cache control', function (): void {
             'is_default' => false,
         ]);
 
-        // Seed the session, then request the plain URL that only differs by session state.
         $this->get(route('web.ship-matrix.vehicles.index', ['version' => $ptuVersion->code]));
         $this->assertSame($ptuVersion->code, session('game_version_code'));
 

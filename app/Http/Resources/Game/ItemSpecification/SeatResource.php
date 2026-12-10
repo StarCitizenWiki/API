@@ -75,8 +75,8 @@ class SeatResource extends AbstractItemSpecificationResource
         return [
             'min' => Arr::get($axis, 'Minimum'),
             'max' => Arr::get($axis, 'Maximum'),
-            'minimum' => Arr::get($axis, 'Minimum'),  // deprecated: use min
-            'maximum' => Arr::get($axis, 'Maximum'),  // deprecated: use max
+            'minimum' => Arr::get($axis, 'Minimum'),
+            'maximum' => Arr::get($axis, 'Maximum'),
         ];
     }
 

@@ -39,9 +39,6 @@ class DownloadStarsystem implements ShouldQueue
         public readonly ?Collection $bootupData = null,
     ) {}
 
-    /**
-     * Execute the job.
-     */
     public function handle(RsiDownloadClient $client): void
     {
         $this->downloadStarSystem($client);
@@ -61,9 +58,6 @@ class DownloadStarsystem implements ShouldQueue
         ImportStarsystem::dispatch($system);
     }
 
-    /**
-     * Downloads the star system and saves the response.
-     */
     private function downloadStarSystem(RsiDownloadClient $client): void
     {
         $response = $client->forRsi()
@@ -92,9 +86,6 @@ class DownloadStarsystem implements ShouldQueue
         $this->response = $response;
     }
 
-    /**
-     * Checks the downloaded structure.
-     */
     private function checkStructure(): bool
     {
         try {
@@ -116,9 +107,6 @@ class DownloadStarsystem implements ShouldQueue
         return true;
     }
 
-    /**
-     * Validates data structure.
-     */
     private function validateDataStructure(array $data, array $keys): bool
     {
         if (! RsiDownloadClient::envelopeSucceeded($data['success'] ?? null)) {
@@ -146,9 +134,6 @@ class DownloadStarsystem implements ShouldQueue
         return $system;
     }
 
-    /**
-     * Writes the system json to disk.
-     */
     private function saveSystemToDisk(array $system): void
     {
         try {

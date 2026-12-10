@@ -16,7 +16,6 @@ describe('search throttling', function (): void {
             'released_at' => now(),
         ]);
 
-        // The real limiter allows 60/min
         RateLimiter::for('search', static fn (Request $request) => Limit::perMinute(2)->by($request->ip()));
 
         $call = fn () => $this->{$method}($uri, $method === 'postJson' ? ['query' => 'Test'] : []);
@@ -53,8 +52,6 @@ describe('production search limiter', function (): void {
             'released_at' => now(),
         ]);
 
-        // Requests without filter[query] fail validation in the controller action,
-        // which runs after the throttle middleware, so each 422 still consumes a hit.
         for ($attempt = 0; $attempt < 60; $attempt++) {
             $this->getJson('/api/search')->assertStatus(422);
         }

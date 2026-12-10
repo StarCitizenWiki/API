@@ -16,22 +16,15 @@ class ImportItems extends Command implements PromptsForMissingInput
     use PromptsForGameVersion;
 
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'game:import-items {version : Game version code to import}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Dispatch item import jobs for a specific game version';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $gameVersion = $this->resolveGameVersionFromOptionOrArgument();

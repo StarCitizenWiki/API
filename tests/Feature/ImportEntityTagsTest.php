@@ -76,7 +76,6 @@ it('upserts existing tags and updates names', function (): void {
     $tag1 = fake()->uuid();
     $tag2 = fake()->uuid();
 
-    // Pre-create a tag with old name
     EntityTag::query()->create([
         'uuid' => $tag1,
         'name' => 'Old Name',
@@ -115,14 +114,12 @@ it('is idempotent and safe to run multiple times', function (): void {
 
     Storage::disk('scunpacked')->put('tags.json', json_encode($tags, JSON_THROW_ON_ERROR));
 
-    // First run
     $this->artisan('game:import-tags')
         ->assertExitCode(Command::SUCCESS)
         ->expectsOutput('Imported 2 entity tags (2 new, 0 updated). Skipped 0 invalid.');
 
     expect(EntityTag::count())->toBe(2);
 
-    // Second run - all should be updates
     $this->artisan('game:import-tags')
         ->assertExitCode(Command::SUCCESS)
         ->expectsOutput('Imported 2 entity tags (0 new, 2 updated). Skipped 0 invalid.');
@@ -197,8 +194,6 @@ it('links parent tags even when a child precedes its parent in the file', functi
     $child = fake()->uuid();
     $parent = fake()->uuid();
 
-    // Forward-ordered chain: each row references a parent declared later in the
-    // file, mirroring the real scunpacked data that broke single-pass import.
     $tags = [
         $grandchild => ['name' => 'Grandchild', 'parent_uuid' => $child],
         $child => ['name' => 'Child', 'parent_uuid' => $parent],

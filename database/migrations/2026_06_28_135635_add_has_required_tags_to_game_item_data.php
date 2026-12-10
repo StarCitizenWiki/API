@@ -14,7 +14,6 @@ return new class extends Migration
             $table->boolean('has_required_tags')->default(false)->nullable(false);
         });
 
-        // Backfill
         ItemData::query()
             ->whereJsonLength('data->stdItem->RequiredTags', '>', 0)
             ->update(['has_required_tags' => true]);

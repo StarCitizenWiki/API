@@ -516,8 +516,6 @@ class BlueprintResource extends AbstractBaseResource
     }
 
     /**
-     * Enrich requirement group children with an `ore_uuid` when a raw (ore) version exists.
-     *
      * @param  array<int, array<string, mixed>>  $requirementGroups
      * @return array<int, array<string, mixed>>
      */

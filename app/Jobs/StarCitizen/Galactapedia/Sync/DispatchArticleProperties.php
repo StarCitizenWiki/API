@@ -18,9 +18,6 @@ class DispatchArticleProperties implements ShouldQueue
 
     public int $timeout = 120;
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
         Article::query()

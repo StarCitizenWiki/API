@@ -20,9 +20,6 @@ class ImageHash extends Model
         'pdq_quality',
     ];
 
-    /**
-     * The Comm-Link Image
-     */
     public function image(): BelongsTo
     {
         return $this->belongsTo(Image::class, 'comm_link_image_id');

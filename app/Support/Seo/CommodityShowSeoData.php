@@ -119,9 +119,6 @@ final class CommodityShowSeoData extends AbstractShowSeoData
     }
 
     /**
-     * The refined commodity is a sibling page, not a trail ancestor; link it
-     * from the entity schema so the current page stays the breadcrumb leaf.
-     *
      * @param  array<string, mixed>  $commodity
      * @return array<string, mixed>|null
      */

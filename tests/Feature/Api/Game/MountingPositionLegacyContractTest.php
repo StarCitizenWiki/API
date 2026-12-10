@@ -21,15 +21,6 @@ beforeEach(function (): void {
     ]);
 });
 
-/**
- * Vanguard projection plus the shared-contract keys the dump emits:
- * PortDisplayName / PartDisplayName / PartName / InstalledSize on loadout
- * entries (nested adapters included) and LegacyBucket / LegacyOrdinal /
- * LegacySize on mounting positions. All legacy summary facts stay internal:
- * the API drops them because mounting_positions serves current state only;
- * turrets.* serves the exact legacy values unchanged.
- * Older Galaxy Cargo routes must not become operating-station claims.
- */
 function contractDump(): array
 {
     $dump = json_decode(
@@ -41,12 +32,8 @@ function contractDump(): array
     $dump['IsSpaceship'] = true;
     $dump['Crew'] = 1;
 
-    // ImportVehicleData memoizes vehicles by UUID in a static cache that outlives
-    // the per-test transaction rollback, so each test imports a fresh identity.
     $dump['UUID'] = fake()->uuid();
 
-    // Vacant legacy member (Idris-style tail turret): legacy bucket membership
-    // without an installed mount type or role, size reproduced by max_size.
     $dump['Loadout'][] = [
         'PortId' => 'loadout.201',
         'HardpointName' => 'hardpoint_rear_turret_tail',
@@ -79,7 +66,6 @@ function contractDump(): array
         'Fixed' => true,
     ];
 
-    // An untranslated part label must not fall back to the port label.
     $dump['Loadout'][] = [
         'PortId' => 'loadout.202',
         'HardpointName' => 'hardpoint_unresolved_turret',
@@ -117,7 +103,6 @@ function contractDump(): array
         'InstalledSize' => 0,
     ];
 
-    // Older technical routes are deliberately retained to guard against fallback claims.
     $dump['MountingPositions'] = [
         ...$dump['MountingPositions'],
         ...array_map(static fn (array $position): array => Arr::except($position, ['CombatStats', 'LegacyBucket', 'LegacyOrdinal']), json_decode(
@@ -131,7 +116,6 @@ function contractDump(): array
     $dump['Loadout'][$turretIndex]['Loadout'][1]['PortDisplayName'] = '';
     $dump['MannedTurrets'][0]['Mounts'][1]['DisplayName'] = '';
 
-    // Test-only legacy summary input must never leak into the public output.
     $dump['MountingPositions'][1]['LegacyTurret'] = ['Bucket' => 'MannedTurrets', 'Ordinal' => 0, 'Summary' => ['Size' => 6]];
 
     return $dump;
@@ -175,23 +159,18 @@ it('maps snapshot port labels and installed sizes onto explicit v3 detail ports'
         ->and($turret['installed_size'])->toBe(6)
         ->and($turret)->not->toHaveKey('part_display_name');
 
-    // Nested adapter: declared size 3 exceeds the port capacity 2 (legacy
-    // mounts[].size case) and the localized label matches the legacy mount row.
     expect($map['loadout.36.loadout.0'])->toHaveCount(1);
     $adapter = $map['loadout.36.loadout.0'][0];
     expect($adapter['port_display_name'])->toBe('Weapon - Top Left')
         ->and($adapter['installed_size'])->toBe(3)
         ->and($adapter['sizes'])->toBe(['min' => 2, 'max' => 2]);
 
-    // Snapshot-only resolution: the adapter is not in the item database, yet
-    // its size and label are carried without a database lookup.
     expect($adapter['equipped_item'])->toBeNull();
     expect($map['loadout.36.loadout.1'][0]['port_display_name'])->toBe('');
 
     expect($map['loadout.2.loadout.0'][0]['installed_size'])->toBe(5)
         ->and($map['loadout.66'][0]['installed_size'])->toBe(4);
 
-    // Entries without the snapshot keys stay without the mapped fields.
     expect($map['loadout.36.loadout.0.loadout.0.loadout.0'][0])->not->toHaveKeys(['port_display_name', 'part_name', 'installed_size']);
 
     expect($map['loadout.202'][0])->toHaveKey('part_display_name')
@@ -219,8 +198,6 @@ it('keeps legacy dumper facts out of mounting positions while carrying current c
     $data = importContractDump(contractDump());
     $positions = collect($data['mounting_positions'])->keyBy('port_id');
 
-    // Legacy members of every shape - occupied, vacant, size-override - and
-    // non-members alike expose no legacy field.
     foreach ($data['mounting_positions'] as $position) {
         expect($position)->not->toHaveKeys(['legacy_bucket', 'legacy_ordinal', 'legacy_size', 'legacy_turret']);
     }
@@ -231,13 +208,11 @@ it('keeps legacy dumper facts out of mounting positions while carrying current c
         ->and($turret['installed_size'])->toBe(6)
         ->and($turret['max_size'])->toBe(6);
 
-    // Vacant legacy member: current classification stays absent.
     $vacant = $positions['loadout.201'];
     expect($vacant['occupied'])->toBeFalse()
         ->and($vacant)->not->toHaveKey('mount_type')
         ->and($vacant)->not->toHaveKey('turret_role');
 
-    // Snapshot order is preserved, including duplicate hardpoint names.
     expect(array_column($data['mounting_positions'], 'port_id'))
         ->toBe(array_column(contractDump()['MountingPositions'], 'PortId'));
 });
@@ -247,8 +222,6 @@ it('serves exact legacy turret facts from turrets.manned only', function (): voi
     $data = importContractDump($dump);
     $positions = collect($data['mounting_positions'])->keyBy('port_id');
 
-    // turrets.* is the only place with the legacy facts: order, labels,
-    // sizes and per-mount rows match the dump input exactly.
     $legacy = $data['turrets']['manned'];
     expect($legacy)->toHaveCount(count($dump['MannedTurrets']));
 
@@ -269,10 +242,6 @@ it('serves exact legacy turret facts from turrets.manned only', function (): voi
         }
     }
 
-    // The same hardpoints on mounting_positions carry current facts only:
-    // the occupied Vanguard turret classifies and sizes the installed item,
-    // while the vacant tail turret stays in turrets.manned without any
-    // classification on its position.
     expect($positions['loadout.36'])->not->toHaveKeys(['legacy_bucket', 'legacy_size'])
         ->and($positions['loadout.201'])->not->toHaveKeys(['legacy_bucket', 'legacy_size']);
 });

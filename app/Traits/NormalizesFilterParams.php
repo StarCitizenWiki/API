@@ -57,9 +57,6 @@ trait NormalizesFilterParams
     }
 
     /**
-     * Build Tabulator initial filters from normalized API filters. API fields
-     * are mapped to column fields via the flipped header-filter options map.
-     *
      * @param  array<string, string>  $filters
      * @param  array<string, string>  $headerFilterOptionsMap
      * @return array<int, array{field: string, value: string}>

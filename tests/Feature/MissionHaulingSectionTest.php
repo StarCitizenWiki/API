@@ -11,10 +11,6 @@ beforeEach(function (): void {
     $this->gameVersion = createDefaultGameVersion();
 });
 
-/**
- * Default HaulingOrders entry shape with zeroed-out optional keys;
- * tests override only the fields relevant to their case.
- */
 function makeHaulingOrder(array $overrides = []): array
 {
     return array_merge([
