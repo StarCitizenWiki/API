@@ -8,6 +8,7 @@ use App\Models\Game\Item;
 use App\Models\Game\ItemData;
 use App\Models\Game\Manufacturer;
 use App\Models\Game\VehicleData;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function (): void {
     $this->version = GameVersion::factory()->create([
@@ -101,6 +102,43 @@ it('classifies a bespoke-token orphan item as bespoke', function (): void {
     (new ComputeBespokeItems($this->version->id))->handle();
 
     expect($bespoke->fresh()->is_bespoke)->toBeTrue();
+});
+
+it('batches updates for items with identical bespoke vehicle tags', function (): void {
+    $first = ItemData::factory()->create([
+        'game_version_id' => $this->version->id,
+        'class_name' => 'ACME_Falcon_Seat',
+        'is_player_relevant' => true,
+    ]);
+    $second = ItemData::factory()->create([
+        'game_version_id' => $this->version->id,
+        'class_name' => 'WPN_Colonial_Test_Item',
+        'is_player_relevant' => true,
+    ]);
+    $third = ItemData::factory()->create([
+        'game_version_id' => $this->version->id,
+        'class_name' => 'WPN_Colonial_Test_Part',
+        'is_player_relevant' => true,
+    ]);
+    VehicleData::factory()->create([
+        'game_version_id' => $this->version->id,
+        'class_name' => 'ACME_Falcon_Mk1',
+        'data' => [],
+    ]);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        (new ComputeBespokeItems($this->version->id))->handle();
+        $updates = array_filter(DB::getQueryLog(), static fn (array $query): bool => (bool) preg_match('/update "?game_item_data\b/i', $query['query']));
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($updates)->toHaveCount(2)
+        ->and($first->fresh()->bespoke_vehicle_tags)->toBe(['ACME_Falcon', 'ACME_Falcon_Mk1'])
+        ->and($second->fresh()->bespoke_vehicle_tags)->toBe([])
+        ->and($third->fresh()->bespoke_vehicle_tags)->toBe([]);
 });
 
 it('does not rewrite unchanged rows on a repeat run', function (): void {

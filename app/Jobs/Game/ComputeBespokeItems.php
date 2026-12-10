@@ -11,6 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -167,28 +168,27 @@ class ComputeBespokeItems implements ShouldQueue
      */
     private function classifyItems(array $installations, array $vehicleNameSet): array
     {
-        $classNames = array_keys($installations);
+        $lastRequiredTagsByClass = [];
+        foreach (array_chunk(array_keys($installations), 100) as $classNames) {
+            $chunk = ItemData::query()
+                ->where('game_version_id', $this->gameVersionId)
+                ->whereIn('class_name', $classNames)
+                ->orderBy('id')
+                ->get(['class_name', DB::raw("data->'stdItem'->'RequiredTags' as required_tags")]);
 
-        $items = [];
-        ItemData::query()
-            ->where('game_version_id', $this->gameVersionId)
-            ->whereIn('class_name', $classNames)
-            ->select(['id', 'class_name'])
-            ->addSelect(DB::raw("data->'stdItem'->'RequiredTags' as required_tags"))
-            ->chunkById(100, function ($chunk) use (&$items): void {
-                foreach ($chunk as $item) {
-                    $items[$item->class_name] = json_decode($item->required_tags ?? 'null', true);
-                }
-            });
+            foreach ($chunk as $item) {
+                $lastRequiredTagsByClass[$item->class_name] = json_decode($item->required_tags ?? 'null', true);
+            }
+        }
 
         $results = [];
 
         foreach ($installations as $className => $installs) {
-            if (! array_key_exists($className, $items)) {
+            if (! array_key_exists($className, $lastRequiredTagsByClass)) {
                 continue;
             }
 
-            $requiredTags = $items[$className] ?? [];
+            $requiredTags = $lastRequiredTagsByClass[$className] ?? [];
             $hasRequiredTags = is_array($requiredTags) && $requiredTags !== [];
 
             $vehicles = array_unique(array_column($installs, 'vehicle'));
@@ -210,13 +210,7 @@ class ComputeBespokeItems implements ShouldQueue
             }
 
             if (! $isBespoke && count($vehicles) <= self::MAX_VEHICLES_NAME_MATCH) {
-                foreach ($vehicleNameSet as $vehicleName) {
-                    if (Str::contains($className, $vehicleName)) {
-                        $isBespoke = true;
-
-                        break;
-                    }
-                }
+                $isBespoke = Str::contains($className, $vehicleNameSet);
 
                 if (! $isBespoke) {
                     $classNameTokens = explode('_', $className);
@@ -274,17 +268,12 @@ class ComputeBespokeItems implements ShouldQueue
      */
     private function classifyOrphanItems(array $installations, array $vehicleNameSet): array
     {
-        $installedClassNames = array_keys($installations);
-
         $allItemClassNames = ItemData::query()
             ->where('game_version_id', $this->gameVersionId)
             ->where('is_player_relevant', true)
-            ->whereNotIn('class_name', $installedClassNames)
-            ->pluck('class_name')
-            ->values()
-            ->all();
+            ->pluck('class_name');
 
-        $modelTokenToVehicles = [];
+        $orderedVehiclesByModelToken = [];
         $vehicleClassNames = VehicleData::query()
             ->where('game_version_id', $this->gameVersionId)
             ->pluck('class_name')
@@ -298,17 +287,18 @@ class ComputeBespokeItems implements ShouldQueue
             if (count($parts) >= 2 && strlen($parts[1]) >= 4) {
                 $model = $parts[1];
 
-                if (! isset($modelTokenToVehicles[$model])) {
-                    $modelTokenToVehicles[$model] = [];
-                }
-
-                $modelTokenToVehicles[$model][] = $vcn;
+                $orderedVehiclesByModelToken[$model][] = $vcn;
             }
         }
 
+        $vehiclesByName = [];
         $results = [];
 
         foreach ($allItemClassNames as $className) {
+            if (isset($installations[$className])) {
+                continue;
+            }
+
             if ($this->classNameMatchesBespokeToken($className)) {
                 $results[$className] = [
                     'is_bespoke' => true,
@@ -321,21 +311,27 @@ class ComputeBespokeItems implements ShouldQueue
             $matchedVehicles = [];
 
             foreach ($vehicleNameSet as $vehicleName) {
-                if (Str::contains($className, $vehicleName)) {
-                    foreach ($vehicleClassNames as $vcn) {
-                        if (Str::contains($vcn, $vehicleName) && Str::contains($className, $vehicleName)) {
-                            $matchedVehicles[$vcn] = true;
-                        }
-                    }
+                if (! str_contains($className, $vehicleName)) {
+                    continue;
+                }
+
+                $vehiclesByName[$vehicleName] ??= array_filter(
+                    $vehicleClassNames,
+                    static fn (string $name): bool => str_contains($name, $vehicleName),
+                );
+                foreach ($vehiclesByName[$vehicleName] as $name) {
+                    $matchedVehicles[$name] = true;
                 }
             }
 
-            $tokens = explode('_', $className);
-            foreach ($modelTokenToVehicles as $model => $vcns) {
-                if (in_array($model, $tokens, true)) {
-                    foreach ($vcns as $vcn) {
-                        $matchedVehicles[$vcn] = true;
-                    }
+            $tokens = array_fill_keys(explode('_', $className), true);
+            foreach (array_intersect_key($orderedVehiclesByModelToken, $tokens) as $modelToken => $vehiclesForToken) {
+                if (! is_string($modelToken)) {
+                    continue;
+                }
+
+                foreach ($vehiclesForToken as $vcn) {
+                    $matchedVehicles[$vcn] = true;
                 }
             }
 
@@ -358,59 +354,40 @@ class ComputeBespokeItems implements ShouldQueue
 
     private function persist(array $bespokeItems): void
     {
-        $bespokeEntries = array_filter($bespokeItems, static fn (array $item): bool => $item['is_bespoke']);
-        $bespokeClassNames = array_keys($bespokeEntries);
+        $desired = array_filter($bespokeItems, static fn (array $item): bool => $item['is_bespoke']);
+        $now = now();
+        DB::transaction(function () use ($desired, $now): void {
+            ItemData::query()->where('game_version_id', $this->gameVersionId)
+                ->select(['id', 'class_name', 'is_bespoke', 'bespoke_vehicle_tags'])
+                ->chunkById(1000, static function (Collection $items) use ($desired, $now): void {
+                    $changed = $byTags = [];
+                    foreach ($items as $item) {
+                        $tags = $item->class_name === null ? null : ($desired[$item->class_name]['bespoke_vehicle_tags'] ?? null);
+                        if ($item->is_bespoke === ($tags !== null) && $item->bespoke_vehicle_tags === $tags) {
+                            continue;
+                        }
 
-        DB::transaction(function () use ($bespokeEntries, $bespokeClassNames): void {
-            ItemData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->where(function ($query): void {
-                    $query->where('is_bespoke', true)
-                        ->orWhereNotNull('bespoke_vehicle_tags');
-                })
-                ->when($bespokeClassNames !== [], fn ($query) => $query->whereNotIn('class_name', $bespokeClassNames))
-                ->update([
-                    'is_bespoke' => false,
-                    'bespoke_vehicle_tags' => null,
-                ]);
-
-            $byTags = [];
-
-            foreach ($bespokeEntries as $className => $data) {
-                $key = json_encode($data['bespoke_vehicle_tags'], JSON_THROW_ON_ERROR);
-                $byTags[$key][] = $className;
-            }
-
-            foreach ($byTags as $tagJson => $classNames) {
-                $tags = json_decode($tagJson, true, 512, JSON_THROW_ON_ERROR);
-
-                foreach (array_chunk($classNames, 500) as $chunk) {
-                    $staleIds = ItemData::query()
-                        ->where('game_version_id', $this->gameVersionId)
-                        ->whereIn('class_name', $chunk)
-                        ->get(['id', 'is_bespoke', 'bespoke_vehicle_tags'])
-                        ->reject(fn (ItemData $row): bool => $row->is_bespoke === true && $row->bespoke_vehicle_tags === $tags)
-                        ->pluck('id');
-
-                    if ($staleIds->isNotEmpty()) {
-                        ItemData::query()
-                            ->where('game_version_id', $this->gameVersionId)
-                            ->whereIn('id', $staleIds)
-                            ->update([
-                                'is_bespoke' => true,
-                                'bespoke_vehicle_tags' => $tags,
-                            ]);
+                        $changed[] = $item->id;
+                        $byTags[json_encode($tags, JSON_THROW_ON_ERROR)][] = $item->id;
                     }
-                }
-            }
-        });
 
-        $bespokeCount = count($bespokeEntries);
+                    if ($changed !== []) {
+                        ItemData::query()->whereKey($changed)->lockForDerivedUpdate()->pluck('id');
+                    }
+                    foreach ($byTags as $tags => $ids) {
+                        ItemData::query()->whereKey($ids)->update([
+                            'is_bespoke' => $tags !== 'null',
+                            'bespoke_vehicle_tags' => $tags === 'null' ? null : $tags,
+                            'updated_at' => $now,
+                        ]);
+                    }
+                });
+        });
 
         Log::info('Computed bespoke items', [
             'game_version_id' => $this->gameVersionId,
             'total_installed' => count($bespokeItems),
-            'bespoke_count' => $bespokeCount,
+            'bespoke_count' => count($desired),
         ]);
     }
 }

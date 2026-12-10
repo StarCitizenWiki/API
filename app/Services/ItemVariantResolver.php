@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Game\ItemData;
+use App\Services\Game\ItemVariantIndex;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
@@ -103,11 +104,23 @@ class ItemVariantResolver
         'Flash Hider3',
     ];
 
+    private const int MAX_INDEXED_ITEMS = 32768;
+
+    private const string UNESCAPED_LIKE_PATTERN_CHARS = '%!';
+
+    private ?ItemVariantIndex $candidateIndex = null;
+
     /** @var array<string, array<int, ItemData>> */
     private array $queryCache = [];
 
     /** @var array<string, array{0: array<string, array<int, ItemData>>, 1: array<string, string>, 2: array<int, string>}> */
     private array $lineBucketCache = [];
+
+    /** @var array<string, array<string, list<ItemData>>> */
+    private array $shipLineBuckets = [];
+
+    /** @var array<string, array<string, list<ItemData>>> */
+    private array $stemBuckets = [];
 
     /** @var array<int, array<int,string>> */
     private array $tagsCache = [];
@@ -140,7 +153,35 @@ class ItemVariantResolver
     public function clearCaches(): void
     {
         $this->queryCache = [];
+        $this->stemBuckets = [];
         $this->tagsCache = [];
+    }
+
+    /** @return list<ItemData>|null */
+    public function indexCandidates(): ?array
+    {
+        if (ItemData::query()->where('game_version_id', $this->gameVersionId)->count() > self::MAX_INDEXED_ITEMS) {
+            return null;
+        }
+
+        $items = $this->orderedCandidates($this->candidates()->limit(self::MAX_INDEXED_ITEMS + 1));
+        if (count($items) > self::MAX_INDEXED_ITEMS) {
+            return null;
+        }
+
+        $this->candidateIndex = new ItemVariantIndex($items);
+        $subjects = array_values(array_filter($items, static fn (ItemData $item): bool => $item->is_player_relevant));
+        usort($subjects, static fn (ItemData $a, ItemData $b): int => $a->id <=> $b->id);
+
+        return $subjects;
+    }
+
+    public function candidates(): Builder
+    {
+        return ItemData::query()
+            ->where('game_version_id', $this->gameVersionId)
+            ->select(['id', 'item_id', 'game_version_id', 'manufacturer_id', 'type', 'sub_type', 'classification', 'name', 'class_name', 'is_player_relevant', 'data'])
+            ->with('item:id,uuid');
     }
 
     /** @param array<int, ItemData> $group */
@@ -741,22 +782,19 @@ class ItemVariantResolver
 
         $classification = (string) $itemData->classification;
 
-        $peers = $this->cachedQuery(
-            sprintf('ship-line|%d|%s', $this->gameVersionId, $classification),
-            fn (): Builder => ItemData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->where('classification', $classification),
-        );
-
-        $members = [];
-
-        foreach ($peers as $peer) {
-            if (self::shipLineKey($peer->class_name, $peer->name) === $key) {
-                $members[$peer->id] = $peer;
+        if (! isset($this->shipLineBuckets[$classification])) {
+            $buckets = [];
+            $peers = $this->orderedCandidates($this->candidates()->where('classification', $classification));
+            foreach ($peers as $peer) {
+                $peerKey = self::shipLineKey($peer->class_name, $peer->name);
+                if ($peerKey !== null) {
+                    $buckets[serialize($peerKey)][] = $peer;
+                }
             }
+            $this->shipLineBuckets[$classification] = $buckets;
         }
 
-        return array_values($members);
+        return $this->shipLineBuckets[$classification][serialize($key)] ?? [];
     }
 
     /**
@@ -829,10 +867,10 @@ class ItemVariantResolver
         if ($paintPrefix !== null) {
             $cacheKey = sprintf('paint|%d|%s|%s', $this->gameVersionId, $paintPrefix, strtolower((string) $itemData->classification));
 
-            $tagGroup = $this->cachedQuery($cacheKey, fn (): Builder => ItemData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->where('classification', $itemData->classification)
-                ->whereJsonContains('data->stdItem->Tags', $paintPrefix), 2);
+            $tagGroup = $this->cachedLookup($cacheKey, fn (): array => $this->candidateIndex?->forTags([$paintPrefix], $itemData)
+                ?? $this->orderedCandidates($this->candidates()
+                    ->where('classification', $itemData->classification)
+                    ->whereJsonContains('data->stdItem->Tags', $paintPrefix)), 2);
 
             if (count($tagGroup) > 1) {
                 return $tagGroup;
@@ -854,8 +892,7 @@ class ItemVariantResolver
             return $this->lineBucketCache[$cacheKey];
         }
 
-        $laneItems = $this->cachedQuery($cacheKey.'|q', fn (): Builder => ItemData::query()
-            ->where('game_version_id', $this->gameVersionId)
+        $laneItems = $this->orderedCandidates($this->candidates()
             ->where('is_player_relevant', true)
             ->where('classification', $classification));
 
@@ -1010,14 +1047,9 @@ class ItemVariantResolver
             return $this->weaponComponents;
         }
 
-        $domain = ItemData::query()
-            ->where('game_version_id', $this->gameVersionId)
+        $domain = $this->orderedCandidates($this->candidates()
             ->where('classification', 'like', 'FPS.Weapon%')
-            ->where('is_player_relevant', true)
-            ->with(['item'])
-            ->orderBy('class_name')
-            ->orderBy('id')
-            ->get()->all();
+            ->where('is_player_relevant', true));
 
         $stemById = [];
         $stemBuckets = [];
@@ -1250,30 +1282,34 @@ class ItemVariantResolver
     /** @return array<int, ItemData> */
     private function stemBucketPeers(ItemData $itemData, string $stem): array
     {
-        $cacheKey = 'stem|'.$stem.'|'.$itemData->manufacturer_id.'|'.$itemData->type.'|'.($itemData->sub_type ?? '\N');
-        $peers = $this->cachedQuery($cacheKey, fn (): Builder => $this->stemBucketQuery($itemData));
-
-        $peers = array_values(array_filter($peers, function (ItemData $peer) use ($stem): bool {
-            return $peer->is_player_relevant && $this->extractNameStem($peer) === $stem;
-        }));
-
-        return $peers;
-    }
-
-    private function stemBucketQuery(ItemData $itemData): Builder
-    {
-        $query = ItemData::query()
-            ->where('game_version_id', $this->gameVersionId)
-            ->where('manufacturer_id', $itemData->manufacturer_id)
-            ->where('type', $itemData->type);
-
-        if ($itemData->sub_type === null) {
-            $query->whereNull('sub_type');
-        } else {
-            $query->where('sub_type', $itemData->sub_type);
+        $lane = $this->stemLaneKey($itemData);
+        if (! isset($this->stemBuckets[$lane])) {
+            $buckets = [];
+            foreach ($this->stemLanePeers($itemData) as $peer) {
+                $peerStem = $this->extractNameStem($peer);
+                if ($peerStem !== null) {
+                    $buckets[$peerStem][] = $peer;
+                }
+            }
+            $this->stemBuckets[$lane] = $buckets;
         }
 
-        return $query;
+        return $this->stemBuckets[$lane][$stem] ?? [];
+    }
+
+    private function stemLaneKey(ItemData $itemData): string
+    {
+        return serialize([$itemData->manufacturer_id, $itemData->type, $itemData->sub_type]);
+    }
+
+    /** @return list<ItemData> */
+    private function stemLanePeers(ItemData $itemData): array
+    {
+        return $this->cachedQuery('stem-lane|'.$this->stemLaneKey($itemData), fn (): Builder => $this->candidates()
+            ->where('manufacturer_id', $itemData->manufacturer_id)
+            ->where('type', $itemData->type)
+            ->where('sub_type', $itemData->sub_type)
+            ->where('is_player_relevant', true));
     }
 
     /**
@@ -1397,13 +1433,8 @@ class ItemVariantResolver
             $merged[$member->id] = $member;
         }
 
-        $peers = $this->cachedQuery(
-            'stemleaf|'.$leafUuid.'|'.$reference->manufacturer_id.'|'.$reference->type.'|'.($reference->sub_type ?? '\N'),
-            fn (): Builder => $this->stemBucketQuery($reference)
-        );
-
-        foreach ($peers as $peer) {
-            if (! $peer->is_player_relevant || isset($merged[$peer->id])) {
+        foreach ($this->stemLanePeers($reference) as $peer) {
+            if (isset($merged[$peer->id])) {
                 continue;
             }
 
@@ -1443,9 +1474,12 @@ class ItemVariantResolver
         $sig = implode(',', array_map(strtolower(...), $groupSignature));
         $cacheKey = sprintf('tag|%d|%s|%s', $this->gameVersionId, $sig, $this->buildTypeFilterSuffix($itemData));
 
-        $rawResults = $this->cachedQuery($cacheKey, function () use ($itemData, $groupSignature): Builder {
-            $query = ItemData::query()
-                ->where('game_version_id', $this->gameVersionId);
+        $rawResults = $this->cachedLookup($cacheKey, function () use ($itemData, $groupSignature): array {
+            if ($this->candidateIndex !== null) {
+                return $this->candidateIndex->forTags($groupSignature, $itemData);
+            }
+
+            $query = $this->candidates();
 
             foreach ($groupSignature as $sigTag) {
                 $query->whereJsonContains('data->stdItem->Tags', $sigTag);
@@ -1453,7 +1487,7 @@ class ItemVariantResolver
 
             $this->applyVariantTypeFilter($query, $itemData);
 
-            return $query;
+            return $this->orderedCandidates($query);
         });
 
         return $this->filterByClassNamePrefix($itemData, $rawResults);
@@ -1528,17 +1562,19 @@ class ItemVariantResolver
         $cacheKey = sprintf('cn|%d|%s|%s', $this->gameVersionId, $prefix, $this->buildTypeFilterSuffix($itemData));
         $escapedPrefix = str_replace('_', '!_', $prefix);
 
-        return $this->cachedQuery($cacheKey, function () use ($itemData, $prefix, $escapedPrefix): Builder {
-            $query = ItemData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->where(function (Builder $q) use ($prefix, $escapedPrefix): void {
-                    $q->where('class_name', $prefix)
-                        ->orWhereRaw("class_name LIKE ? ESCAPE '!'", [$escapedPrefix.'!_%']);
-                });
+        return $this->cachedLookup($cacheKey, function () use ($itemData, $prefix, $escapedPrefix): array {
+            if ($this->candidateIndex !== null && strpbrk($prefix, self::UNESCAPED_LIKE_PATTERN_CHARS) === false) {
+                return $this->candidateIndex->forClassPrefix($prefix, $itemData);
+            }
+
+            $query = $this->candidates()->where(function (Builder $q) use ($prefix, $escapedPrefix): void {
+                $q->where('class_name', $prefix)
+                    ->orWhereRaw("class_name LIKE ? ESCAPE '!'", [$escapedPrefix.'!_%']);
+            });
 
             $this->applyVariantTypeFilter($query, $itemData);
 
-            return $query;
+            return $this->orderedCandidates($query);
         });
     }
 
@@ -1804,21 +1840,44 @@ class ItemVariantResolver
     }
 
     /** @return array<int, ItemData> */
-    private function cachedQuery(string $cacheKey, callable $queryBuilder, int $minCount = 1): array
+    private function cachedQuery(string $cacheKey, callable $queryBuilder): array
+    {
+        return $this->cachedLookup($cacheKey, fn (): array => $this->orderedCandidates($queryBuilder()));
+    }
+
+    /** @return list<ItemData> */
+    private function cachedLookup(string $cacheKey, callable $lookup, int $minCount = 1): array
     {
         if (array_key_exists($cacheKey, $this->queryCache)) {
             return $this->queryCache[$cacheKey];
         }
 
-        $results = $queryBuilder()->with(['item'])
-            ->orderBy('class_name')
-            ->orderBy('id')
-            ->get()->all();
+        $results = $lookup();
 
         if (count($results) < $minCount) {
             $results = [];
         }
 
         return $this->queryCache[$cacheKey] = $results;
+    }
+
+    /** @return list<ItemData> */
+    private function orderedCandidates(Builder $query): array
+    {
+        return $query->orderBy('class_name')->orderBy('id')
+            ->chunkMap(self::keepOnlyVariantTags(...), 500)->all();
+    }
+
+    private static function keepOnlyVariantTags(ItemData $item): ItemData
+    {
+        $data = json_decode($item->getRawOriginal('data') ?? 'null');
+        $item->data = json_encode([
+            'stdItem' => ['Tags' => $data->stdItem->Tags ?? null],
+            'tags' => $data->tags ?? null,
+            'entity_tag_map' => $data->entity_tag_map ?? null,
+        ], JSON_THROW_ON_ERROR);
+        $item->syncOriginal();
+
+        return $item;
     }
 }

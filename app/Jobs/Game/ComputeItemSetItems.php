@@ -26,7 +26,7 @@ class ComputeItemSetItems implements ShouldQueue
     public function handle(): void
     {
         DB::transaction(function (): void {
-            DB::table('game_item_set_items')
+            new ItemData()->setItems()->newPivot()->newQuery()
                 ->whereIn('item_data_id', ItemData::query()
                     ->where('game_version_id', $this->gameVersionId)
                     ->select('id'))
@@ -193,7 +193,7 @@ class ComputeItemSetItems implements ShouldQueue
         }
 
         foreach (array_chunk($inserts, 500) as $chunk) {
-            DB::table('game_item_set_items')->insert($chunk);
+            new ItemData()->setItems()->newPivot()->newQuery()->insert($chunk);
         }
 
         return $lineParsed;
@@ -208,6 +208,7 @@ class ComputeItemSetItems implements ShouldQueue
             ->where('game_version_id', $this->gameVersionId)
             ->where('is_player_relevant', true)
             ->whereNotNull('class_name')
+            ->select(['id', 'class_name', 'name', 'classification'])
             ->chunkById(500, function (Collection $items) use ($lineParsed): void {
                 $parts = self::SET_PARTS;
                 $candidates = [];
@@ -269,7 +270,7 @@ class ComputeItemSetItems implements ShouldQueue
                 }
 
                 if ($inserts !== []) {
-                    DB::table('game_item_set_items')->insert($inserts);
+                    new ItemData()->setItems()->newPivot()->newQuery()->insert($inserts);
                 }
             });
     }

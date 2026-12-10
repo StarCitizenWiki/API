@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs\Game;
 
 use App\Models\Game\ItemData;
+use App\Models\Game\VariantGradeItem;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -21,7 +22,7 @@ class ComputeItemVariantGradeLinks implements ShouldQueue
     public function handle(): void
     {
         DB::transaction(function (): void {
-            DB::table('game_item_variant_grade_items')
+            VariantGradeItem::query()
                 ->whereIn('item_data_id', ItemData::query()
                     ->where('game_version_id', $this->gameVersionId)
                     ->select('id'))
@@ -61,7 +62,7 @@ class ComputeItemVariantGradeLinks implements ShouldQueue
             }
 
             foreach (array_chunk($inserts, 500) as $chunk) {
-                DB::table('game_item_variant_grade_items')->insert($chunk);
+                VariantGradeItem::query()->insert($chunk);
             }
         });
     }

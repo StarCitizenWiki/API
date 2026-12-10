@@ -8,6 +8,7 @@ use App\Models\Game\ItemData;
 use App\Models\Game\VariantGroup;
 use App\Models\Game\VariantGroupItem;
 use App\Services\ItemVariantResolver;
+use App\Services\SetTagTaxonomy;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -25,6 +26,8 @@ class ComputeItemVariantGroups implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
+    private const int CHUNK_SIZE = 250;
+
     public int $tries = 3;
 
     public int $timeout = 600;
@@ -35,7 +38,7 @@ class ComputeItemVariantGroups implements ShouldQueue
 
     public function handle(): void
     {
-        $resolver = new ItemVariantResolver($this->gameVersionId);
+        $resolver = new ItemVariantResolver($this->gameVersionId, SetTagTaxonomy::fromDatabaseSnapshot());
 
         $this->computeVariantGroups($resolver);
     }
@@ -59,79 +62,107 @@ class ComputeItemVariantGroups implements ShouldQueue
                 ->where('game_version_id', $this->gameVersionId)
                 ->delete();
 
-            if ($hadPreviousGroups) {
-                ItemData::query()
-                    ->where('game_version_id', $this->gameVersionId)
-                    ->whereNotNull('base_id')
-                    ->update(['base_id' => null]);
-            }
-
             $processedIds = [];
+            $baseIds = [];
 
-            ItemData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->where('is_player_relevant', true)
-                ->with(['item'])
-                ->chunkById(250, function (Collection $items) use ($resolver, &$processedIds): void {
-                    foreach ($items as $itemData) {
-                        if (isset($processedIds[$itemData->id])) {
-                            continue;
-                        }
-
-                        $group = array_values(array_filter(
-                            $resolver->resolveGroup($itemData),
-                            function (ItemData $member) use ($processedIds): bool {
-                                if (isset($processedIds[$member->id])
-                                    || ! $member->is_player_relevant
-                                    || self::isExcludedVariant($member)) {
-                                    return false;
-                                }
-
-                                if (ItemVariantResolver::isCrossLaneArmorSpelling($member->classification, $member->name)) {
-                                    Log::info('Dropped cross-lane armor spelling from variant group', [
-                                        'class_name' => $member->class_name,
-                                        'name' => $member->name,
-                                        'classification' => $member->classification,
-                                    ]);
-
-                                    return false;
-                                }
-
-                                return true;
-                            }
-                        ));
-
-                        if (count($group) < 2) {
-                            $this->updateBaseId($itemData, null);
-
-                            continue;
-                        }
-
-                        $base = $resolver->resolveBaseForGroup($group);
-
-                        foreach ($group as $member) {
-                            $processedIds[$member->id] = true;
-                        }
-
-                        $this->persistGroup($resolver, $group, $base);
+            $visit = function (Collection $items) use ($resolver, &$processedIds, &$baseIds): void {
+                $members = [];
+                $setNames = [];
+                foreach ($items as $itemData) {
+                    if (isset($processedIds[$itemData->id])) {
+                        continue;
                     }
 
-                    $resolver->clearCaches();
-                });
+                    $group = array_values(array_filter(
+                        $resolver->resolveGroup($itemData),
+                        function (ItemData $member) use ($processedIds): bool {
+                            if (isset($processedIds[$member->id])
+                                || ! $member->is_player_relevant
+                                || self::isExcludedVariant($member)) {
+                                return false;
+                            }
+
+                            if (ItemVariantResolver::isCrossLaneArmorSpelling($member->classification, $member->name)) {
+                                Log::info('Dropped cross-lane armor spelling from variant group', [
+                                    'class_name' => $member->class_name,
+                                    'name' => $member->name,
+                                    'classification' => $member->classification,
+                                ]);
+
+                                return false;
+                            }
+
+                            return true;
+                        }
+                    ));
+
+                    if (count($group) < 2) {
+                        $baseIds[$itemData->id] = null;
+
+                        continue;
+                    }
+
+                    $base = $resolver->resolveBaseForGroup($group);
+
+                    [$setName, $variantNames] = $this->resolveGroupNames($resolver, $group, $base);
+                    $slot = count($setNames);
+                    $setNames[] = $setName;
+
+                    foreach ($group as $sortOrder => $member) {
+                        $id = $member->id;
+                        $isBase = $id === $base->id;
+                        $processedIds[$id] = true;
+                        $baseIds[$id] = $isBase ? null : $base->id;
+                        $members[] = [
+                            'group_slot' => $slot,
+                            'item_data_id' => $id,
+                            'variant_name' => $this->resolveVariantName($member, $variantNames),
+                            'sort_order' => $sortOrder,
+                            'is_base' => $isBase,
+                        ];
+                    }
+                }
+
+                $this->insertGroups($setNames, $members);
+                $resolver->clearCaches();
+            };
+
+            $items = $resolver->indexCandidates();
+            if ($items === null) {
+                $resolver->candidates()->where('is_player_relevant', true)->chunkById(self::CHUNK_SIZE, $visit);
+            } else {
+                foreach (array_chunk($items, self::CHUNK_SIZE) as $chunk) {
+                    $visit(collect($chunk));
+                }
+            }
+
+            $this->syncBaseIds($baseIds, $hadPreviousGroups);
         });
     }
 
-    private function persistGroup(ItemVariantResolver $resolver, array $group, ItemData $base): void
+    /** @param list<string|null> $setNames */
+    private function insertGroups(array $setNames, array $members): void
     {
-        [$setName, $variantNames] = $this->resolveGroupNames($resolver, $group, $base);
+        if ($setNames === []) {
+            return;
+        }
 
-        $variantGroup = VariantGroup::query()->create([
-            'game_version_id' => $this->gameVersionId,
-            'set_name' => $setName,
-        ]);
+        $ids = [];
+        foreach ($setNames as $slot => $name) {
+            $ids[$slot] = VariantGroup::query()->create([
+                'game_version_id' => $this->gameVersionId,
+                'set_name' => $name,
+            ])->id;
+        }
 
-        foreach ($group as $sortOrder => $itemData) {
-            $this->persistGroupItem($variantGroup, $itemData, $base, $variantNames, $sortOrder);
+        foreach ($members as &$member) {
+            $member['variant_group_id'] = $ids[$member['group_slot']];
+            unset($member['group_slot']);
+        }
+        unset($member);
+
+        foreach (array_chunk($members, 1000) as $chunk) {
+            VariantGroupItem::query()->insert($chunk);
         }
     }
 
@@ -189,22 +220,6 @@ class ComputeItemVariantGroups implements ShouldQueue
     }
 
     /** @param array<string, string> $variantNames */
-    private function persistGroupItem(VariantGroup $variantGroup, ItemData $itemData, ItemData $base, array $variantNames, int $sortOrder): void
-    {
-        $isBase = $itemData->id === $base->id;
-
-        VariantGroupItem::query()->create([
-            'variant_group_id' => $variantGroup->id,
-            'item_data_id' => $itemData->id,
-            'variant_name' => $this->resolveVariantName($itemData, $variantNames),
-            'sort_order' => $sortOrder,
-            'is_base' => $isBase,
-        ]);
-
-        $this->updateBaseId($itemData, $isBase ? null : $base->id);
-    }
-
-    /** @param array<string, string> $variantNames */
     private function resolveVariantName(ItemData $itemData, array $variantNames): ?string
     {
         $variantName = ItemVariantResolver::normalizeVariantName($variantNames[$itemData->item->uuid ?? ''] ?? null);
@@ -216,13 +231,34 @@ class ComputeItemVariantGroups implements ShouldQueue
         return $variantName;
     }
 
-    private function updateBaseId(ItemData $itemData, ?int $baseId): void
+    /** @param array<int, int|null> $baseIds */
+    private function syncBaseIds(array $baseIds, bool $clearStale): void
     {
-        if ($baseId !== $itemData->base_id) {
-            ItemData::query()
-                ->whereKey($itemData->id)
-                ->update(['base_id' => $baseId]);
-        }
+        $now = now();
+        ItemData::query()->where('game_version_id', $this->gameVersionId)->select(['id', 'base_id'])
+            ->chunkById(1000, static function (Collection $items) use ($baseIds, $clearStale, $now): void {
+                $changed = $byBase = [];
+                foreach ($items as $item) {
+                    if (! $clearStale && ! array_key_exists($item->id, $baseIds)) {
+                        continue;
+                    }
+                    $baseId = $baseIds[$item->id] ?? null;
+                    if ($item->base_id === $baseId) {
+                        continue;
+                    }
+
+                    $changed[] = $item->id;
+                    $byBase[$baseId ?? ''][] = $item->id;
+                }
+
+                if ($changed !== []) {
+                    ItemData::query()->whereKey($changed)->lockForDerivedUpdate()->pluck('id');
+                }
+                foreach ($byBase as $baseId => $ids) {
+                    ItemData::query()->whereKey($ids)
+                        ->update(['base_id' => $baseId === '' ? null : $baseId, 'updated_at' => $now]);
+                }
+            });
     }
 
     private static function isExcludedVariant(ItemData $member): bool

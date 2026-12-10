@@ -108,16 +108,26 @@ it('computes variant groups from stditem tags when class names do not match', fu
         ],
     ]);
 
-    new ComputeItemVariantGroupsJob($version->id)->handle();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        new ComputeItemVariantGroupsJob($version->id)->handle();
+        $inserts = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with($query['query'], 'insert into "game_item_variant_group_items"'));
+    } finally {
+        DB::disableQueryLog();
+    }
 
-    expect($variantData->fresh()->base_id)->toBe($baseData->id)
+    expect($inserts)->toHaveCount(1)
+        ->and($variantData->fresh()->base_id)->toBe($baseData->id)
         ->and($baseData->fresh()->base_id)->toBeNull();
 
-    $group = VariantGroup::query()->where('game_version_id', $version->id)->first();
-    expect($group)->not->toBeNull();
+    $variantUpdatedAt = $variantData->fresh()->updated_at->getTimestamp();
+    $this->travel(1)->hour();
+    new ComputeItemVariantGroupsJob($version->id)->handle();
 
-    $items = VariantGroupItem::query()->where('variant_group_id', $group->id)->get();
-    expect($items)->toHaveCount(2);
+    expect($variantData->fresh()->updated_at->getTimestamp())->toBe($variantUpdatedAt);
+    $group = VariantGroup::query()->where('game_version_id', $version->id)->sole();
+    expect($group->items()->count())->toBe(2);
 });
 
 it('persists a null set name for groups without a qualifying set tag', function (): void {
@@ -838,10 +848,19 @@ it('rejoins single-member stems into their leaf line via the cross-stem merge', 
     $createItemData('ORC-mkX Helmet', 'cds_armor_medium_helmet_01_01_01');
     $createItemData('ORC-mkX Helmet Green', 'cds_armor_medium_helmet_01_02_01');
 
-    new ComputeItemVariantGroupsJob($version->id)->handle();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        new ComputeItemVariantGroupsJob($version->id)->handle();
+        $laneReads = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains($query['query'], 'from "game_item_data"')
+            && str_contains($query['query'], '"manufacturer_id" = ?'));
+    } finally {
+        DB::disableQueryLog();
+    }
 
     $groups = VariantGroup::query()->where('game_version_id', $version->id)->get();
-    expect($groups)->toHaveCount(1)
+    expect($laneReads)->toHaveCount(1)
+        ->and($groups)->toHaveCount(1)
         ->and($groups->first()->items()->count())->toBe(3)
         ->and($groups->first()->set_name)->toBe('ORC-mkX');
 });

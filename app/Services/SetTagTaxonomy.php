@@ -42,6 +42,35 @@ class SetTagTaxonomy
         );
     }
 
+    public static function fromDatabaseSnapshot(): self
+    {
+        $limit = 32768;
+        $tags = EntityTag::query()->limit($limit + 1)->get(['uuid', 'name', 'parent_uuid']);
+        if ($tags->count() > $limit) {
+            return self::fromDatabase();
+        }
+
+        $byName = $parents = [];
+        foreach ($tags as $tag) {
+            $byName[$tag->name][] = $tag->uuid;
+            $parents[$tag->uuid] = $tag->parent_uuid;
+        }
+
+        return new self(
+            static fn (): array => $byName['Set'] ?? [],
+            static function (string $uuid) use ($parents): ?string {
+                if (array_key_exists($uuid, $parents)) {
+                    return $parents[$uuid];
+                }
+
+                $isCanonicalUuid = preg_match('/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/D', $uuid) === 1;
+
+                return $isCanonicalUuid ? null : EntityTag::query()->where('uuid', $uuid)->value('parent_uuid');
+            },
+            static fn (string $name): array => $byName[$name] ?? [],
+        );
+    }
+
     /** @return array<int, string> */
     public function setTagUuids(): array
     {

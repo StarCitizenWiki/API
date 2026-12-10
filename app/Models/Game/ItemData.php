@@ -73,6 +73,11 @@ class ItemData extends Model
         return $query->forCategory($category);
     }
 
+    public function scopeLockForDerivedUpdate(Builder $query): Builder
+    {
+        return $query->orderBy('id')->lock('for no key update');
+    }
+
     public function getDataAttribute(mixed $value): mixed
     {
         if ($this->dataMemo === null) {
