@@ -38,7 +38,6 @@ describe('ImportMsrp', function (): void {
                                 ],
                             ],
                         ],
-                        // Unknown ship must be ignored, not crash.
                         [
                             'id' => '9999999',
                             'name' => 'Nonexistent',
@@ -55,7 +54,6 @@ describe('ImportMsrp', function (): void {
 
         $vehicle->refresh();
 
-        // msrp/price are stored with the last two (cents) digits stripped.
         expect($vehicle->msrp)->toBe(425)
             ->and($vehicle->pledge_url)->toBe('/pledge/ships/tyilui/Tyilui');
 

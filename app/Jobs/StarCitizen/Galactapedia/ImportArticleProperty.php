@@ -23,9 +23,6 @@ class ImportArticleProperty implements ShouldQueue
         public readonly int $articleId,
     ) {}
 
-    /**
-     * Execute the job.
-     */
     public function handle(GalactapediaClient $client): void
     {
         $article = Article::query()

@@ -7,12 +7,6 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Migrates mission reward items from the flat pivot format (game_mission_data_reward_item) into a group-based model
- *
- * Legacy flat reward sets migrate into a single group
- * (group_index = 0, weight = null, award_only_to_mission_owner = null).
- */
 return new class extends Migration
 {
     public function up(): void
@@ -40,7 +34,6 @@ return new class extends Migration
             $table->index('item_data_id');
         });
 
-        // Migrate existing flat reward rows forward into a single group per mission.
         DB::statement(<<<'SQL'
             INSERT INTO game_mission_reward_groups (mission_data_id, group_index, weight, award_only_to_mission_owner, created_at, updated_at)
             SELECT DISTINCT mission_data_id, 0, NULL::float, NULL::boolean, NOW(), NOW()

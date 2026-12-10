@@ -10,22 +10,15 @@ use Illuminate\Console\Command;
 class ImportShipMatrix extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'vehicles:import-ship-matrix';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Download the latest ship matrix and import it into the database';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $this->info('Dispatching Ship Matrix Download and Import Job');

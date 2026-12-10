@@ -61,8 +61,6 @@ class GenerateSitemap extends Command
             $this->warn('No default game version found, skipping segments: '.implode(', ', $gameSegments).'.');
             $segments = array_values(array_diff($segments, self::GAME_SEGMENTS));
 
-            // Stale segment files were built against the previous default version;
-            // delete them so generateIndex() cannot keep referencing dead URLs.
             foreach ($gameSegments as $segment) {
                 $path = storage_path('app/sitemaps/'.self::SITEMAP_FILES[$segment]);
 
@@ -186,8 +184,6 @@ class GenerateSitemap extends Command
     }
 
     /**
-     * Skip entities the web show routes would 404 or redirect.
-     *
      * @param  class-string<Model>  $model
      */
     private function addCurrentVersionModelUrls(
@@ -215,8 +211,6 @@ class GenerateSitemap extends Command
     }
 
     /**
-     * Add detail URLs for a slugged model, keyed by slug with uuid fallback.
-     *
      * @param  class-string<Model>  $model
      * @param  (callable(Builder $query): Builder)|null  $scope
      */

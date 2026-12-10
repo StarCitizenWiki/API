@@ -315,8 +315,6 @@ class FlightControllerResource extends AbstractItemSpecificationResource
     }
 
     /**
-     * Build no-fuel flight parameters from IFCS data.
-     *
      * @param  array<string, mixed>  $ifcs
      * @return array<string, mixed>|null
      */
@@ -336,9 +334,6 @@ class FlightControllerResource extends AbstractItemSpecificationResource
         ];
     }
 
-    /**
-     * Collapse arrays that only contain null values to a single null.
-     */
     protected function collapseEmpty(array $data): ?array
     {
         if (array_any($data, fn ($value) => $value !== null)) {

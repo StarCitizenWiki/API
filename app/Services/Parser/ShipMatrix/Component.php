@@ -9,9 +9,6 @@ use App\Services\Parser\ShipMatrix\AbstractBaseElement as BaseElement;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
-/**
- * Manufacturer Parser
- */
 class Component extends BaseElement
 {
     private const COMPONENTS = 'compiled';

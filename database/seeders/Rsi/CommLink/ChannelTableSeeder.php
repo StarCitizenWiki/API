@@ -9,9 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class ChannelTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (DB::table('comm_link_channels')->where('name', 'Undefined')->exists()) {

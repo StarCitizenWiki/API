@@ -90,7 +90,6 @@ describe('show', function (): void {
 
         $response->assertSuccessful();
 
-        // "Older" link points to the adjacent version in the list (middle)
         $olderUrl = route('web.changelog.show', $middleVersion->code);
         $response->assertSee($olderUrl);
     });
@@ -165,7 +164,6 @@ describe('show', function (): void {
         $response = $this->get(route('web.changelog.show', $oldestVersion->code));
 
         $response->assertSuccessful();
-        // $hiddenOlder has no diffs, so it should not appear as "older" in nav
         $response->assertDontSee(route('web.changelog.show', $hiddenOlder->code));
     });
 
@@ -199,7 +197,6 @@ describe('show', function (): void {
         $response = $this->get(route('web.changelog.show', $version->code));
 
         $response->assertSuccessful();
-        // 4.5.0 has no diffs as to_version, so it should not appear as "older"
         $response->assertDontSee(route('web.changelog.show', $versionWithoutDiffs->code));
     });
 
@@ -245,8 +242,6 @@ describe('show', function (): void {
         $response = $this->get(route('web.changelog.show', $newestVersion->code));
 
         $response->assertSuccessful();
-        // Regression: Collection::search() returns false for the diff-less newest
-        // version, and false + 1 made "newer" point at the second-oldest version.
         $response->assertViewHas('olderVersionCode', fn ($code): bool => $code === null);
         $response->assertViewHas('newerVersionCode', fn ($code): bool => $code === null);
         $response->assertDontSee(route('web.changelog.show', $versionWithDiffs->code));
@@ -297,8 +292,6 @@ describe('version persistence', function (): void {
     });
 
     it('does not redirect when paginating while a different version is persisted in session', function (): void {
-        // Simulates having previously selected the middle version on some
-        // ?version=... page, which stores it in the session.
         $this->withSession(['game_version_code' => $this->middleVersion->code]);
 
         $response = $this->get(route('web.changelog.show', [
@@ -306,9 +299,6 @@ describe('version persistence', function (): void {
             'page' => 2,
         ]));
 
-        // Regression: previously the session version was injected as ?version=,
-        // triggering ChangelogController's canonicalization redirect, which
-        // switched the version and dropped the page param.
         $response->assertSuccessful();
         $response->assertHeaderMissing('Location');
     });
@@ -320,8 +310,6 @@ describe('version persistence', function (): void {
             'version' => $this->middleVersion->code,
         ]));
 
-        // Regression: with path and session versions equal, the controller
-        // redirected to the identical URL forever.
         $response->assertSuccessful();
         $response->assertHeaderMissing('Location');
     });

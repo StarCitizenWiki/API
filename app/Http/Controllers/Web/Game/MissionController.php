@@ -69,7 +69,6 @@ class MissionController extends Controller
 
     public function show(Request $request, string $mission): View
     {
-        // The mission view needs every locale; fetchResource only injects includes.
         $apiRequest = $request->duplicate();
         $apiRequest->query->set('locale', 'all');
 

@@ -26,7 +26,6 @@ class VersionDiffResource extends AbstractBaseResource
     public function toArray(Request $request): array
     {
         return [
-            // Same key mapping as the changelog summary (VersionDiff::getChangeCounts).
             'entity_type' => EntityTypeConfig::keyForModel($this->entity_type) ?? $this->entity_type,
             'entity_id' => $this->entity_id,
             'change_type' => $this->change_type,

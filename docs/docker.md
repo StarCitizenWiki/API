@@ -20,6 +20,7 @@ The `CONTAINER_ROLE` environment variable determines what each container runs:
 - **`scheduler`**: Runs `php artisan schedule:work` to execute scheduled commands
 - **`queue`**: Runs `php artisan queue:work` to process queued jobs
   - Customize with: `QUEUE_NAME`, `QUEUE_TRIES`, `QUEUE_MAX_JOBS`, `QUEUE_SLEEP`
+  - Set `QUEUE_CONNECTION_NAME` to use a named connection, such as `redis`. Leave it empty to use Laravel's default connection.
 
 ## Queue Architecture
 

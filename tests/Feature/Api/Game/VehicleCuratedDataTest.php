@@ -148,7 +148,6 @@ it('renders the populated curated_data block', function (): void {
 it('includes warbond_price next to msrp when a warbond sku is on sale', function (): void {
     $vehicleData = createVehicleWithMatrixData($this->gameVersion, $this->gameManufacturer, $this->shipMatrixVehicle);
 
-    // native_price is cents: 40000 -> $400, matching the live Railen-style warbond price.
     $pledgeSku = PledgeStoreSku::factory()->create([
         'name' => '300i Warbond',
         'native_price' => 40000,

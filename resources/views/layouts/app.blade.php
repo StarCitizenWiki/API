@@ -53,7 +53,6 @@
                                     : url('/');
                             @endphp
                             <a class="btn btn-ghost text-lg hidden md:flex" href="{{ $homeUrl }}">
-{{--                                <img src="{{ asset('icon.png') }}" alt="" class="size-6">--}}
                                 <span class="hidden md:inline">{{ config('app.name', 'Laravel') }}</span>
                             </a>
                         </div>
@@ -81,7 +80,6 @@
                                 />
                             </label>
 
-                            {{-- Live search dropdown --}}
                             <div
                                 x-ref="dropdown"
                                 x-show="open"

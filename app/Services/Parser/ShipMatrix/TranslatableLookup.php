@@ -10,9 +10,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
-/**
- * Class TranslatableLookup
- */
 class TranslatableLookup extends AbstractBaseElement
 {
     /**

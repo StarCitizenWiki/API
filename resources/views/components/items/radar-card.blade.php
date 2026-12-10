@@ -11,7 +11,6 @@
 
     $sections = [];
 
-    // Info
     $infoRows = array_values(array_filter([
         ['label' => 'Cooldown', 'value' => data_get($radar, 'cooldown') !== null ? Format::valueWithUnit(data_get($radar, 'cooldown'), 's', 2) : null],
     ], static fn (array $row): bool => $row['value'] !== null));
@@ -20,7 +19,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $infoRows];
     }
 
-    // Sensitivity
     $sensitivityRows = array_values(array_filter([
         ['label' => 'Infrared', 'value' => data_get($sensitivity, 'infrared') !== null ? Format::numberOrDash(data_get($sensitivity, 'infrared'), 2) : null],
         ['label' => 'Cross Section', 'value' => data_get($sensitivity, 'cross_section') !== null ? Format::numberOrDash(data_get($sensitivity, 'cross_section'), 2) : null],
@@ -33,7 +31,6 @@
         $sections[] = ['title' => 'Sensitivity', 'rows' => $sensitivityRows];
     }
 
-    // Ground Vehicle Sensitivity
     $groundRows = array_values(array_filter([
         ['label' => 'Infrared', 'value' => data_get($groundVehicleSensitivity, 'infrared') !== null ? Format::numberOrDash(data_get($groundVehicleSensitivity, 'infrared'), 2) : null],
         ['label' => 'Cross Section', 'value' => data_get($groundVehicleSensitivity, 'cross_section') !== null ? Format::numberOrDash(data_get($groundVehicleSensitivity, 'cross_section'), 2) : null],
@@ -46,7 +43,6 @@
         $sections[] = ['title' => 'Ground Vehicle Sensitivity', 'rows' => $groundRows];
     }
 
-    // Aim Assist
     $aimAssistRows = array_values(array_filter([
         ['label' => 'Min Assignment Distance', 'value' => data_get($aimAssist, 'distance_min_assignment') !== null ? Format::valueWithUnit(data_get($aimAssist, 'distance_min_assignment'), 'm', 0) : null],
         ['label' => 'Max Assignment Distance', 'value' => data_get($aimAssist, 'distance_max_assignment') !== null ? Format::valueWithUnit(data_get($aimAssist, 'distance_max_assignment'), 'm', 0) : null],
@@ -57,7 +53,6 @@
         $sections[] = ['title' => 'Aim Assist', 'rows' => $aimAssistRows];
     }
 
-    // Piercing
     $piercingRows = array_values(array_filter([
         ['label' => 'Infrared', 'value' => data_get($piercing, 'infrared') !== null ? Format::numberOrDash(data_get($piercing, 'infrared'), 2) : null],
         ['label' => 'Cross Section', 'value' => data_get($piercing, 'cross_section') !== null ? Format::numberOrDash(data_get($piercing, 'cross_section'), 2) : null],

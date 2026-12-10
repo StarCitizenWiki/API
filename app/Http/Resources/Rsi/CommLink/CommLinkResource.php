@@ -68,14 +68,10 @@ class CommLinkResource extends AbstractBaseResource
         ];
     }
 
-    /**
-     * If no URL is set a default url will be returned
-     */
     private function getCommLinkUrl(): string
     {
         $url = $this->url;
 
-        // Wayback Machine archive
         if (str_starts_with($url, '/web/') && str_contains($url, 'robertsspaceindustries.com')) {
             return 'https://web.archive.org'.$url;
         }

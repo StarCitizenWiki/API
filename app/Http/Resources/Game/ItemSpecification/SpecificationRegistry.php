@@ -21,8 +21,6 @@ final class SpecificationRegistry
     }
 
     /**
-     * Register a single-key specification handler.
-     *
      * @param  callable(ItemData): bool  $predicate
      * @param  class-string  $resourceClass
      */
@@ -40,8 +38,6 @@ final class SpecificationRegistry
     }
 
     /**
-     * Register a multi-key specification handler (e.g. Grenade -> grenade + personal_weapon).
-     *
      * @param  callable(ItemData): bool  $predicate
      * @param  array<string, class-string>  $specs  specKey => resourceClass
      */
@@ -65,8 +61,6 @@ final class SpecificationRegistry
     }
 
     /**
-     * Register a custom specification handler that produces dynamic keys.
-     *
      * @param  callable(ItemData): bool  $predicate
      * @param  callable(ItemData): array<string, callable>  $handler  Returns specKey => callable pairs
      */
@@ -83,8 +77,6 @@ final class SpecificationRegistry
     }
 
     /**
-     * Resolve all matching specifications for the given item data.
-     *
      * @return array{has_match: bool, specifications: array<string, callable>, deprecated: array}
      */
     public function resolve(ItemData $itemData): array
@@ -117,7 +109,6 @@ final class SpecificationRegistry
     {
         $registry = new self;
 
-        // 1. FPS Clothing
         $registry->register(
             predicate: fn (ItemData $d): bool => str_starts_with($d->classification ?? '', 'FPS.Clothing.'),
             specKey: 'clothing',
@@ -131,20 +122,17 @@ final class SpecificationRegistry
             ],
         );
 
-        // Also emit suit_armor for all clothing items
         $registry->register(
             predicate: fn (ItemData $d): bool => str_starts_with($d->classification ?? '', 'FPS.Clothing.'),
             specKey: 'suit_armor',
             resourceClass: SuitArmorResource::class,
         );
 
-        // 2. FPS Armor (multi-key: clothing + suit_armor)
         $registry->registerMulti(
             predicate: fn (ItemData $d): bool => str_starts_with($d->classification ?? '', 'FPS.Armor.'),
             specs: ['clothing' => SuitArmorResource::class, 'suit_armor' => SuitArmorResource::class],
         );
 
-        // 3. Ship Armor
         $registry->register(
             predicate: fn (ItemData $d): bool => str_starts_with($d->classification ?? '', 'Ship.Armor.'),
             specKey: 'armor',
@@ -164,7 +152,6 @@ final class SpecificationRegistry
             ],
         );
 
-        // 4. Thrusters
         $registry->register(
             predicate: fn (ItemData $d): bool => str_starts_with($d->classification ?? '', 'Ship.MainThruster')
                 || str_starts_with($d->classification ?? '', 'Ship.ManneuverThruster'),
@@ -172,35 +159,30 @@ final class SpecificationRegistry
             resourceClass: ThrusterResource::class,
         );
 
-        // 5. Flight Controller
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'FlightController',
             specKey: 'flight_controller',
             resourceClass: FlightControllerResource::class,
         );
 
-        // 6. Fuel Tanks
         $registry->register(
             predicate: fn (ItemData $d): bool => in_array($d->type, ['FuelTank', 'QuantumFuelTank', 'ExternalFuelTank'], true),
             specKey: 'fuel_tank',
             resourceClass: FuelTankResource::class,
         );
 
-        // 7. Hacking Chip
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->sub_type === 'Hacking',
             specKey: 'hacking_chip',
             resourceClass: HackingChipResource::class,
         );
 
-        // 8. Mining Laser
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'WeaponMining',
             specKey: 'mining_laser',
             resourceClass: MiningLaserResource::class,
         );
 
-        // 9. Mining Module / Modifier (type-based)
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'MiningModifier',
             specKey: 'mining_module',
@@ -208,35 +190,30 @@ final class SpecificationRegistry
             deprecated: ['mining_module' => 'Use mining_modifier instead.'],
         );
 
-        // 10. Mining Gadget
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'Gadget' && Arr::has($d->data, 'stdItem.MiningModule'),
             specKey: 'mining_gadget',
             resourceClass: MiningModuleResource::class,
         );
 
-        // 11. Quantum Drive
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'QuantumDrive',
             specKey: 'quantum_drive',
             resourceClass: QuantumDriveResource::class,
         );
 
-        // 12. Quantum Interdiction Generator
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'QuantumInterdictionGenerator',
             specKey: 'quantum_interdiction_generator',
             resourceClass: QuantumInterdictionGeneratorResource::class,
         );
 
-        // 13. Self Destruct
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'SelfDestruct',
             specKey: 'self_destruct',
             resourceClass: SelfDestructResource::class,
         );
 
-        // 14. Bombs
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'Bomb',
             specKey: 'bomb',
@@ -252,37 +229,30 @@ final class SpecificationRegistry
             ],
         );
 
-        // 15. Missiles / Torpedoes
         $registry->register(
             predicate: fn (ItemData $d): bool => in_array($d->type, ['Torpedo', 'Missile'], true),
             specKey: 'missile',
             resourceClass: MissileResource::class,
         );
 
-        // 16. EMP
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'EMP',
             specKey: 'emp',
             resourceClass: EmpResource::class,
         );
 
-        // 17. Cooler
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'Cooler',
             specKey: 'cooler',
             resourceClass: CoolerResource::class,
         );
 
-        // 18. Turret
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'Turret',
             specKey: 'turret',
             resourceClass: TurretResource::class,
         );
 
-        // 19. Tractor / Towing Beam
-        // S3 tractor/towing beams are typed as SalvageHead, so also detect by presence
-        // of the TractorBeam data block.
         $registry->register(
             predicate: fn (ItemData $d): bool => in_array($d->type, ['TractorBeam', 'TowingBeam'], true)
                 || Arr::has($d->data, 'stdItem.TractorBeam'),
@@ -290,40 +260,34 @@ final class SpecificationRegistry
             resourceClass: TractorBeamResource::class,
         );
 
-        // 20. Shield
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'Shield',
             specKey: 'shield',
             resourceClass: ShieldResource::class,
         );
 
-        // 21. Shield Controller
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'ShieldController',
             specKey: 'shield_controller',
             resourceClass: ShieldControllerResource::class,
         );
 
-        // 22. Jump Drive
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'JumpDrive',
             specKey: 'jump_drive',
             resourceClass: JumpDriveResource::class,
         );
 
-        // 23. Grenade (must be before general WeaponPersonal) - multi-key
         $registry->registerMulti(
             predicate: fn (ItemData $d): bool => $d->type === 'WeaponPersonal' && $d->sub_type === 'Grenade',
             specs: ['grenade' => GrenadeResource::class, 'personal_weapon' => PersonalWeaponResource::class],
         );
 
-        // 24. Knife / Melee Weapon (must be before general WeaponPersonal) - multi-key
         $registry->registerMulti(
             predicate: fn (ItemData $d): bool => $d->type === 'WeaponPersonal' && $d->sub_type === 'Knife',
             specs: ['melee_weapon' => MeleeWeaponResource::class, 'knife' => MeleeWeaponResource::class],
         );
 
-        // 25. Personal Weapon (general - after specific grenade / knife checks)
         $registry->register(
             predicate: fn (ItemData $d): bool => ($d->type === 'WeaponPersonal' || str_starts_with($d->classification ?? '', 'FPS.Weapon.'))
                 && ($d->type !== 'WeaponPersonal' || ! in_array($d->sub_type, ['Grenade', 'Knife'], true)),
@@ -339,7 +303,6 @@ final class SpecificationRegistry
             ],
         );
 
-        // 26. Salvage Modifier -> weapon_modifier.salvage
         $registry->register(
             predicate: fn (ItemData $d): bool => Arr::has($d->data, 'stdItem.SalvageModifier') && ! Arr::has($d->data, 'stdItem.WeaponModifier'),
             specKey: 'weapon_modifier',
@@ -353,7 +316,6 @@ final class SpecificationRegistry
             ],
         );
 
-        // 27. Weapon Modifier (merges SalvageModifier into weapon_modifier.salvage when both are present)
         $registry->registerCustom(
             predicate: fn (ItemData $d): bool => Arr::has($d->data, 'stdItem.WeaponModifier'),
             handler: function (ItemData $d): array {
@@ -383,7 +345,6 @@ final class SpecificationRegistry
             ],
         );
 
-        // 28. Weapon Attachment (dynamic keys from resolved resource)
         $registry->registerCustom(
             predicate: fn (ItemData $d): bool => $d->type === 'WeaponAttachment' || Arr::has($d->data, 'stdItem.WeaponAttachment'),
             handler: function (ItemData $d): array {
@@ -395,28 +356,24 @@ final class SpecificationRegistry
             },
         );
 
-        // 29. Food / Drink
         $registry->register(
             predicate: fn (ItemData $d): bool => in_array($d->type, ['Food', 'Bottle', 'Drink'], true) || Arr::has($d->data, 'stdItem.Food'),
             specKey: 'food',
             resourceClass: FoodResource::class,
         );
 
-        // 30. Medicine
         $registry->register(
             predicate: fn (ItemData $d): bool => Arr::has($d->data, 'stdItem.Medical'),
             specKey: 'medical',
             resourceClass: MedicineResource::class,
         );
 
-        // 31. Countermeasures
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'WeaponDefensive' || str_contains($d->classification ?? '', 'WeaponDefensive'),
             specKey: 'counter_measure',
             resourceClass: CounterMeasureResource::class,
         );
 
-        // 32. Missile Rack
         $registry->register(
             predicate: fn (ItemData $d): bool => ($d->type === 'MissileLauncher' && $d->sub_type === 'MissileRack')
                 || str_contains($d->classification ?? '', 'MissileRack'),
@@ -424,35 +381,30 @@ final class SpecificationRegistry
             resourceClass: MissileRackResource::class,
         );
 
-        // 33. Fuel Intake
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'FuelIntake' || Arr::has($d->data, 'stdItem.FuelIntake'),
             specKey: 'fuel_intake',
             resourceClass: FuelIntakeResource::class,
         );
 
-        // 34. Power Plant
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'PowerPlant' || str_contains($d->classification ?? '', 'PowerPlant'),
             specKey: 'power_plant',
             resourceClass: PowerPlantResource::class,
         );
 
-        // 35. Radar
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'Radar' || str_contains($d->classification ?? '', 'Radar'),
             specKey: 'radar',
             resourceClass: RadarResource::class,
         );
 
-        // 36. Cargo Grid
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type === 'CargoGrid' || str_contains($d->classification ?? '', 'CargoGrid'),
             specKey: 'cargo_grid',
             resourceClass: ItemInventoryResource::class,
         );
 
-        // 37. Vehicle Weapon (excludes WeaponPersonal and FPS.Weapon)
         $registry->register(
             predicate: fn (ItemData $d): bool => $d->type !== 'WeaponPersonal'
                 && ! str_starts_with($d->classification ?? '', 'FPS.Weapon.')
@@ -461,14 +413,12 @@ final class SpecificationRegistry
             resourceClass: VehicleWeaponResource::class,
         );
 
-        // 38. Seat
         $registry->register(
             predicate: fn (ItemData $d): bool => Arr::has($d->data, 'stdItem.Seat'),
             specKey: 'seat',
             resourceClass: SeatResource::class,
         );
 
-        // 39. Ammunition
         $registry->register(
             predicate: fn (ItemData $d): bool => Arr::has($d->data, 'stdItem.Ammunition'),
             specKey: 'ammunition',
@@ -481,14 +431,12 @@ final class SpecificationRegistry
             ],
         );
 
-        // 40. Mining Modifier (from stdItem - separate from type-based mining_module)
         $registry->register(
             predicate: fn (ItemData $d): bool => Arr::has($d->data, 'stdItem.MiningModule'),
             specKey: 'mining_modifier',
             resourceClass: MiningModifierResource::class,
         );
 
-        // 41. Weapon Rack
         $registry->register(
             predicate: fn (ItemData $d): bool => str_starts_with($d->class_name, 'Weapon_Rack_'),
             specKey: 'weapon_rack',

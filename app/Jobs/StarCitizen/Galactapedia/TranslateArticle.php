@@ -24,17 +24,11 @@ class TranslateArticle implements ShouldQueue
 
     private Article $article;
 
-    /**
-     * Create a new job instance.
-     */
     public function __construct(Article $article)
     {
         $this->article = $article;
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(TranslationService $translator): void
     {
         Log::info("Translating Galactapedia Article {$this->article->cig_id}");

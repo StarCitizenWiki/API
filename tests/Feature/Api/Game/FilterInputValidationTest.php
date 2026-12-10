@@ -335,7 +335,6 @@ describe('comm-links', function (): void {
     });
 
     it('returns 422 not 500 for values outside the int8 id range', function (): void {
-        // cig_id is bigint, so the id filter allows the full int8 range.
         $this->getJson('/api/comm-links?filter[id]=9223372036854775807')->assertOk();
         $this->getJson('/api/comm-links?filter[id]=-9223372036854775808')->assertOk();
         $this->getJson('/api/comm-links?filter[id]=9223372036854775808')->assertStatus(422);

@@ -133,7 +133,6 @@ Route::group(
 
             Route::get('resource-types', static fn (Request $request) => redirect()->route('commodities.index', $request->query(), 308));
 
-            // Commodities
             Route::get('commodities', [CommodityController::class, 'index'])->name('commodities.index');
             Route::get('commodities/filters', [CommodityController::class, 'filters'])->name('commodities.filters');
             Route::get('commodities/{commodity}', [CommodityController::class, 'show'])->name('commodities.show');
@@ -142,11 +141,9 @@ Route::group(
             Route::get('blueprints/filters', [BlueprintController::class, 'filters'])->name('blueprints.filters');
             Route::get('blueprints/{blueprint}', [BlueprintController::class, 'show'])->name('blueprints.show');
 
-            // Factions
             Route::get('factions', [FactionController::class, 'index'])->name('factions.index');
             Route::get('factions/{faction}', [FactionController::class, 'show'])->name('factions.show');
 
-            // Missions
             Route::get('missions', [MissionController::class, 'index'])->name('missions.index');
             Route::get('missions/filters', [MissionController::class, 'filters'])->name('missions.filters');
             Route::get('missions/{mission}', [MissionController::class, 'show'])->name('missions.show');
@@ -181,7 +178,6 @@ Route::group(
                 ->name('gravlev-vehicles.show');
         });
 
-        // CommLink
         Route::get('comm-links', [CommLinkController::class, 'index'])->name('comm-links.index');
         Route::get('comm-links/filters', [CommLinkController::class, 'filters'])->name('comm-links.filters');
         Route::get('comm-links/{id}', [CommLinkController::class, 'show'])->name('comm-links.show');
@@ -189,24 +185,20 @@ Route::group(
         Route::post('comm-links/reverse-image-link-search', [CommLinkSearchController::class, 'reverseImageLinkSearch'])->middleware('throttle:reverse-image-search')->name('comm-links.reverse-link-search');
         Route::post('comm-links/reverse-image-search', [CommLinkSearchController::class, 'reverseImageSearch'])->middleware('throttle:reverse-image-search')->name('comm-links.reverse-image-search');
 
-        // CommLink Images
         Route::get('comm-link-images', [ImageController::class, 'index'])->name('comm-link-images.index');
         Route::get('comm-link-images/{image}', [ImageController::class, 'show'])->whereNumber('image')->name('comm-link-images.show');
         Route::get('comm-link-images/random', [ImageController::class, 'random'])->middleware('throttle:search')->name('comm-link-images.random');
         Route::post('comm-link-images/search', [ImageController::class, 'search'])->middleware('throttle:search')->name('comm-link-images.search');
         Route::get('comm-link-images/{image}/similar', [CommLinkSearchController::class, 'similarSearch'])->whereNumber('image')->middleware(['auth:sanctum', 'throttle:similar-image-search', 'cache.headers:no_store;private'])->name('comm-link-images.similar');
 
-        // Galactapedia
         Route::get('galactapedia', [GalactapediaController::class, 'index'])->name('galactapedia.index');
         Route::get('galactapedia/filters', [GalactapediaController::class, 'filters'])->name('galactapedia.filters');
         Route::post('galactapedia/search', [GalactapediaController::class, 'search'])->middleware('throttle:search')->name('galactapedia.search');
         Route::get('galactapedia/{article}', [GalactapediaController::class, 'show'])->name('galactapedia.show');
 
-        // Stats
         Route::get('stats', [StatController::class, 'index'])->name('stats.index');
         Route::get('stats/latest', [StatController::class, 'latest'])->name('stats.latest');
 
-        // Starmap
         Route::get('starsystems', [StarsystemController::class, 'index'])->name('starsystems.index');
         Route::get('starsystems/filters', [StarsystemController::class, 'filters'])->name('starsystems.filters');
         Route::post('starsystems/search', [StarsystemController::class, 'search'])->middleware('throttle:search')->name('starsystems.search');
@@ -228,7 +220,6 @@ Route::group(
     }
 );
 
-// Game Versions - OUTSIDE game.version middleware
 Route::get('game-versions', [GameVersionController::class, 'index'])
     ->name('game-versions.index');
 Route::get('game-versions/default', [GameVersionController::class, 'default'])

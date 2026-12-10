@@ -94,7 +94,6 @@ it('renders a single state as a flat grid section', function (): void {
         '5.0',
     ]);
 
-    // States are rendered as flat grid sections via x-data-card, not collapsible <details>
     expect($crawler->filter('details > summary')->count())->toBe(0);
 });
 
@@ -121,7 +120,6 @@ it('renders multiple states as separate grid sections', function (): void {
 
     $view->assertSeeTextInOrder(['On - Power consumption', '10.0', 'Off - Power consumption', '0.0']);
 
-    // States are rendered as flat grid sections via x-data-card, not collapsible <details>
     expect($crawler->filter('details > summary')->count())->toBe(0);
 });
 

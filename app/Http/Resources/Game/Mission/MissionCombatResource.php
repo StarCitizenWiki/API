@@ -224,8 +224,6 @@ class MissionCombatResource extends AbstractBaseResource
     }
 
     /**
-     * Deduped union of ships across a wave's spawn options.
-     *
      * @param  array<int, array>  $group  mapped spawn rows
      * @return list<array{class_name: ?string, name: ?string}>
      */

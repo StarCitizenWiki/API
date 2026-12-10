@@ -20,8 +20,6 @@ use Illuminate\Support\Facades\DB;
 class TagItemResolverService
 {
     /**
-     * Resolve ItemData IDs matching the given tag groups for a specific game version.
-     *
      * @param  list<array{positive: list<string>, negative: list<string>}>  $groups
      * @return list<int>
      */
@@ -67,8 +65,6 @@ class TagItemResolverService
     }
 
     /**
-     * Resolve full ItemData models matching the given tag groups.
-     *
      * @param  list<array{positive: list<string>, negative: list<string>}>  $groups
      * @return Collection<int, ItemData>
      */
@@ -91,8 +87,6 @@ class TagItemResolverService
     }
 
     /**
-     * Expand a list of tag UUIDs to include all descendant tag IDs using a recursive CTE over game_entity_tags.parent_uuid.
-     *
      * @param  list<string>  $tagUuids
      * @return list<int> EntityTag IDs (including descendants)
      */
@@ -106,8 +100,6 @@ class TagItemResolverService
     }
 
     /**
-     * Expand tag UUIDs into one descendant ID set per original tag UUID.
-     *
      * @param  list<string>  $tagUuids
      * @return list<list<int>>
      */
@@ -160,11 +152,6 @@ class TagItemResolverService
     }
 
     /**
-     * Build a query that returns item_data IDs matching a single group.
-     *
-     * Items must match each positive tag set and must not have any negative tags.
-     * Groups are OR'd together at the union level.
-     *
      * @param  list<list<int>>  $positiveTagIdSets
      * @param  list<int>  $negativeTagIds
      */

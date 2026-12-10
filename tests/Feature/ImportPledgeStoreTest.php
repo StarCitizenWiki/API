@@ -10,11 +10,6 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
-/*
- * These tests exercise the sync/change-detection logic of ImportPledgeStore
- * by calling handle() with mocked HTTP responses.
- */
-
 describe('initial import', function (): void {
     it('creates SKUs and history from API payload', function (): void {
         $payload = [
@@ -274,7 +269,6 @@ describe('delisted items', function (): void {
             'data' => $sku->data?->toArray(),
         ]);
 
-        // Return a completely different SKU - 999 is missing from API
         $payload = [
             makeSku([
                 'id' => '100',
@@ -309,7 +303,6 @@ describe('delisted items', function (): void {
 
         runImport($payload);
 
-        // SKU 999 should not have a new history entry - it was already unavailable
         expect($sku->history()->count())->toBe(1);
     });
 });
@@ -337,7 +330,6 @@ describe('fetch failure safety', function (): void {
             'tags' => [],
         ]);
 
-        // Fake auth and context to succeed, but browse queries to fail
         Http::fake(function (Request $request) {
             $url = $request->url();
 
@@ -367,20 +359,12 @@ describe('fetch failure safety', function (): void {
         $job->throttleUs = 0;
         $job->handle(new RsiDownloadClient);
 
-        // The existing SKU should NOT be delisted - the job aborted safely
         $existing->refresh();
         expect($existing->stock_available)->toBeTrue()
             ->and(PledgeStoreSku::count())->toBe(1);
     });
 });
 
-/*
- * Helpers
- */
-
-/**
- * Build a minimal API SKU payload, merging defaults with overrides.
- */
 function makeSku(array $overrides = []): array
 {
     return array_merge([
@@ -409,9 +393,6 @@ function makeSku(array $overrides = []): array
     ], $overrides);
 }
 
-/**
- * Run the import job with mocked HTTP responses returning the given SKUs.
- */
 function runImport(array $skus): void
 {
     Http::fake(function (Request $request) use ($skus) {

@@ -158,8 +158,6 @@ class ImportFactions extends Command
             $this->buildFactionAttributes($data, $name, true, $properties, $reputation),
         );
 
-        // The ladder scope is the context's resolved PrimaryScope (faction-specific when one exists, else the allied Contractor ladder).
-        // Fall back to the hostility/allied scope when the faction record carries no context block.
         $factionScopeUuid = $reputation['Context']['PrimaryScope']['UUID']
             ?? $hostilityScopeUuid
             ?? $reputation['Allied']['ScopeUUID']

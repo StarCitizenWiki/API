@@ -16,7 +16,6 @@ use Illuminate\Http\Request;
 #[CacheTag('gameversions')]
 class ChangelogController extends Controller
 {
-    // Above this size the row renders a change count (computed in SQL) without the detail tree.
     private const int MAX_RENDERABLE_DIFF_BYTES = 262144;
 
     public function show(Request $request, string $version): View|RedirectResponse
@@ -96,7 +95,6 @@ class ChangelogController extends Controller
             'entityType' => $entityType,
             'changeType' => $changeType,
             'pageTitle' => "Changelog: {$previousVersion->code} -> {$gameVersion->code}",
-            // search() returns false for versions without VersionDiff rows; false + 1 would mislabel the second-oldest version as "newer".
             'olderVersionCode' => $currentIdx !== false && $currentIdx > 0 ? $allVersionCodes[$currentIdx - 1] : null,
             'newerVersionCode' => $currentIdx !== false && $allVersionCodes->has($currentIdx + 1) ? $allVersionCodes[$currentIdx + 1] : null,
         ]);

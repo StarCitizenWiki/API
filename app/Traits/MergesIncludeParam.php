@@ -9,9 +9,6 @@ use Illuminate\Http\Request;
 trait MergesIncludeParam
 {
     /**
-     * Merge the request's include param with controller defaults into a
-     * deduplicated, comma-separated include list.
-     *
      * @param  array<int, string>  $defaults
      */
     private function mergeInclude(Request $request, array $defaults): string

@@ -10,9 +10,6 @@ use Illuminate\Support\Facades\DB;
 
 class TypeTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (Type::query()->count() > 0) {

@@ -6,10 +6,6 @@ namespace App\Http\Resources\Game\Mission;
 
 use App\Http\Resources\AbstractBaseResource;
 
-/**
- * Pure data resource for small mission sub-shapes that don't warrant their own Resource class.
- * Standing, tokens, deadline, broker reputation prerequisites, item counts, and entity spawns.
- */
 class MissionDataBlockResource extends AbstractBaseResource
 {
     public static function mapStanding(mixed $standing): ?array
@@ -76,9 +72,6 @@ class MissionDataBlockResource extends AbstractBaseResource
         ];
     }
 
-    /**
-     * Faction-scoped acceptance gate.
-     */
     public static function mapReputationPrerequisite(mixed $prerequisite): ?array
     {
         if (! is_array($prerequisite)) {

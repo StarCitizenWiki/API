@@ -457,7 +457,7 @@ class MissionResource extends AbstractBaseResource
             'reward_scope' => $this->resource->reward_scope,
             'reputation_amount' => $this->resource->reputation_amount,
             'version' => $this->resource->gameVersion?->code,
-            'game_version' => $this->resource->gameVersion?->code, // deprecated: use version
+            'game_version' => $this->resource->gameVersion?->code,
             'starmap_locations' => $this->when(
                 $this->resource->relationLoaded('starmapLocations'),
                 fn (): array => $locationResource->mapStarmapLocations($this->resource->starmapLocations, $request),
@@ -510,7 +510,6 @@ class MissionResource extends AbstractBaseResource
             return null;
         }
 
-        // Group pivot rows by pool_uuid
         $grouped = $blueprints->groupBy(fn ($blueprintData) => $blueprintData->pivot->pool_uuid ?? '_null_');
 
         return $grouped->map(function ($poolItems, $poolUuid) use ($request): array {
@@ -564,9 +563,6 @@ class MissionResource extends AbstractBaseResource
         ])->values()->all();
     }
 
-    /**
-     * Legacy flat representation
-     */
     private function mapRewardItemsFlat(Request $request): ?array
     {
         $groups = $this->resource->rewardGroups;

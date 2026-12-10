@@ -21,15 +21,12 @@ describe('PersistSelectedGameVersion middleware', function () {
             'is_default' => false,
         ]);
 
-        // First request: set the session via query param
         $this->get(route('home', ['version' => $ptuVersion->code]));
         $this->assertSame($ptuVersion->code, session('game_version_code'));
 
-        // Second request: no version in URL, session should inject it into query
         $response = $this->get(route('home'));
         $response->assertSuccessful();
 
-        // The version dropdown should still show the PTU version as selected
         $response->assertSee($ptuVersion->code);
     });
 
@@ -39,7 +36,6 @@ describe('PersistSelectedGameVersion middleware', function () {
             'is_default' => true,
         ]);
 
-        // Request with default version
         $this->get(route('home', ['version' => $defaultVersion->code]));
         $this->assertNull(session('game_version_code'));
     });

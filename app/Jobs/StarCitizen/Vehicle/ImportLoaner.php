@@ -64,8 +64,6 @@ class ImportLoaner implements ShouldQueue
     private array $missing = [];
 
     /**
-     * Execute the job.
-     *
      * @return void
      */
     public function handle()
@@ -157,24 +155,18 @@ class ImportLoaner implements ShouldQueue
         }
     }
 
-    /**
-     * Try to resolve a vehicle by name, preferring exact matches over partial ones.
-     */
     private function findVehicleByName(string $name): ?Vehicle
     {
-        // Prefer exact match
         $exact = Vehicle::query()->where('name', $name)->first();
         if ($exact instanceof Vehicle) {
             return $exact;
         }
 
-        // Fallback to case-insensitive exact match
         $ciExact = Vehicle::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])->first();
         if ($ciExact instanceof Vehicle) {
             return $ciExact;
         }
 
-        // last resort, use LIKE
         return Vehicle::query()
             ->where('name', 'LIKE', "%{$name}%")
             ->orderByRaw(

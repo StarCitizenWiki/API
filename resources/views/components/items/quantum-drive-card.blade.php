@@ -83,7 +83,6 @@
     <div class="card-body gap-3 p-4 sm:p-5">
         <h2 class="card-title text-base">Quantum Drive</h2>
 
-        {{-- Info + Calculator side by side --}}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             @if ($infoRows !== [])
                 <div>

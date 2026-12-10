@@ -18,8 +18,6 @@ class ItemDataFactory extends Factory
     protected $model = ItemData::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

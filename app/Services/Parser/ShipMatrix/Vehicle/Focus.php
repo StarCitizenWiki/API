@@ -10,9 +10,6 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
-/**
- * Class Focus
- */
 class Focus extends BaseElement
 {
     private const VEHICLE_FOCUS = 'focus';
@@ -24,11 +21,6 @@ class Focus extends BaseElement
 
     private const FOCUS_NORMALIZED = 'Gunship';
 
-    /**
-     * Generates an array of given vehicle foci ids
-     *
-     * @return array all associated foci ids
-     */
     public function getVehicleFociIDs(): array
     {
         $rawFocus = $this->rawData->get(self::VEHICLE_FOCUS);
@@ -72,11 +64,6 @@ class Focus extends BaseElement
         return $rawFocus;
     }
 
-    /**
-     * Creates a new Vehicle Focus
-     *
-     * @param  string  $focus  English Focus Translation
-     */
     private function createNewVehicleFocus(string $focus): VehicleFocus
     {
         /** @var VehicleFocus $vehicleFocus */

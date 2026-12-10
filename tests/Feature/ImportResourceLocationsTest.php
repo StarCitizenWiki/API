@@ -16,12 +16,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
-/*
-|--------------------------------------------------------------------------
-| Shared helpers for starmap placement tests
-|--------------------------------------------------------------------------
-*/
-
 function setupVersionWithResources(): array
 {
     $version = GameVersion::factory()->create([
@@ -92,12 +86,6 @@ function buildPayload(array $s): array
         ],
     ];
 }
-
-/*
-|--------------------------------------------------------------------------
-| Basic import logic
-|--------------------------------------------------------------------------
-*/
 
 describe('basic import', function (): void {
     it('fails when the game version does not exist', function (): void {
@@ -506,12 +494,6 @@ describe('basic import', function (): void {
             ->and(ResourceLocation::query()->whereIn('group_name', ['FPS mineables', 'Havestables'])->count())->toBe(0);
     });
 });
-
-/*
-|--------------------------------------------------------------------------
-| Starmap placement idempotency
-|--------------------------------------------------------------------------
-*/
 
 describe('starmap placements', function (): void {
     it('re-importing same data does not duplicate placements', function (): void {

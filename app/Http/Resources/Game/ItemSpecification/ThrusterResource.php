@@ -96,7 +96,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'backwash', ref: '#/components/schemas/thruster_backwash', nullable: true),
         new OA\Property(property: 'handling', ref: '#/components/schemas/thruster_handling', nullable: true),
 
-        // Legacy flat keys kept for backward compatibility
         new OA\Property(property: 'thrust_capacity', description: 'Deprecated. Use performance.thrust_capacity.', type: 'double', nullable: true, deprecated: true),
         new OA\Property(property: 'min_health_thrust_multiplier', description: 'Deprecated. Use performance.min_health_thrust_multiplier.', type: 'double', nullable: true, deprecated: true),
         new OA\Property(property: 'fuel_burn_per_10k_newton', description: 'Deprecated. Use fuel.burn_rate_per_10k_newton.', type: 'double', nullable: true, deprecated: true),
@@ -144,7 +143,6 @@ class ThrusterResource extends AbstractItemSpecificationResource
             'backwash' => $backwash,
             'handling' => $handling,
 
-            // Legacy flat keys (backward compatibility)
             'thrust_capacity' => Arr::get($thruster, 'ThrustCapacity'),
             'min_health_thrust_multiplier' => Arr::get($thruster, 'MinHealthThrustMultiplier'),
             'fuel_burn_per_10k_newton' => Arr::get($thruster, 'FuelBurnRatePer10KNewton'),

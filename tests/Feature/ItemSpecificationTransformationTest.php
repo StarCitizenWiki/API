@@ -127,9 +127,6 @@ describe('suit armor for clothing', function (): void {
             ],
         ]);
 
-        // Clothing schema is deprecated; suit_armor is always emitted for clothing items,
-        // with derived metadata (slot/type/garment_type) and null armor fields when no
-        // SuitArmor data is present.
         $this->getJson("/api/items/{$item->uuid}")
             ->assertSuccessful()
             ->assertJsonStructure(['data' => ['clothing', 'suit_armor']])

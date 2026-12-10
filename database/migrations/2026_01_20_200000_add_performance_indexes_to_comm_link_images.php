@@ -18,7 +18,6 @@ return new class extends Migration
             $table->index('size', 'comm_link_image_metadata_size_index');
         });
 
-        // Partial index for finding images without a base_image_id
         DB::statement('CREATE INDEX comm_link_images_base_image_id_null_index ON comm_link_images (base_image_id) WHERE base_image_id IS NULL');
     }
 

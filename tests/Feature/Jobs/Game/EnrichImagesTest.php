@@ -590,8 +590,8 @@ it('chunks 50+ titles into multiple API calls', function (): void {
     $job = new EnrichImages(Item::class, $idNameMap);
     $job->handle();
 
-    expect($toolsCalls)->toBe(2); // ceil(55/50) = 2
-    expect($wikiCalls)->toBe(2); // same for fallback
+    expect($toolsCalls)->toBe(2);
+    expect($wikiCalls)->toBe(2);
 });
 
 it('stores image on starmap location from primary source', function (): void {

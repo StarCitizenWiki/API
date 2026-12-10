@@ -77,7 +77,6 @@ class BackfillPledgeStoreHistory extends Command
             $oldPriceCents = $old->price * 100;
             $tags = $this->mapSkuTitleToTags($old->sku_title);
 
-            // Skip if this would duplicate an existing history entry
             $alreadyExists = PledgeStoreSkuHistory::query()
                 ->where('pledge_store_sku_id', $newSku->id)
                 ->where('created_at', $old->created_at)
@@ -91,8 +90,6 @@ class BackfillPledgeStoreHistory extends Command
                 continue;
             }
 
-            // Skip if price matches current state and there's already a history entry
-            // at or before this timestamp (no new information)
             if ($oldPriceCents === $newSku->native_price) {
                 $earlierHistory = PledgeStoreSkuHistory::query()
                     ->where('pledge_store_sku_id', $newSku->id)

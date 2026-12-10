@@ -196,17 +196,10 @@ class UnifiedSearchController extends Controller
         return Redirects::withQueryString($request, $url, 302);
     }
 
-    /**
-     * Search: By UUID
-     *
-     * Only entities the show routes can resolve in the requested version match,
-     * so a redirect never lands on a 404.
-     */
     private function resolveByUuid(string $uuid, int $versionId, string $versionCode): ?object
     {
         $match = $this->firstMatch([
             ['vehicles', fn () => $this->forVersion(Vehicle::where('uuid', $uuid), $versionId)->first(['slug', 'uuid'])],
-            // Same-UUID vehicle-items redirect to the vehicle show route, which 404s without vehicle data in this version.
             ['items', fn () => $this->forVersion(Item::where('uuid', $uuid)->whereDoesntHave('vehicle'), $versionId)->first(['slug', 'uuid'])],
             ['missions', fn () => $this->forVersion(Mission::where('uuid', $uuid), $versionId)->first(['slug', 'uuid'])],
             ['locations', fn () => $this->forVersion(StarmapLocation::where('uuid', $uuid), $versionId, requireSystem: true)->first(['slug', 'uuid'])],
@@ -260,9 +253,6 @@ class UnifiedSearchController extends Controller
         });
     }
 
-    /**
-     * Location versions the show routes can actually resolve.
-     */
     private function systemfulVersions(object $location): array
     {
         $relation = $location->data();
@@ -278,9 +268,6 @@ class UnifiedSearchController extends Controller
             ->all();
     }
 
-    /**
-     * Search: By name, class name, etc.
-     */
     private function resolveByText(string $query, int $versionId): ?object
     {
         $escaped = QueryLike::escape($query);
@@ -292,13 +279,11 @@ class UnifiedSearchController extends Controller
                 ->where(fn (Builder $q) => $this->matchAny($q, ['name', 'display_name', 'class_name'], $escaped)))
                 ->first(['slug', 'uuid'])],
 
-            // fuzzy
             ['vehicles', fn () => Vehicle::whereHas('data', fn (Builder $q) => $q
                 ->where('game_version_id', $versionId)
                 ->where(fn (Builder $q) => $this->matchAny($q, ['name', 'display_name', 'class_name'], $fuzzy)))
                 ->first(['slug', 'uuid'])],
 
-            // Vehicle-items whose vehicle has no data in this version would redirect to a 404ing vehicle page; those with live data resolve fine.
             ['items', fn () => Item::whereDoesntHave('vehicle', fn (Builder $q) => $q
                 ->whereDoesntHave('data', fn (Builder $vehicleData) => $vehicleData->where('game_version_id', $versionId)))
                 ->whereHas('data', fn (Builder $q) => $q
@@ -332,8 +317,6 @@ class UnifiedSearchController extends Controller
     }
 
     /**
-     * Run lookups in order, returning the first match tagged with its entity type.
-     *
      * @param  array<int, array{0: string, 1: callable(): ?object}>  $lookups
      */
     private function firstMatch(array $lookups): ?object
@@ -352,11 +335,6 @@ class UnifiedSearchController extends Controller
     }
 
     /**
-     * Add an OR-group of ILIKE conditions across the given columns.
-     *
-     * Uses whereRaw with an explicit ESCAPE clause so the backslash escape in
-     * the bound pattern is interpreted correctly.
-     *
      * @param  string[]  $columns
      */
     private function matchAny(Builder $query, array $columns, string $value): Builder
@@ -451,17 +429,11 @@ class UnifiedSearchController extends Controller
     private function buildSearchBindings(int $versionId, string $like): array
     {
         return [
-            // Vehicles
             $versionId, $like, $like, $like,
-            // Items: the second $versionId binds the vehicle-data guard, since same-uuid vehicle-items redirect to the vehicle page which 404s without vehicle data in this version.
             $versionId, $like, $like, $like, $versionId,
-            // Locations
             $versionId, $like,
-            // Commodities (no version)
             $like, $like,
-            // Blueprints
             $versionId, $like, $like, $like,
-            // Missions
             $versionId, $like, $like,
         ];
     }

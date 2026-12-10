@@ -153,7 +153,6 @@ class EnrichItemPrices implements ShouldQueue
         $eligible = collect($apiPrices)->filter(fn (array $p): bool => ($p['game_version'] ?? null) === null || $this->matchesKnownVersion($p['game_version'], $versionPrefixMap));
 
         if ($eligible->isEmpty()) {
-            // The response only carries rows for unknown game versions; writing the empty result would erase prices bulk just imported.
             Log::warning('UEX item prices enrichment rejected every row', [
                 'uuid' => $uuid,
                 'uex_id' => $uexId,
@@ -172,7 +171,6 @@ class EnrichItemPrices implements ShouldQueue
             rowsCarryTerminalCode: true,
         );
 
-        // Count heuristic: a smaller enrichment result never overwrites stored prices; ties prefer the fresher enrichment rows.
         if (count($enrichedPrices) >= count($itemData->uex_prices ?? [])) {
             $itemData->update([
                 'uex_prices' => $enrichedPrices,

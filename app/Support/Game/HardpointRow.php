@@ -9,18 +9,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
-/**
- * Compact two-line presenter for a single hardpoint port.
- *
- * Line 1: Size badge Name Right-aligned primary stat
- * Line 2: Secondary stats (power, coolant, DPS, range, etc.)
- */
 final class HardpointRow
 {
-    /**
-     * Simple stat mapping: type => [data_path, label, unit, icon].
-     * Types not listed here fall through to the default (no primary stat).
-     */
     private const array STAT_MAP = [
         'WeaponGun' => ['vehicle_weapon.damage.burst', 'DPS', '', 'crosshair'],
         'Shield' => ['shield.max_health', 'HP', '', 'shield'],
@@ -37,22 +27,13 @@ final class HardpointRow
         'FuelIntake' => ['fuel_intake.fuel_push_rate', 'Push rate', '', 'fuel'],
     ];
 
-    /**
-     * Types whose power usage should be zeroed (they generate power, not consume it).
-     */
     private const array ZERO_POWER_TYPES = ['PowerPlant'];
 
-    /**
-     * Types whose coolant usage should be zeroed (they generate coolant or weapon hides it).
-     */
     private const array ZERO_COOLANT_TYPES = ['Cooler', 'WeaponGun'];
 
     /**
-     * Build a compact row representation from a port array (PortResource output).
-     *
      * @param  array<string, mixed>  $port
      * @param  array<string, mixed>  $powerPools  Power pool data keyed by item type
-     * @param  int  $categoryIndex  Position of this port within its category group
      * @return array{
      *     name: string,
      *     display_name: string,
@@ -177,8 +158,6 @@ final class HardpointRow
     }
 
     /**
-     * Check if an equipped item is deactivated due to power pool limits.
-     *
      * @param  array<string, mixed>|null  $equippedItem
      * @param  array<string, mixed>  $powerPools
      * @return array{0: bool, 1: string|null}
@@ -211,9 +190,6 @@ final class HardpointRow
         return [false, null];
     }
 
-    /**
-     * Determine the display name for the port row.
-     */
     private static function resolveDisplayName(array $port, ?array $item, bool $isAttachedVehicle): string
     {
         if ($isAttachedVehicle) {
@@ -226,7 +202,6 @@ final class HardpointRow
             return $itemName;
         }
 
-        // Use display_name if available (e.g. "Weapon (Primary)")
         $displayName = Arr::get($port, 'display_name');
         if ($displayName !== null && $displayName !== '') {
             return $displayName;
@@ -237,9 +212,6 @@ final class HardpointRow
         return (string) Str::of($portName)->lower()->replace('hardpoint_', '')->headline();
     }
 
-    /**
-     * Format the size label (e.g. "S3" or "S2-S4").
-     */
     private static function formatSizeLabel(?int $min, ?int $max): ?string
     {
         if ($min === null && $max === null) {
@@ -263,9 +235,6 @@ final class HardpointRow
         return implode('-', $parts);
     }
 
-    /**
-     * Extract the compatible type label for empty ports.
-     */
     private static function extractCompatibleType(array $port): ?string
     {
         $types = Arr::get($port, 'compatible_types', []);
@@ -283,12 +252,6 @@ final class HardpointRow
         return (string) Str::of($first)->headline();
     }
 
-    /**
-     * Build a compact label describing what types of items a port accepts.
-     * Groups compatible types by type name and merges their sub-types.
-     *
-     * Example: "WeaponPersonal (Medium, Gadget), FPS Deployable (Medium)"
-     */
     private static function buildCompatibleTypeLabel(array $port): ?string
     {
         $types = Arr::get($port, 'compatible_types', []);
@@ -335,13 +298,8 @@ final class HardpointRow
         return implode(', ', $parts);
     }
 
-    /**
-     * Format a game type/sub-type string into a human-readable label.
-     * Handles common acronyms like FPS that Str::headline would mangle.
-     */
     private static function formatTypeLabel(string $type): string
     {
-        // Handle known acronyms before headline splits them
         $type = Str::of($type)
             ->replaceMatches('/\bFPS\b/i', 'FPS')
             ->replaceMatches('/^Char_/', 'Character ')
@@ -350,14 +308,9 @@ final class HardpointRow
 
         $headline = Str::headline($type);
 
-        // Restore known acronyms that headline lowercased
         return str_ireplace(['fps ', 'Fps '], 'FPS ', $headline);
     }
 
-    /**
-     * Extract the type annotation string for an equipped item.
-     * Shows weapon type, or class/grade for other items.
-     */
     private static function extractTypeAnnotation(?array $equippedItem, bool $isEmpty): ?string
     {
         if ($isEmpty || $equippedItem === null) {
@@ -371,7 +324,6 @@ final class HardpointRow
             return null;
         }
 
-        // Fuel tank variant from item type
         $equippedItemType = Arr::get($equippedItem, 'type');
         if ($equippedItemType === 'FuelTank') {
             return 'Hydrogen';
@@ -397,9 +349,6 @@ final class HardpointRow
     }
 
     /**
-     * Extract stats for an equipped item. Uses STAT_MAP for simple lookups,
-     * with dedicated methods for types that need secondaries or custom paths.
-     *
      * @return array{stat: float|int|null, label: string|null, unit: string, icon: string|null, secondaries: list<string>}
      */
     private static function extractStats(?string $type, array $item, array $port): array
@@ -422,8 +371,6 @@ final class HardpointRow
     }
 
     /**
-     * Look up stats from STAT_MAP for types with simple single-value extraction.
-     *
      * @return array{stat: float|int|null, label: string|null, unit: string, icon: string|null, secondaries: list<string>}
      */
     private static function mapLookup(?string $type, array $item): array
@@ -444,8 +391,6 @@ final class HardpointRow
     }
 
     /**
-     * Check for weapon rack data first, then fall back to STAT_MAP lookup.
-     *
      * @return array{stat: float|int|null, label: string|null, unit: string, icon: string|null, secondaries: list<string>}
      */
     private static function weaponRackOrDefault(?string $type, array $item): array
@@ -458,8 +403,6 @@ final class HardpointRow
     }
 
     /**
-     * Weapon rack stats: primary = total slots, secondary = breakdown by category.
-     *
      * @return array{stat: int, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function weaponRackStats(array $item): array
@@ -499,8 +442,6 @@ final class HardpointRow
     }
 
     /**
-     * Cargo grid stats
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function cargoGridStats(array $item): array
@@ -515,14 +456,10 @@ final class HardpointRow
     }
 
     /**
-     * Shield stats.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function shieldStats(array $item): array
     {
-        // Item level regen time changes based on ship pool size
-        // As this value is dynamic we cannot really show the item level data here
         return [
             'stat' => Arr::get($item, 'shield.max_health'),
             'label' => 'HP',
@@ -533,8 +470,6 @@ final class HardpointRow
     }
 
     /**
-     * Armor stats with signal multiplier secondaries.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function armorStats(array $item): array
@@ -572,8 +507,6 @@ final class HardpointRow
     }
 
     /**
-     * Missile rack stats (child port count).
-     *
      * @return array{stat: int, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function missileRackStats(array $port): array
@@ -588,8 +521,6 @@ final class HardpointRow
     }
 
     /**
-     * Missile/bomb/torpedo stats with signal type and range secondaries.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function missileStats(array $item): array
@@ -617,8 +548,6 @@ final class HardpointRow
     }
 
     /**
-     * Counter measure stats with signature secondaries.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function counterMeasureStats(array $item): array
@@ -659,8 +588,6 @@ final class HardpointRow
     }
 
     /**
-     * Weapon gun stats with ammo secondary for finite-ammo weapons.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function weaponGunStats(array $item): array
@@ -688,8 +615,6 @@ final class HardpointRow
     }
 
     /**
-     * Self destruct stats with radius and countdown secondaries.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function selfDestructStats(array $item): array
@@ -717,8 +642,6 @@ final class HardpointRow
     }
 
     /**
-     * Fuel tank stats with drain rate secondary.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function fuelTankStats(array $item): array
@@ -742,8 +665,6 @@ final class HardpointRow
     }
 
     /**
-     * Fuel intake stats with minimum rate secondary.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function fuelIntakeStats(array $item): array
@@ -788,8 +709,6 @@ final class HardpointRow
     }
 
     /**
-     * Flight controller stats with nav speed secondary.
-     *
      * @return array{stat: float|int|null, label: string, unit: string, icon: string, secondaries: list<string>}
      */
     private static function flightControllerStats(array $item): array
@@ -810,9 +729,6 @@ final class HardpointRow
         ];
     }
 
-    /**
-     * Build the primary stat string for an attached vehicle.
-     */
     private static function attachedVehiclePrimary(?array $vehicle): ?string
     {
         if ($vehicle === null) {

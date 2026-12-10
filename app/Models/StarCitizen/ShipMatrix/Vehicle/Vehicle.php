@@ -155,9 +155,6 @@ class Vehicle extends Model
         return $this->belongsTo(Size::class);
     }
 
-    /**
-     * Unpacked Data
-     */
     public function sc(): HasOne
     {
         return $this->hasOne(

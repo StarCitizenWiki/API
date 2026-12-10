@@ -6,14 +6,8 @@ namespace App\Services;
 
 final class ItemRelevanceChecker
 {
-    /**
-     * Determine whether an item is player-relevant based on its name and class_name
-     */
     public static function isPlayerRelevant(?string $name, ?string $className): bool
     {
-        /**
-         * Name-based checks
-         */
         if ($name === null || $name === '' || $name === $className) {
             return false;
         }
@@ -35,9 +29,6 @@ final class ItemRelevanceChecker
             return false;
         }
 
-        /**
-         * Class name checks
-         */
         if ($className === null || $className === '') {
             return true;
         }
@@ -65,9 +56,6 @@ final class ItemRelevanceChecker
         return true;
     }
 
-    /**
-     * Determine whether a vehicle is player-relevant based on its class_name.
-     */
     public static function isVehiclePlayerRelevant(string $className): bool
     {
         $lowerClassName = strtolower($className);

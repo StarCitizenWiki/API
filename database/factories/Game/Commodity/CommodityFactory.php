@@ -15,8 +15,6 @@ class CommodityFactory extends Factory
     protected $model = Commodity::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

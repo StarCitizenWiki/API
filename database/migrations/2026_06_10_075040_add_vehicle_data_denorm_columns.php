@@ -10,9 +10,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::table('game_vehicle_data', static function (Blueprint $table): void {
@@ -75,7 +72,6 @@ return new class extends Migration
                 signature_em_shields = (data #>> '{Emission,EmShields}')::integer
         ");
 
-        // Backfill max_medical_tier via PHP (29 vehicles have medical beds)
         VehicleData::whereNotNull('data->Seating->MedicalBeds')
             ->chunkById(100, function ($vehicles): void {
                 foreach ($vehicles as $vehicle) {
@@ -90,8 +86,6 @@ return new class extends Migration
     }
 
     /**
-     * Resolve the highest medical tier from a list of medical beds.
-     *
      * @param  array<int, array{Tier?: string}>  $medicalBeds
      */
     private function resolveMaxMedicalTier(array $medicalBeds): ?string
@@ -121,9 +115,6 @@ return new class extends Migration
         return $best;
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::table('game_vehicle_data', function (Blueprint $table): void {

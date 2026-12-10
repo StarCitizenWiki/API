@@ -29,8 +29,6 @@ it('does not double decode percent sequences in search queries', function (): vo
         ]);
     });
 
-    // A client searching for the literal text "50%2F50%2B" sends %25-encoded sequences;
-    // PHP already decodes the query string once, so the request must not decode again.
     $this->getJson('/test/search-request-decoding?query=50%252F50%252B')
         ->assertSuccessful()
         ->assertExactJson([

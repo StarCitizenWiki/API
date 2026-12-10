@@ -170,7 +170,6 @@
                 </div>
             </div>
 
-            <!-- Card 2: Route -->
             <div class="card card-border bg-base-100 shadow lg:col-span-2">
                 <div class="card-body">
                     <template x-if="!error">
@@ -190,7 +189,6 @@
                                 ])
                             </template>
 
-                            <!-- Waypoint mode -->
                             <template x-if="mode === 'waypoint'">
                             <div class="space-y-1">
                                 <template x-for="(wp, idx) in waypoints" :key="wp.id">
@@ -222,7 +220,6 @@
                             </div>
                             </template>
 
-                            <!-- Cargo Run missions -->
                             <template x-if="mode === 'cargo'">
                             <div class="space-y-2">
                                 <template x-for="(mission, mIdx) in cargoMissions" :key="mission.id">
@@ -253,7 +250,6 @@
                                 </p>
                             </template>
 
-                            <!-- Route output -->
                             <template x-if="enrichedLegs.length > 0">
                                 <div class="mt-4">
                                     <div class="border-b border-base-200 pb-1 mb-2">
@@ -265,7 +261,6 @@
                                         </h3>
                                     </div>
 
-                                    <!-- Cargo stop list -->
                                     <template x-if="mode === 'cargo'">
                                         <div class="space-y-0">
                                             <template x-for="(stop, idx) in cargoRoute.cargoPlan" :key="stop.uuid">
@@ -305,7 +300,6 @@
                                         </div>
                                     </template>
 
-                                    <!-- Legs table -->
                                     <div class="overflow-x-auto" :class="mode === 'cargo' ? 'mt-2' : ''">
                                         <table class="table table-xs">
                                             <thead>

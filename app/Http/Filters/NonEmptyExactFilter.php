@@ -7,9 +7,6 @@ namespace App\Http\Filters;
 use Illuminate\Database\Eloquent\Builder;
 use Spatie\QueryBuilder\Filters\Filter;
 
-/**
- * Exact-match filter that ignores null and empty-string values.
- */
 class NonEmptyExactFilter implements Filter
 {
     /**

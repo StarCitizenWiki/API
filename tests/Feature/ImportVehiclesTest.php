@@ -161,7 +161,6 @@ it('imports vehicle data and upserts when re-run', function (): void {
         ->and(data_get($data->data, 'Fuel.Usage.Main'))->toBe($payload['Fuel']['Usage']['Main'])
         ->and($data->manufacturer_id)->toBe($manufacturer->id);
 
-    // Re-run with updated payload to verify upsert
     $payload['Mass'] = 999;
     Storage::disk('scunpacked')->put('ships/test.json', json_encode($payload, JSON_THROW_ON_ERROR));
 
@@ -482,7 +481,6 @@ describe('cross-version cache isolation', function (): void {
 
         Storage::disk('scunpacked')->put('ships/aurora.json', json_encode($payload, JSON_THROW_ON_ERROR));
 
-        // Same worker process: the first import primes the matcher's static caches.
         (new ImportVehicleData($versionA->id, 'ships/aurora.json'))->handle();
 
         $vehicle = Vehicle::query()->firstWhere('uuid', $vehicleUuid);
@@ -495,8 +493,6 @@ describe('cross-version cache isolation', function (): void {
 
         expect($shipmatrixId($versionA->id))->toBe($aurora->id);
 
-        // Ship matrix re-sync between game versions replaces the rows, so the
-        // same ship now carries a different matrix id.
         $aurora->delete();
 
         $resyncedAurora = ShipMatrixVehicle::query()->create([

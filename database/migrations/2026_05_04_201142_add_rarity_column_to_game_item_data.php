@@ -8,9 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Add a regular column for item rarity, populated during import.
-     */
     public function up(): void
     {
         Schema::table('game_item_data', static function (Blueprint $table): void {

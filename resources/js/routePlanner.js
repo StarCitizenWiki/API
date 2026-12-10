@@ -11,7 +11,6 @@ export function routePlanner() {
         loading: true,
         error: false,
 
-        // Ship selector
         shipQuery: '',
         shipResults: [],
         shipLoading: false,
@@ -20,14 +19,12 @@ export function routePlanner() {
         selectedShip: null,
         hasQdHardpoint: true,
 
-        // Quantum drive selector
         allQds: [],
         selectedQd: null,
         selectedQdUuid: '',
         qdMinSize: null,
         qdMaxSize: null,
 
-        // Quantum parameters
         quantumSpeed: null,
         stageOneAccel: null,
         stageTwoAccel: null,
@@ -35,11 +32,9 @@ export function routePlanner() {
         fuelConsumptionPerGm: null,
         fuelTankCapacity: null,
 
-        // Manual fuel tank input
         manualFuelTank: '',
         tankFill: 100,
 
-        // Trip
         mode: 'waypoint',
         waypoints: [
             locationSlot(0),
@@ -48,13 +43,11 @@ export function routePlanner() {
         nextWaypointId: 2,
         locationDebounceTimers: {},
 
-        // Cargo run mode
         cargoMissions: [],
         nextMissionId: 0,
         cargoStartPoint: locationSlot('startpoint'),
         cargoReturnPoint: locationSlot('returnpoint'),
 
-        // Route optimization
         optimizing: false,
 
         get effectiveTankCapacity() {
@@ -485,8 +478,6 @@ export function routePlanner() {
                 .slice(0, 30);
         },
 
-        // Shared location search handlers
-
         _slotKey(slot) {
             return slot.id ?? slot.uuid;
         },
@@ -578,8 +569,6 @@ export function routePlanner() {
             return map[type] ?? type;
         },
 
-        // Cargo Run Mode
-
         addCargoMission() {
             const id = this.nextMissionId++;
             this.cargoMissions.push({
@@ -611,8 +600,6 @@ export function routePlanner() {
             }
             return systems.size > 1;
         },
-
-        // Cargo route: task building, optimization, stop collapsing, leg building, SCU tracking
 
         _buildCargoTasks(complete) {
             const tasks = [];
@@ -820,8 +807,6 @@ export function routePlanner() {
         },
 
 
-        // Route Optimization
-
         optimizeRoute() {
             if (this.optimizing) {
                 return;
@@ -896,7 +881,6 @@ export function routePlanner() {
                         if (leg.type === 'qt') {
                             total += this.calculateDistance(leg.from, leg.to);
                         }
-                        // JP legs have no distance
                     }
                 }
             }
@@ -940,8 +924,6 @@ export function routePlanner() {
 
             return this.computeRouteCost([wpA, wpB]);
         },
-
-        // Path Resolution
 
         findSystemPath(fromSystem, toSystem) {
             if (fromSystem === toSystem) {
@@ -1161,14 +1143,6 @@ export function routePlanner() {
             return null;
         },
 
-        /**
-         * Copied from ScDataDumper
-         *
-         * Estimate QT travel time using the linear-ramp acceleration model.
-         * Acceleration starts at a1, increases linearly to a2 until vmax is reached.
-         * Long trips: ramp up -> cruise -> ramp down.
-         * Short trips: never reach vmax, solve ramp-only distance.
-         */
         estimateTravelTime(vmax, a1, a2, distanceGm) {
             if (distanceGm <= 0) {
                 return 0;
@@ -1193,19 +1167,11 @@ export function routePlanner() {
             return tHalf !== null ? 2.0 * tHalf : null;
         },
 
-        /**
-         * Distance during ramp phase at time t:
-         * a(t) = a1 + (a2-a1)*(t/tRamp)
-         * s(t) = 0.5*a1*tˆ2 + (a2-a1)*tˆ3/(6*tRamp)
-         */
         rampDistance(t, a1, a2, tRamp) {
             const delta = a2 - a1;
             return (0.5 * a1 * t * t) + (delta * t * t * t) / (6.0 * tRamp);
         },
 
-        /**
-         * Binary search for t in [0, tRamp] such that rampDistance(t) ~= targetDistance.
-         */
         solveRampTimeForDistance(targetDistance, a1, a2, tRamp) {
             if (targetDistance < 0 || tRamp <= 0) {
                 return null;

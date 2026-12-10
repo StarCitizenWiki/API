@@ -182,7 +182,7 @@ it('reports no unmatched vehicles when all have shipmatrix_id', function (): voi
         'vehicle_id' => $vehicle->id,
         'game_version_id' => $this->gameVersion->id,
         'manufacturer_id' => $this->gameManufacturer->id,
-        'shipmatrix_id' => $shipMatrix->id, // Already has shipmatrix_id
+        'shipmatrix_id' => $shipMatrix->id,
         'class_name' => 'ANVL_Gladius',
         'name' => 'Gladius',
         'is_vehicle' => false,

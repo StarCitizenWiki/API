@@ -18,8 +18,6 @@ class CommLinkFactory extends Factory
     protected $model = CommLink::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array

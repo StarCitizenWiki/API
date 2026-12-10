@@ -11,8 +11,6 @@ use Illuminate\Console\Command;
 class ComputeSimilarImageIds extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'comm-link:compute-similar-image-ids
@@ -20,8 +18,6 @@ class ComputeSimilarImageIds extends Command
         {--recent : Only compute for images created in the last week}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Compute and mark similar/duplicate comm-link images.';
@@ -46,7 +42,6 @@ class ComputeSimilarImageIds extends Command
 
         $query->orderBy('created_at')->chunk(25, function ($images) use (&$dispatched, $queue): void {
             foreach ($images as $image) {
-                // Refresh to check if another job already set base_image_id
                 $image->refresh();
 
                 if ($image->base_image_id !== null) {

@@ -32,25 +32,19 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'pellets_per_shot', description: 'Pellets per shot.', type: 'integer', example: 1, nullable: true),
         new OA\Property(property: 'damage_per_second', description: 'Damage per second.', type: 'double', example: 0, nullable: true),
 
-        // Heat / wear (projectile modes)
         new OA\Property(property: 'heat_per_shot', description: 'Heat generated per shot (projectile modes).', type: 'double', nullable: true),
         new OA\Property(property: 'wear_per_shot', description: 'Durability lost per shot (projectile modes).', type: 'double', nullable: true),
 
-        // Heat / wear (continuous / beam modes)
         new OA\Property(property: 'heat_per_second', description: 'Heat generated per second (beam / continuous-fire modes).', type: 'double', nullable: true),
         new OA\Property(property: 'wear_per_second', description: 'Durability lost per second (beam / continuous-fire modes).', type: 'double', nullable: true),
 
-        // Rapid
         new OA\Property(property: 'fire_during_spin_up', description: 'Whether the weapon fires during barrel spin-up (rapid mode).', type: 'boolean', nullable: true),
 
-        // Burst
         new OA\Property(property: 'shot_count', description: 'Number of shots per burst (burst mode).', type: 'integer', nullable: true),
         new OA\Property(property: 'cooldown_time', description: 'Cooldown time between bursts in seconds (burst mode).', type: 'double', nullable: true, x: ['suffix' => ' s']),
 
-        // Sequence
         new OA\Property(property: 'sequence_mode', description: 'Sequence mode identifier (sequence mode).', type: 'string', nullable: true),
 
-        // Beam (combat)
         new OA\Property(property: 'charge_up_time', description: 'Beam spool-up time in seconds (beam mode).', type: 'double', nullable: true, x: ['suffix' => ' s']),
         new OA\Property(property: 'charge_down_time', description: 'Beam spool-down time in seconds (beam mode).', type: 'double', nullable: true, x: ['suffix' => ' s']),
         new OA\Property(property: 'full_damage_range', description: 'Range at which full damage is applied (beam mode).', type: 'double', nullable: true, x: ['suffix' => ' m']),
@@ -60,7 +54,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'min_energy_draw', description: 'Minimum power draw (beam / salvage mode).', type: 'double', nullable: true),
         new OA\Property(property: 'max_energy_draw', description: 'Maximum power draw (beam / salvage mode).', type: 'double', nullable: true),
 
-        // Healing beam
         new OA\Property(property: 'healing_mode', description: 'Healing mode identifier (healingbeam mode).', type: 'string', nullable: true),
         new OA\Property(property: 'healing_per_second', description: 'SCU healed per second (healingbeam mode).', type: 'double', nullable: true),
         new OA\Property(property: 'ammo_per_mscu', description: 'Ammo consumed per medical SCU (healingbeam mode).', type: 'double', nullable: true),
@@ -74,7 +67,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'max_dose_for_auto_adjustment', description: 'Max dose for auto-adjustment (healingbeam mode).', type: 'double', nullable: true),
         new OA\Property(property: 'battery_drain_per_second', description: 'Battery drain per second (healingbeam mode).', type: 'double', nullable: true),
 
-        // Salvage / Repair
         new OA\Property(property: 'material_efficiency', description: 'Material recovery rate (salvage mode).', type: 'double', nullable: true),
         new OA\Property(property: 'max_health_repair_rate', description: 'Max hull repair rate (salvage mode).', type: 'double', nullable: true),
         new OA\Property(property: 'max_damage_map_repair_rate', description: 'Max damage-map repair rate (salvage mode).', type: 'double', nullable: true),
@@ -86,7 +78,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'salvage_can_fire_on_full', description: 'Can fire when target is at full health (salvage mode).', type: 'boolean', nullable: true),
         new OA\Property(property: 'damage_threshold', description: 'Damage threshold for salvage operations (salvage mode).', type: 'double', nullable: true),
 
-        // Collection beam (mining)
         new OA\Property(property: 'minimum_distance', description: 'Minimum mining distance (collectionbeam mode).', type: 'double', nullable: true, x: ['suffix' => ' m']),
         new OA\Property(property: 'maximum_distance', description: 'Maximum mining distance (collectionbeam mode).', type: 'double', nullable: true, x: ['suffix' => ' m']),
         new OA\Property(property: 'beam_radius', description: 'Collection beam radius (collectionbeam mode).', type: 'double', nullable: true),
@@ -94,7 +85,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'energy_draw', description: 'Power consumption (collectionbeam mode).', type: 'double', nullable: true),
         new OA\Property(property: 'mining_extractor_tag', description: 'Extractor classification tag (collectionbeam mode).', type: 'string', nullable: true),
 
-        // Tractor beam
         new OA\Property(property: 'toggle_mode', description: 'Toggle mode flag (tractorbeam mode).', type: 'boolean', nullable: true),
     ],
     type: 'object'
@@ -249,7 +239,6 @@ use OpenApi\Attributes as OA;
             nullable: true
         ),
 
-        // Deprecated / backward-compatibility fields
         new OA\Property(
             property: 'damage_per_shot',
             description: 'Deprecated. Use `damage.alpha_total` (and/or `damage.alpha.*` for per-type values).',
@@ -280,7 +269,6 @@ use OpenApi\Attributes as OA;
             deprecated: true
         ),
 
-        // Conditional blocks (present only when source fields exist)
         new OA\Property(property: 'spread', ref: '#/components/schemas/vehicle_weapon_spread', nullable: true),
         new OA\Property(property: 'barrel_spin_time', ref: '#/components/schemas/vehicle_weapon_barrel_spin_time', nullable: true),
         new OA\Property(property: 'heat', ref: '#/components/schemas/vehicle_weapon_heat', nullable: true),

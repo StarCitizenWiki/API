@@ -15,9 +15,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use JsonException;
 
-/**
- * Class ParseStat
- */
 class ImportStat implements ShouldQueue
 {
     use Dispatchable;
@@ -31,18 +28,12 @@ class ImportStat implements ShouldQueue
 
     private int $year;
 
-    /**
-     * Create a new job instance.
-     */
     public function __construct(?string $statFileName = null, ?int $year = null)
     {
         $this->statFileName = $statFileName ?? sprintf('stats_%s.json', now()->format('Y-m-d'));
         $this->year = $year ?? $this->inferYear($this->statFileName);
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
         Log::info('Parsing Stat Download');

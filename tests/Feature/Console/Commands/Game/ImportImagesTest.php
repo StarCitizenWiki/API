@@ -88,7 +88,6 @@ it('dispatches item enrichment jobs as EnrichImages instances', function (): voi
 it('skips entity types with no records and logs a warning', function (): void {
     $version = GameVersion::factory()->create(['is_default' => true]);
 
-    // Only items exist; vehicles, starmap locations, and commodities are absent.
     $item = Item::factory()->create();
     ItemData::factory()->create([
         'item_id' => $item->id,
@@ -104,7 +103,6 @@ it('skips entity types with no records and logs a warning', function (): void {
         ->expectsOutput('No starmap locations found for image import.')
         ->expectsOutput('No commodities found for image import.');
 
-    // Only 1 batch: items. The other 3 entity types are skipped.
     Bus::assertBatchCount(1);
 });
 
@@ -152,6 +150,6 @@ it('chunks jobs correctly', function (): void {
         ->assertSuccessful();
 
     Bus::assertBatched(function ($batch): bool {
-        return $batch->jobs->count() === 3; // ceil(5/2) = 3
+        return $batch->jobs->count() === 3;
     });
 });

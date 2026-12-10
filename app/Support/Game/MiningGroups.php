@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Support\Game;
 
-/**
- * SC-Unpacked group names under which mineable deposits are recorded.
- */
 final class MiningGroups
 {
     public const string SHIP = 'SpaceShip_Mineables';

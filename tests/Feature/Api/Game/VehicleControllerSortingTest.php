@@ -170,7 +170,7 @@ it('sorts vehicles by shield face type alphabetically', function () {
 
     $response->assertSuccessful();
     $returned = collect($response->json('data'))->pluck('shield.face_type')->toArray();
-    expect($returned)->toBe(['Dual', 'Quad', 'Single']); // Alphabetical
+    expect($returned)->toBe(['Dual', 'Quad', 'Single']);
 });
 
 it('sorts cargo ascending and places null values last', function () {
@@ -277,7 +277,6 @@ it('supports multiple field sorting', function () {
     $response->assertSuccessful();
     $items = collect($response->json('data'));
 
-    // Should be: size 1 (Zulu, Alpha desc), size 2 (Charlie, Bravo desc)
     expect($items->pluck('name')->toArray())->toBe(['Zulu', 'Alpha', 'Charlie', 'Bravo']);
 });
 

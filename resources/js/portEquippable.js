@@ -1,9 +1,5 @@
 import { createIcons, ExternalLink } from "lucide";
 
-/**
- * Maps item type to {path, label, unit} for the primary stat column.
- * Mirrors HardpointRow::STAT_MAP on the backend.
- */
 const STAT_MAP = {
     WeaponGun: { path: "vehicle_weapon.damage.burst", label: "DPS", unit: "" },
     Shield: { path: "shield.max_health", label: "HP", unit: "" },
@@ -105,8 +101,6 @@ const formatItem = (item) => {
 };
 
 /**
- * Alpine component for browsing equippable items on a hardpoint port.
- *
  * @param {{ type: string, subType: string|null, sizeMin: number|null, sizeMax: number|null, requiredTags?: string|string[]|null, portTags?: string|string[]|null, vehiclePortTags?: string|string[]|null }} filters
  */
 export function portEquippable(filters) {

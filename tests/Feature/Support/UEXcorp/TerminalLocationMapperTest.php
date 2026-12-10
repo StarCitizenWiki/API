@@ -167,7 +167,6 @@ it('handles empty terminal API response gracefully', function (): void {
 it('disambiguates same-named locations across different star systems', function (): void {
     Log::spy();
 
-    // "Nyx Gateway" exists in both Stanton System and Pyro System
     $stantonVersion = GameVersion::factory()->create();
     $pyroLocation = StarmapLocation::factory()->create(['uuid' => 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa']);
     $stantonLocation = StarmapLocation::factory()->create(['uuid' => 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb']);
@@ -206,7 +205,6 @@ it('disambiguates same-named locations across different star systems', function 
 
     $mapper = new TerminalLocationMapper($stantonVersion->id);
 
-    // The Pyro terminal must resolve to the Pyro location, not Stanton
     expect($mapper->mapping->get(100))->toBe('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
         ->and($mapper->mapping->get(200))->toBe('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
 });

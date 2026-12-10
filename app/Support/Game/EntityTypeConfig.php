@@ -16,17 +16,6 @@ use App\Models\Game\Vehicle;
 use App\Models\Game\VehicleData;
 use Illuminate\Database\Eloquent\Model;
 
-/**
- * Configuration map for entity types that support version diffing.
- *
- * Each entry defines:
- * - model: The parent entity model class (morph target)
- * - data_model: The versioned data model class
- * - foreign_key: The FK column on the data table pointing to the parent
- * - columns: Scalar columns to diff (excludes internal IDs and descriptions)
- * - route_name: The web route for showing the entity
- * - label: Human-readable label for UI
- */
 class EntityTypeConfig
 {
     /** @var array<string, array{model: class-string<Model>, data_model: class-string<Model>, foreign_key: string, columns: string[], route_name: string, route_param: string, label: string}>|null */
@@ -87,8 +76,6 @@ class EntityTypeConfig
     }
 
     /**
-     * Get config for a specific entity type key.
-     *
      * @return array{model: class-string<Model>, data_model: class-string<Model>, foreign_key: string, columns: string[], route_name: string, route_param: string, label: string}|null
      */
     public static function get(string $type): ?array
@@ -96,17 +83,12 @@ class EntityTypeConfig
         return static::all()[$type] ?? null;
     }
 
-    /**
-     * Get the entity type key for a given morph class.
-     */
     public static function keyForModel(string $modelClass): ?string
     {
         return array_find_key(static::all(), fn ($config) => $config['model'] === $modelClass);
     }
 
     /**
-     * Get the morph class for a given entity type key.
-     *
      * @return class-string<Model>
      */
     public static function modelClass(string $type): string

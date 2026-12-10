@@ -41,8 +41,6 @@ class VehicleMatchingService
         $manufacturerId = $this->matchManufacturer($manufacturerCode, $manufacturerName);
         $candidates = $this->buildCandidateNames($payload, $manufacturerName, $manufacturerCode);
 
-        // Strict tier first over all candidates, so an exact hit on one beats a
-        // loose hit on another ("MOLE" exact wins over "Argo MOLE" substring).
         $tiers = [
             $this->matchExact(...),
             $this->matchContains(...),
@@ -66,7 +64,6 @@ class VehicleMatchingService
             }
         }
 
-        // Unconstrained exact-only fallback for ships imported under the wrong maker
         if ($manufacturerId !== null) {
             foreach ($candidates as $candidate) {
                 if (! $match = $this->matchExact((string) $candidate, null)) {
@@ -247,10 +244,6 @@ class VehicleMatchingService
         return $filtered->first(fn (ShipMatrixVehicle $v) => str_contains(mb_strtolower($v->name), $lowerCandidate));
     }
 
-    /**
-     * Manufacturer-gated Levenshtein: without it a loose match can pair an
-     * unrelated ship across makers (e.g. NPC "Mauler" -> pledge "Mule").
-     */
     private function fuzzyMatch(string $candidate, ?int $manufacturerId): ?ShipMatrixVehicle
     {
         if ($manufacturerId === null) {
@@ -296,10 +289,6 @@ class VehicleMatchingService
         return null;
     }
 
-    /**
-     * Strip suffixes whose base model is what the ship matrix tracks.
-     * Obtainable editions with no own MSRP (Wikelo/Teach's/PYAM/IKTI/Star Kitten/Executive) are intentionally not collapsed onto a base.
-     */
     private function stripSpecialEditionSuffixes(string $name): array
     {
         $candidates = [$name];

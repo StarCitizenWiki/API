@@ -1,8 +1,6 @@
-# Stage 0: base with PHP extensions (runtime-safe)
 FROM php:8.5-apache AS base
 WORKDIR /var/www/html
 
-# helper to install extensions + dependencies correctly
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/install-php-extensions
 
 RUN set -eux; \
@@ -31,7 +29,6 @@ RUN set -eux; \
     a2enmod rewrite; \
     sed -i 's/Listen 80/Listen 8080/' /etc/apache2/ports.conf
 
-# OPcache is built-in on PHP 8.5; just configure it.
 RUN set -eux; \
     { \
       echo 'opcache.enable=1'; \
@@ -50,7 +47,6 @@ COPY ./docker/apache-keepalive.conf /etc/apache2/conf-available/keepalive-tuning
 RUN a2enconf prefork-tuning keepalive-tuning
 
 
-# Stage 1: composer deps
 FROM base AS vendor
 
 RUN set -eux; \
@@ -60,7 +56,6 @@ RUN set -eux; \
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# Make composer cache writable for www-data (optional but avoids warnings)
 ENV COMPOSER_HOME=/tmp/composer
 
 COPY --chown=www-data:www-data composer.json composer.lock /var/www/html/
@@ -75,37 +70,30 @@ RUN set -eux; \
       --prefer-dist \
       --no-scripts
 
-# Now bring in the full app (includes artisan)
 COPY --chown=www-data:www-data . /var/www/html
 
-# Run Laravel composer scripts now that artisan exists, then optimize autoload
 RUN set -eux; \
     composer run-script post-autoload-dump; \
     composer dump-autoload --optimize --classmap-authoritative
 
 
-# Stage 2: frontend build (Vite)
 FROM node:22-alpine AS frontend
 WORKDIR /var/www/html
 
-# Install deps first for better caching
 COPY package.json package-lock.json* /var/www/html/
 RUN set -eux; \
     if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-# Copy sources needed for the build and build assets
 COPY . /var/www/html
 RUN set -eux; \
     npm run build
 
 
-# Stage 3: final runtime
 FROM base AS app
 WORKDIR /var/www/html
 
 COPY --from=vendor --chown=www-data:www-data /var/www/html /var/www/html
 
-# Copy built Vite assets into the runtime image
 COPY --from=frontend --chown=www-data:www-data /var/www/html/public/build /var/www/html/public/build
 
 COPY --chown=www-data:www-data --chmod=770 ./docker/start.sh /usr/local/bin/start

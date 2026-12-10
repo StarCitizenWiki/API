@@ -50,7 +50,6 @@ class PortItemSummaryResource extends AbstractBaseResource
         $type = $res['Type'] ?? '.';
         $manufacturerName = $res['ManufacturerName'] ?? null;
 
-        // Strip NOITEM_ prefix and split type.subtype
         $cleanType = str_replace('NOITEM_', '', $type);
         [$typePart, $subTypePart] = explode('.', $cleanType, 2) + [1 => null];
 

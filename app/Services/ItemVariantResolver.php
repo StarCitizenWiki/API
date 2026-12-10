@@ -10,29 +10,10 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
-/**
- * !! WARNING !!
- * Here be dragons. I couldn't bring myself to manually find rules for item variant grouping.
- *
- * This code is a best-effort attempt to match CIG's grouping, by LLM.
- * Best to just leave it be.
- */
-
-/**
- * Derives variant groups for one game version's items.
- *
- * resolveGroup() routes each item through CLASSIFICATION_ROUTES, else the
- * first matching PATTERN_ROUTES row; the matched route owns the item and
- * its handler returns the members, folding to the ungrouped singleton.
- * All member lists are in (class_name, id) order. Below the public API
- * the private logic is grouped by route domain: routing, ship, armor,
- * weapons, stems, tag/class-name, taxonomy, labels, shared plumbing.
- */
 class ItemVariantResolver
 {
     public const array SLOT_WORDS = ['Helmet', 'Arms', 'Legs', 'Core', 'Undersuit', 'Backpack'];
 
-    /** Armor lane classification -> the slot word its members carry. */
     public const array ARMOR_LANE_SLOT = [
         'FPS.Armor.Helmet' => 'Helmet',
         'FPS.Armor.Arms' => 'Arms',
@@ -133,7 +114,6 @@ class ItemVariantResolver
 
     private ?SetTagTaxonomy $taxonomy;
 
-    // item id -> its >=2-member weapon component; computed once per domain because the name/family composition is domain-wide.
     /** @var array<int, array<int, ItemData>>|null */
     private ?array $weaponComponents = null;
 
@@ -145,8 +125,6 @@ class ItemVariantResolver
     }
 
     /**
-     * The item's variant group; [$item] alone means "ungrouped".
-     *
      * @return array<int, ItemData>
      */
     public function resolveGroup(ItemData $itemData): array
@@ -212,8 +190,6 @@ class ItemVariantResolver
             $candidatesPerItem[] = $this->setTagTaxonomy()->setTagCandidates($item, $setTagUuid);
         }
 
-        // CIG leaves stray members untagged (a bare Set row where siblings carry the named set)
-        // , so the tag must cover two thirds of the group, not every member.
         $total = count($candidatesPerItem);
         $coverage = [];
         foreach ($candidatesPerItem as $candidates) {
@@ -237,8 +213,6 @@ class ItemVariantResolver
     }
 
     /**
-     * Canonical line families across all armor lanes, keyed by line.
-     *
      * @return array{0: array<string, array<int, ItemData>>, 1: array<string, string>}
      *                                                                                 line key => members (all lanes), line key => display line
      */
@@ -260,7 +234,6 @@ class ItemVariantResolver
         return [$buckets, $display];
     }
 
-    /** The armor product line: the words before the lane's slot word. */
     public static function armorLine(?string $classification, ?string $name): ?string
     {
         $slot = self::ARMOR_LANE_SLOT[(string) $classification] ?? null;
@@ -280,13 +253,6 @@ class ItemVariantResolver
         return $line === '' ? null : $line;
     }
 
-    /**
-     * The colorway after the line and slot words ("Venture Arms Tan" ->
-     * "Tan"); with the canonical line also the inverted shape ("Neoni
-     * Tamarack Helmet" with line "Neoni" -> "Tamarack"). Callers whose
-     * armor line is null skip the call: without it the slot word never
-     * matched, so there is no colorway to extract.
-     */
     public static function armorColorway(?string $classification, ?string $name, string $line): ?string
     {
         $slot = self::ARMOR_LANE_SLOT[(string) $classification] ?? null;
@@ -307,15 +273,6 @@ class ItemVariantResolver
     }
 
     /**
-     * Ship line key: (identity tokens, model stem), from the class name.
-     * Size segments, bare numerals/pod counts, seeker codes and mark numbers are axes;
-     * all-one-case letter segments are maker/family codes (JSPN, TALN, misl);
-     * every other segment builds the model stem.
-     * Mount-position suffixes are per-mount factory spellings and stay in the stem,
-     * so mirrored installs do not group.
-     * A trailing size marker strips from the stem only with display-name corroboration.
-     * NULL = tweak spelling, debug placeholder or no identity tokens at all.
-     *
      * @return array{0: string, 1: string}|null
      */
     public static function shipLineKey(?string $className, ?string $name): ?array
@@ -324,15 +281,10 @@ class ItemVariantResolver
             return null;
         }
 
-        // Functional-tweak flags of one hull installation: variant-specific
-        // spellings, never separately acquirable products.
         if (preg_match('/_(ResistGasclouds|SM_TE|Piercing|Pirate|Idris)(_|$)/', $className) === 1) {
             return null;
         }
 
-        // Grammar words are packaging tokens carrying no product identity;
-        // stable because they are part of CIG's class-name grammar, not
-        // product spellings.
         $segments = explode('_', $className)
                 |> (fn ($x) => array_filter($x, static fn (string $segment): bool => $segment !== '' && ! in_array($segment, ['SCItem', 'Flight', 'Blade', 'HND', 'SPD'], true)))
                 |> array_values(...);
@@ -341,30 +293,22 @@ class ItemVariantResolver
         $model = [];
 
         foreach ($segments as $i => $segment) {
-            // Size segments are axis data (the size column owns the value).
             if ($i > 0 && preg_match('/^S\d+$/i', $segment) === 1) {
                 continue;
             }
 
-            // Bare numerals and pod-count spellings are size/count axes.
             if (preg_match('/^\d+x?$/', $segment) === 1) {
                 continue;
             }
 
-            // Seeker codes are warhead axes of one missile line; {CS, EM, IR}
-            // is the complete enum in the data and nothing else in the ship
-            // lane carries these segments.
             if (in_array(strtoupper($segment), ['CS', 'EM', 'IR'], true)) {
                 continue;
             }
 
-            // Mark numbers ('MK1'..'MK3') are edition ladders.
             if (preg_match('/^MK\d+$/', $segment) === 1) {
                 continue;
             }
 
-            // All-one-case letter segments are maker/family codes; mixed-case
-            // segments are model words.
             if (preg_match('/^[A-Za-z]{2,6}$/', $segment) === 1
                 && (strtolower($segment) === $segment || strtoupper($segment) === $segment)) {
                 $identity[] = strtoupper($segment);
@@ -388,12 +332,6 @@ class ItemVariantResolver
         return [implode('|', $identity), strtolower(self::stripSizeMarker($modelToken, $model, $name))];
     }
 
-    /**
-     * Cross-lane armor spelling: the display name carries a foreign slot
-     * word and not the lane's own. CIG shipped "ADP-mk4 Core Justified"
-     * classed as both Helmet and Legs; the classification is the bug, so
-     * the name is the signal.
-     */
     public static function isCrossLaneArmorSpelling(?string $classification, ?string $name): bool
     {
         $laneSlot = self::ARMOR_LANE_SLOT[(string) $classification] ?? null;
@@ -421,9 +359,6 @@ class ItemVariantResolver
      */
     public static function computeSetNameAndVariantNames(array $names, ?array $base, array $group, ?string $tagSetName = null): array
     {
-        // Tag-anchored pre-strip: names carrying the set-tag prefix shed it
-        // before prefix derivation, so pools with mixed name shapes (stale
-        // model names, sibling models sharing one set) still label cleanly.
         $preStrippedUuids = [];
         $anchor = $tagSetName !== null ? $tagSetName.' ' : null;
         $originalNames = array_column($group, 'name', 'uuid');
@@ -493,8 +428,6 @@ class ItemVariantResolver
                 continue;
             }
 
-            // Own labels parse the ORIGINAL name: the anchor pre-strip
-            // consumes the line and breaks the name grammar.
             $own = self::memberOwnColorway([
                 'name' => $originalNames[$it['uuid']] ?? $it['name'],
                 'classification' => $it['classification'] ?? null,
@@ -512,10 +445,6 @@ class ItemVariantResolver
                 : $it['name'];
 
             $remainder = trim($remainder);
-            // "Base" belongs to the base pivot alone. A non-base member
-            // with an empty remainder is a duplicate bare name (a second
-            // "TrueDef-Pro Arms"); it keeps its full name, quote-wrapped
-            // so normalizeVariantName cannot strip the slot word off it.
             $map[$it['uuid']] = $remainder === ''
                 ? '"'.$originalNames[$it['uuid']].'"'
                 : $remainder;
@@ -527,9 +456,6 @@ class ItemVariantResolver
             self::stripMajorityLeadingWord($map, $base, $preStrippedUuids, $originalNames, $ownLabeled);
         }
 
-        // A name twin of the base (two "ADP-mk4 Helmet Woodland" items)
-        // produces the same label; the base pivot yields to "Base" so the
-        // pair stays distinguishable.
         if ($base !== null) {
             $baseLabel = $map[$base['uuid']] ?? null;
 
@@ -776,12 +702,9 @@ class ItemVariantResolver
             }
         }
 
-        // The any row terminates the table; passing the loop means the
-        // table was edited into a state that silently drops items.
         throw new \LogicException('PATTERN_ROUTES must end with an any route.');
     }
 
-    /** The class-name group wins when it is a strict superset of a smaller tag group. */
     private function findTagOrClassNameGroup(ItemData $itemData): array
     {
         $tagGroup = $this->findVariantGroupFromTags($itemData);
@@ -800,16 +723,12 @@ class ItemVariantResolver
         return count($group) > 1 ? $group : [];
     }
 
-    /** Fixed hull structure: no variant groups, ever. */
     private function noGroup(): array
     {
         return [];
     }
 
     /**
-     * Ship line group: same-classification peers whose line key matches.
-     * Duplicate class names stay distinct members: the map keys on id.
-     *
      * @return array<int, ItemData>
      */
     private function findShipLineGroup(ItemData $itemData): array
@@ -841,9 +760,6 @@ class ItemVariantResolver
     }
 
     /**
-     * A size marker strips only with display-name corroboration; one-word
-     * names never corroborate.
-     *
      * @param  array<int, string>  $modelSegments
      */
     private static function stripSizeMarker(string $modelToken, array $modelSegments, ?string $name): string
@@ -852,17 +768,12 @@ class ItemVariantResolver
             return $modelToken;
         }
 
-        // CIG separates some tokens with U+00A0/U+202F only; \s misses them.
         $normalized = str_replace(["\u{00A0}", "\u{202F}"], ' ', $name);
         $trimmed = trim($normalized);
         $words = preg_split('/\s+/u', $trimmed) ?: [];
         $prefixWords = '';
         $edition = null;
 
-        // Space-attached edition words are rule-derivable: short alphabetic
-        // trailing words whose prefix is the remaining stem ('QuadraCell MT',
-        // 'Cryo-Star EX'). Digits never mark editions (SNS-R5x/R6x are size
-        // steps); 'Fierell Cascade' keeps its product word (too long).
         if (count($words) >= 2) {
             $lastWord = $words[count($words) - 1];
 
@@ -872,9 +783,6 @@ class ItemVariantResolver
             }
         }
 
-        // Hyphen-attached editions are textually identical to hyphenated
-        // product words ('BroadSpec-Go' vs 'Cryo-Star'); only a list
-        // separates them.
         if ($edition === null) {
             $hyphenParts = preg_split('/-+/u', $trimmed) ?: [];
             $lastPart = $hyphenParts[count($hyphenParts) - 1] ?? '';
@@ -897,8 +805,6 @@ class ItemVariantResolver
             }
         }
 
-        // The name forgot its edition word: the trailing class segment goes,
-        // the name equals the remaining stem ('BroadSpec_Lite' -> 'BroadSpec').
         $tailSegment = $modelSegments[count($modelSegments) - 1] ?? null;
 
         if (
@@ -937,14 +843,6 @@ class ItemVariantResolver
     }
 
     /**
-     * Canonical line families per lane. The exact words before the slot
-     * word are the line, but CIG also emits an inverted shape ("Neoni
-     * Tamarack Helmet") where the colorway precedes the slot word and
-     * splits the line. Singleton lines relax by dropping trailing words
-     * until they join an existing family or run out of words, so inverted
-     * families collapse onto their shared line while true singletons
-     * ("Bokto") stay alone.
-     *
      * @return array{0: array<string, array<int, ItemData>>, 1: array<string, string>, 2: array<int, string>}
      *                                                                                                        line key => members, line key => display line, item id => line key
      */
@@ -956,10 +854,6 @@ class ItemVariantResolver
             return $this->lineBucketCache[$cacheKey];
         }
 
-        // Bucket the whole lane by line once; LIKE prefix matching cannot
-        // express line equality (NBSP names, embedded underscores). Shadow
-        // SKUs (nodraw_*, is_player_relevant = false) stay out of families
-        // so they never surface as set partners.
         $laneItems = $this->cachedQuery($cacheKey.'|q', fn (): Builder => ItemData::query()
             ->where('game_version_id', $this->gameVersionId)
             ->where('is_player_relevant', true)
@@ -975,8 +869,6 @@ class ItemVariantResolver
             }
         }
 
-        // Exact buckets with peers anchor their line; only then do
-        // singleton lines relax toward an anchored family (longest first).
         $exactCounts = array_count_values(array_map(
             static fn (array $entry): string => mb_strtolower($entry['display']),
             $entries
@@ -996,17 +888,12 @@ class ItemVariantResolver
 
                 if (($exactCounts[$key] ?? 0) >= 2 || isset($buckets[$key])) {
                     $buckets[$key][] = $entry['item'];
-                    // words is the split of display, so the first count($words)
-                    // of it IS the bucket line re-split.
                     $display[$key] ??= implode(' ', array_slice($entry['words'], 0, count($words)));
                     $assign[$entry['item']->id] = $key;
 
                     break;
                 }
 
-                // A line that is a prefix of an anchored family ("Zeus
-                // Exploration" next to "Zeus Exploration Suit") joins that
-                // family rather than falling past it to a shorter line.
                 $prefixTarget = null;
 
                 foreach ($buckets as $bucketKey => $_) {
@@ -1065,12 +952,6 @@ class ItemVariantResolver
     }
 
     /**
-     * Armor lane membership by name line: same lane, same leading words
-     * before the slot word -- one group per product line. Unparseable
-     * names fall back to the tag or class-name pool, restricted to
-     * equally unparseable peers so line-grouped items never ride a
-     * fallback pool; cross-lane spellings stay ungrouped singletons.
-     *
      * @return array<int, ItemData>
      */
     private function findArmorLineGroup(ItemData $itemData): array
@@ -1090,9 +971,6 @@ class ItemVariantResolver
                 return $joined;
             }
 
-            // Unparseable names keep the routing from before armor lines
-            // existed (the Char_ stem route serves clothing-shaped armor
-            // such as "Carnifex Pants").
             $fallback = str_starts_with((string) $itemData->type, 'Char_')
                 ? $this->findVariantGroupFromStem($itemData)
                 : $this->findTagOrClassNameGroup($itemData);
@@ -1124,10 +1002,6 @@ class ItemVariantResolver
     }
 
     /**
-     * Name-stem and anchored class-family buckets become cliques; groups
-     * are their >=2-member connected components. Per-item lookups cannot
-     * express this (priority is not merge).
-     *
      * @return array<int, array<int, ItemData>> item id -> component members
      */
     private function weaponDomainComponents(): array
@@ -1153,8 +1027,6 @@ class ItemVariantResolver
             [$stem, $kind] = $this->extractWeaponNameStemAndKind($item->name);
             $stemById[$item->id] = $stem;
 
-            // NULL kind and NULL sub_type never equal a value, so null and ''
-            // cannot collide across buckets.
             $bucketKey = $stem."\u{1F}".($kind ?? "\u{1E}")."\u{1F}"
                 .((string) $item->manufacturer_id)."\u{1F}"
                 .((string) $item->type)."\u{1F}".($item->sub_type ?? "\u{1E}");
@@ -1181,9 +1053,6 @@ class ItemVariantResolver
                 $stems[$stemById[$member->id]] = true;
             }
 
-            // The anchor requirement dissolves buckets of sibling products
-            // with no base among them (the five grin_multitool_01
-            // attachments).
             if ($hasAnchor && count($stems) >= 2) {
                 $unionBuckets[] = $members;
             }
@@ -1211,9 +1080,6 @@ class ItemVariantResolver
     }
 
     /**
-     * Name grammar: "<stem> [quoted edition] <canonical kind>". A NULL
-     * kind is its own bucket value.
-     *
      * @return array{0: string, 1: string|null}
      */
     private function extractWeaponNameStemAndKind(?string $name): array
@@ -1222,12 +1088,9 @@ class ItemVariantResolver
             return ['', null];
         }
 
-        // CIG separates some tokens with U+00A0/U+202F only; \s misses them.
         $normalized = str_replace(["\u{00A0}", "\u{202F}"], ' ', $name);
         $normalized = trim((string) preg_replace('/\s+/u', ' ', $normalized));
 
-        // Quoted spans are editions; re-collapse so the gap they leave cannot
-        // split stems ('PT3 "Deadfall" (3x Holographic)' -> 'PT3 (3x Holographic)').
         $normalized = (string) preg_replace('/"[^"]*"/', '', $normalized);
         $normalized = (string) preg_replace("/'[^']*'/", '', $normalized);
         $normalized = trim((string) preg_replace('/\s+/u', ' ', $normalized));
@@ -1236,18 +1099,11 @@ class ItemVariantResolver
         $stemTokens = [];
 
         if (preg_match('/\(\d+(?:\.\d+)?x(?: [^)]+)?\)$/u', $normalized, $zoom) === 1) {
-            // A trailing zoom paren is the whole kind ('EE16 (16x Telescopic)', 'Theta Pro (8x)').
             $kind = $zoom[0];
             $stemTokens = $this->weaponNameTokens(substr($normalized, 0, -strlen($zoom[0])));
         } else {
-            // Any other trailing paren is decoration ('(45 cap)', '(15 Cap)', '(Modified)').
             $tokens = $this->weaponNameTokens((string) preg_replace('/\([^)]*\)$/u', '', $normalized));
 
-            // '(<weaponword>)?(Magazine|Battery|Canister|Refill)' canonicalizes
-            // to the bare container word; the weapon word is absorbed, never
-            // keyed ('Arrowhead Sniper Rifle Battery' -> stem 'Arrowhead',
-            // kind 'Battery'; 'FS-9 Magazine (75 cap)' forced the weapon word
-            // to be optional).
             if ($tokens !== [] && in_array($tokens[count($tokens) - 1], ['Magazine', 'Battery', 'Canister', 'Refill'], true)) {
                 $kind = $tokens[count($tokens) - 1];
                 $stemTokens = array_slice($tokens, 0, -1);
@@ -1258,9 +1114,6 @@ class ItemVariantResolver
                     $stemTokens = array_slice($stemTokens, 0, -count(explode(' ', $weaponWord)));
                 }
             } else {
-                // 'Black' stays out of the color head set: the domain's only
-                // Black-headed name, 'Black Prism (8x Telescopic)', is an
-                // optics product name, not a colorway.
                 if ($tokens !== [] && in_array($tokens[count($tokens) - 1], ['Red', 'Blue', 'Yellow', 'Green', 'Orange', 'Purple', 'Teal'], true)) {
                     array_pop($tokens);
                 }
@@ -1268,15 +1121,11 @@ class ItemVariantResolver
                 $matched = $this->matchWeaponKindSuffix($tokens);
 
                 if ($matched !== null) {
-                    // Kind surface forms canonicalize onto their base kind
-                    // ('Twin Shotgun' -> 'Shotgun', 'Laser Pointer' ->
-                    // 'Pointer', 'Frag'/'Toy Pistol' -> 'Pistol').
                     $kindTokens = array_values(array_filter(
                         explode(' ', $matched),
                         static fn (string $token): bool => ! in_array($token, ['Laser', 'Twin', 'Assault', 'Frag', 'Toy', 'Combat'], true),
                     ));
 
-                    // Lexicon entries never reduce to nothing; guard anyway.
                     $kind = $kindTokens === [] ? $matched : implode(' ', $kindTokens);
                     $stemTokens = array_slice($tokens, 0, -count(explode(' ', $matched)));
                 } else {
@@ -1289,9 +1138,6 @@ class ItemVariantResolver
             array_shift($stemTokens);
         }
 
-        // Editions drop the damage word ('Quartz Energy SMG' vs 'Quartz
-        // "GCD-Army" SMG'), so it is stripped from the stem while more than
-        // one token remains.
         while (count($stemTokens) > 1 && in_array($stemTokens[count($stemTokens) - 1], ['Energy', 'Laser'], true)) {
             array_pop($stemTokens);
         }
@@ -1333,11 +1179,6 @@ class ItemVariantResolver
         return $best;
     }
 
-    /**
-     * Class family: class_name cut at the first two-digit model index or
-     * 's<N>' size segment (the cut segment stays); a class with no cut
-     * segment is its own family.
-     */
     private function extractWeaponFamily(string $className): ?string
     {
         if ($className === '') {
@@ -1346,8 +1187,6 @@ class ItemVariantResolver
 
         $segments = explode('_', $className);
 
-        // 'Carryable_1H_CU_Glowstick_*' carries colorway and product names
-        // in one class family; the name grammar owns those.
         if (strcasecmp($segments[0], 'carryable') === 0) {
             return null;
         }
@@ -1359,8 +1198,6 @@ class ItemVariantResolver
 
             $family = array_slice($segments, 0, $i + 1);
 
-            // Tail segments stay after the cut anchor ('behr_rifle_ballistic_02_mag'
-            // reproduces only when the 'mag' after the '02' anchor is included).
             if (in_array($segments[$i + 1] ?? null, ['mag', 'missile', 'rocket'], true)) {
                 $family[] = $segments[$i + 1];
             }
@@ -1399,12 +1236,10 @@ class ItemVariantResolver
             return null;
         }
 
-        // CIG sometimes uses U+00A0 as the only separator; \s misses it.
         $normalized = str_replace(["\u{00A0}", "\u{202F}"], ' ', $name);
         $tokens = preg_split('/\s+/u', trim($normalized)) ?: [];
         $tokens = array_values(array_filter($tokens, static fn (string $token): bool => $token !== ''));
 
-        // A lone word is not a line identity: 75 piercings are all named "Ball".
         if (count($tokens) < 2) {
             return null;
         }
@@ -1503,15 +1338,10 @@ class ItemVariantResolver
             }
         }
 
-        // Singletons survive; the leaf merge can still reassemble fragments.
         return $subjectComponent;
     }
 
     /**
-     * CIG tags some colorways into differently named lines ("Citadel Arms
-     * Icefall" is Citadel-SE), so components sharing exactly one Set leaf
-     * sweep in same-bucket peers carrying that leaf.
-     *
      * @param  array<int, ItemData>  $component
      * @return array<int, ItemData>
      */
@@ -1542,8 +1372,6 @@ class ItemVariantResolver
 
         $leafUuid = (string) key($common);
 
-        // CIG doubles some manufacturers into a same-named Set leaf (Artimex
-        // and Testudo both carry Set leaf "QuirinusTech").
         foreach ($component as $member) {
             if (in_array($common[$leafUuid], $this->setTagTaxonomy()->roleLeafNames($member, 'Manufacturer'), true)) {
                 return $component;
@@ -1666,8 +1494,6 @@ class ItemVariantResolver
         }
 
         if ($prefix === null) {
-            // No derivable class identity: the raw tag pool spans the whole
-            // domain, so anchor nothing rather than everything.
             return [];
         }
 
@@ -1731,13 +1557,6 @@ class ItemVariantResolver
     }
 
     /**
-     * The member's own label from its own name parse: the colorway its
-     * lane slot word leaves behind. Groups whose set_name is a longer
-     * line than some members carry mislabel those members when stripped
-     * against the set_name ("Zeus Exploration Suit" next to "Zeus
-     * Exploration Helmet Starscape" -> "Starscape"). A quoted segment is
-     * CIG's own edition marker ("Novikov \"Expo\" Backpack" -> "Expo").
-     *
      * @param  array{uuid?: string, name?: string, classification?: string}|null  $member
      */
     private static function memberOwnColorway(?array $member): ?string
@@ -1769,11 +1588,6 @@ class ItemVariantResolver
     }
 
     /**
-     * Within the tag-anchored subfamily, drop the leading slot word when
-     * it dominates; members whose label does not carry it keep their
-     * full original name, quote-wrapped so downstream normalizeVariantName
-     * treats them as verbatim.
-     *
      * @param  array<string, string>  $map  uuid => label, modified in place
      * @param  array<string, string>  $originalNames  uuid => original name
      * @param  array<string, bool>  $preStrippedUuids
@@ -1795,10 +1609,6 @@ class ItemVariantResolver
                 continue;
             }
 
-            // Only slot words are strippable. Without this gate any paired
-            // modifier ("Dark Red", "Dark Green") forms a 2/2 majority and
-            // the quote-restore fallback then resets every clean label back
-            // to its full original name (seen on Venture Arms).
             if (! in_array($m[1], self::SLOT_WORDS, true)) {
                 continue;
             }
@@ -1816,7 +1626,7 @@ class ItemVariantResolver
         $second = array_slice($counts, 1, 1);
 
         if ($second !== [] && reset($second) === $counts[$word]) {
-            return; // tie: no dominant slot word
+            return;
         }
 
         if ($counts[$word] < $pool * 2 / 3) {
@@ -1956,9 +1766,6 @@ class ItemVariantResolver
     }
 
     /**
-     * Union-find over item ids: every member seeds as its own root, then
-     * bucket mates merge onto their bucket head.
-     *
      * @param  array<int, ItemData>  $members
      * @param  array<int, array<int, ItemData>>  $buckets
      * @return array<int, int> item id -> root id
@@ -2003,8 +1810,6 @@ class ItemVariantResolver
             return $this->queryCache[$cacheKey];
         }
 
-        // 'gameVersion' has no reader anywhere; eager-loading it costs one
-        // identical query per fetch.
         $results = $queryBuilder()->with(['item'])
             ->orderBy('class_name')
             ->orderBy('id')

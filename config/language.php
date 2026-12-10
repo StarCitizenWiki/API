@@ -9,7 +9,6 @@ return [
     'german' => Language::GERMAN,
     'chinese' => Language::CHINESE,
 
-    // @Todo Codes need to be updated if more are added
     'codes' => [
         'de',
         'en',

@@ -18,8 +18,6 @@ class StarmapLocationDataFactory extends Factory
     protected $model = StarmapLocationData::class;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array
@@ -72,7 +70,6 @@ class StarmapLocationDataFactory extends Factory
             ->afterCreating(static function (StarmapLocationData $locationData): void {
                 $dirty = false;
 
-                // Backfill parent denorm columns
                 if ($locationData->parent_data_id !== null && $locationData->parent_name === null) {
                     $parent = StarmapLocationData::find($locationData->parent_data_id);
                     if ($parent !== null) {
@@ -84,7 +81,6 @@ class StarmapLocationDataFactory extends Factory
                     }
                 }
 
-                // Backfill star denorm columns
                 if ($locationData->star_data_id !== null && $locationData->star_system_name === null) {
                     $star = StarmapLocationData::find($locationData->star_data_id);
                     if ($star !== null) {
@@ -96,7 +92,6 @@ class StarmapLocationDataFactory extends Factory
                     }
                 }
 
-                // Backfill JSON-extracted denorm columns from data
                 $data = $locationData->data ?? [];
 
                 if ($locationData->type_classification === null) {
@@ -134,7 +129,6 @@ class StarmapLocationDataFactory extends Factory
                     $dirty = true;
                 }
 
-                // Backfill tag denorm columns
                 if ($locationData->location_hierarchy_entity_tag_id !== null && $locationData->tag_name === null) {
                     $tag = EntityTag::find($locationData->location_hierarchy_entity_tag_id);
                     if ($tag !== null) {
@@ -148,7 +142,6 @@ class StarmapLocationDataFactory extends Factory
                     $locationData->saveQuietly();
                 }
 
-                // Update parent's child_count (version-scoped)
                 if ($locationData->parent_data_id !== null) {
                     $parent = StarmapLocationData::find($locationData->parent_data_id);
                     if ($parent !== null) {

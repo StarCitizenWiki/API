@@ -19,8 +19,6 @@ use function Laravel\Prompts\text;
 class AddUser extends Command implements PromptsForMissingInput
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'user:add
@@ -30,15 +28,10 @@ class AddUser extends Command implements PromptsForMissingInput
         {--admin : Mark the user as an administrator}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Create a new user';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $name = (string) $this->argument('name');
@@ -83,8 +76,6 @@ class AddUser extends Command implements PromptsForMissingInput
     }
 
     /**
-     * Prompt for missing input arguments using the returned questions.
-     *
      * @return array<string, callable>
      */
     protected function promptForMissingArgumentsUsing(): array

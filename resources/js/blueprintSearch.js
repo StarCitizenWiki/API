@@ -1,9 +1,3 @@
-/**
- * Alpine component for the blueprint search panel.
- *
- * Replaces the inline initSearchPanel() script (~444 lines).
- * Reads config from the #blueprint-show-data JSON payload.
- */
 export function blueprintSearch() {
     return {
         query: "",
@@ -13,26 +7,20 @@ export function blueprintSearch() {
         showEmpty: false,
         emptyMessage: "",
 
-        // Resource filter state
         filterOpen: false,
         resourceTypes: [],
         selectedUuids: [],
         filterLoading: false,
 
-        // Config (loaded from JSON payload in init)
         _config: {},
         _initialResults: [],
         _initialResultCount: 0,
         _activeController: null,
         _debounceTimer: null,
 
-        // --- Computed-like getters ---
-
         get selectedCount() {
             return this.selectedUuids.length;
         },
-
-        // --- Init ---
 
         init() {
             const el = document.getElementById("blueprint-show-data");
@@ -55,20 +43,16 @@ export function blueprintSearch() {
                 return;
             }
 
-            // Read initial query from the input element (set by PHP value="" attribute)
             this.$nextTick(() => {
                 this.query = this.$refs.searchInput?.value?.trim() ?? "";
             });
 
-            // Show initial results
             this.results = [...this._initialResults];
             this.resultCount = this._initialResultCount;
             this.syncEmptyState();
 
             this.loadResourceFilters();
         },
-
-        // --- Search ---
 
         onSearchInput() {
             clearTimeout(this._debounceTimer);
@@ -151,8 +135,6 @@ export function blueprintSearch() {
                     : "No blueprints matched the current search and resource filters.";
         },
 
-        // --- Result rendering helpers ---
-
         pluralizeResults(count) {
             return `${count} result${count === 1 ? "" : "s"}`;
         },
@@ -222,8 +204,6 @@ export function blueprintSearch() {
             }
         },
 
-        // --- Resource filter ---
-
         toggleFilter() {
             this.filterOpen = !this.filterOpen;
         },
@@ -287,8 +267,6 @@ export function blueprintSearch() {
         },
     };
 }
-
-// --- Shared utility functions ---
 
 function numVal(value, fallback = 0) {
     const n = Number(value);

@@ -14,9 +14,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Translate all Comm-Links without a translation in the configured target locale.
- */
 class TranslateCommLinks implements ShouldQueue
 {
     use Dispatchable;
@@ -25,9 +22,6 @@ class TranslateCommLinks implements ShouldQueue
     use SerializesModels;
     use TranslatesModelBatch;
 
-    /**
-     * Categories that should be translated with more formal language.
-     */
     private array $formalCategories = ['Lore', 'Short Stories'];
 
     /**
@@ -35,9 +29,6 @@ class TranslateCommLinks implements ShouldQueue
      */
     public function __construct(public readonly array $commLinkIds = []) {}
 
-    /**
-     * Execute the job.
-     */
     public function handle(TranslationService $translator): void
     {
         Log::info('Translating Comm-Links');

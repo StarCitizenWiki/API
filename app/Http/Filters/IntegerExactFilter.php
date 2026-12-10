@@ -7,9 +7,6 @@ namespace App\Http\Filters;
 use Illuminate\Database\Eloquent\Builder;
 use Spatie\QueryBuilder\Filters\Filter;
 
-/**
- * Exact-match filter for integer columns with optional letter alias map, e.g. item grade A-G to 1-7
- */
 final class IntegerExactFilter implements Filter
 {
     /**
@@ -24,7 +21,6 @@ final class IntegerExactFilter implements Filter
         $integers = [];
 
         foreach ($values as $item) {
-            // Fractional numeric input must be skipped, not cast-truncated; junk stays ignored per Q-6 triage.
             if (is_int($item) || (is_string($item) && preg_match('/^-?\d+$/', $item) === 1)) {
                 $integers[] = (int) $item;
 

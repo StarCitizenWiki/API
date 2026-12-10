@@ -15,15 +15,8 @@ class SlugService
     private const int MAX_RETRIES = 10;
 
     /**
-     * Assign a unique slug to a model and persist it.
-     *
-     * Uses retry-on-conflict: attempts to save, catches unique constraint
-     * violations (SQLSTATE 23505), and retries with an incremented suffix.
-     * This is safe for parallel imports - no TOCTOU gap.
-     *
      * @param  class-string<Model>  $modelClass
      * @param  list<string>  $localMap  Slugs already claimed in this batch (passed by reference)
-     * @param  string  $slugColumn  The column holding the slug
      */
     public function assignUniqueSlug(Model $model, string $baseName, string $fallback, string $slugColumn = 'slug'): string
     {
@@ -68,15 +61,8 @@ class SlugService
     }
 
     /**
-     * Generate a unique slug for batch upsert operations.
-     *
-     * Checks both a local in-memory map and the database for conflicts.
-     * The actual upsert call handles atomicity - this method just
-     * reduces unnecessary collisions.
-     *
      * @param  class-string<Model>  $modelClass
      * @param  list<string>  $localMap  Slugs already claimed in this batch (passed by reference)
-     * @param  string  $slugColumn  The column holding the slug
      * @param  array<string, list<string>>  $ignoredValuesByColumn  Existing rows to ignore while checking database conflicts
      */
     public function generateUniqueSlugForBatch(

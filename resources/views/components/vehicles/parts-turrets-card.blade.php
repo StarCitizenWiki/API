@@ -168,7 +168,6 @@
     </section>
 @endif
 
-<!-- Turrets -->
 @if ($showTurrets && $hasTurretData)
     <section class="card card-border bg-base-100 shadow">
         <div class="card-body p-5 sm:p-6">

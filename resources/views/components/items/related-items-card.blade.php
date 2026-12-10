@@ -21,7 +21,6 @@
         'current' => ($item['uuid'] ?? null) === $currentItemUuid,
     ], $setItems);
 
-    // The current item
     $makeRow = static fn (array $peer, string $meta): array => [
         'uuid' => $peer['uuid'] ?? null,
         'label' => $peer['name'] ?? '-',

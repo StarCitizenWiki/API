@@ -15,8 +15,6 @@ use Illuminate\Support\Str;
 class ComputeVersionDiff extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'game:compute-version-diff
@@ -25,15 +23,10 @@ class ComputeVersionDiff extends Command
         {--type= : Only compute diff for a specific entity type (item, vehicle, blueprint, mission)}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Compute diff between a game version and its predecessor';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $types = $this->resolveEntityTypes();

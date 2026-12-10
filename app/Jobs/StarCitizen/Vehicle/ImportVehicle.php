@@ -73,17 +73,11 @@ class ImportVehicle implements ShouldQueue
 
     protected Collection $rawData;
 
-    /**
-     * Create a new job instance.
-     */
     public function __construct(Collection $rawData)
     {
         $this->rawData = $rawData;
     }
 
-    /**
-     * Execute the job.
-     */
     public function handle(): void
     {
         Log::info(
@@ -114,9 +108,6 @@ class ImportVehicle implements ShouldQueue
         $this->syncComponents($vehicle);
     }
 
-    /**
-     * @return array Parsed Vehicle Data
-     */
     public function getData(): array
     {
         return [
@@ -169,7 +160,7 @@ class ImportVehicle implements ShouldQueue
         } catch (ModelNotFoundException $e) {
             $this->fail('Could not get default Production Node. Was the database seeded?');
 
-            return 0; // Does not happen
+            return 0;
         }
 
         return $id;
@@ -195,13 +186,11 @@ class ImportVehicle implements ShouldQueue
         } catch (ModelNotFoundException $e) {
             $this->fail($notSeededMessage);
 
-            return 0; // Does not happen
+            return 0;
         }
     }
 
     /**
-     * Formats Vehicle Numbers
-     *
      * @param  string|int|float  $number
      */
     private function formatNum($number): ?string
@@ -213,12 +202,6 @@ class ImportVehicle implements ShouldQueue
         return number_format((float) $number, 2, '.', '');
     }
 
-    /**
-     * Syncs Vehicle Foci IDs to the Model and generates a Changelog if the Focus has changed
-     *
-     *
-     * @return array Changed vehicle focis
-     */
     private function syncFociIds(Vehicle $vehicle): array
     {
         $focus = new Focus($this->rawData);
@@ -226,12 +209,6 @@ class ImportVehicle implements ShouldQueue
         return $vehicle->foci()->sync($focus->getVehicleFociIDs());
     }
 
-    /**
-     * Syncs Vehicle Component IDs to the Model and generates a Changelog if the Focus has changed
-     *
-     *
-     * @return array Changed components
-     */
     private function syncComponents(Vehicle $vehicle): array
     {
         $component = new Component($this->rawData);

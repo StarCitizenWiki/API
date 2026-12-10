@@ -56,8 +56,6 @@ class ImportItemData implements ShouldQueue
     }
 
     /**
-     * Execute the job.
-     *
      * @throws JsonException
      */
     public function handle(): void
@@ -108,9 +106,6 @@ class ImportItemData implements ShouldQueue
                 $this->syncCommodities($itemData, $itemPayload);
             });
         } catch (Throwable $e) {
-            // A rolled-back transaction leaves the cached item with a dead id or uncommitted
-            // slug/translations, and the tag lookup may reference tags created inside it.
-            // Drop both so a same-process retry recreates them instead of reusing them.
             unset(self::$itemCache[$uuid]);
             self::$entityTagsLookup = null;
 
@@ -306,17 +301,12 @@ class ImportItemData implements ShouldQueue
         return (int) $value;
     }
 
-    /**
-     * Tries to remove the leading part of a description containing data
-     */
     private function getDescriptionText(string $description): string
     {
-        // Normalize escaped whitespace-only lines between escaped newlines
         $description = str_replace('\\n \\n', '\\n\\n', $description);
 
         $description = trim(str_replace('\n', "\n", $description));
 
-        // Normalize literal whitespace-only lines between newlines ("\n \n", "\n\u{00A0}\n" -> "\n\n")
         $description = preg_replace('/\n[ \t\x{00A0}]+\n/u', "\n\n", $description);
 
         $description = str_replace(['‘', '’', '`', '´', ' '], ['\'', '\'', '\'', '\'', ' '], $description);
@@ -340,7 +330,6 @@ class ImportItemData implements ShouldQueue
                 return $carry && self::isDataLine($line);
             }, true);
 
-            // Accept as data section: 2+ all-data lines, or 1 data line when there are other parts
             if ($allData && (count($lines) >= 2 || count($exploded) > 1)) {
                 $hadDataSection = true;
 
@@ -350,8 +339,6 @@ class ImportItemData implements ShouldQueue
             $cleaned[] = $part;
         }
 
-        // Strip leading data lines from remaining parts if we had a data section,
-        // or for single-part descriptions with no \n\n separator.
         if ($hadDataSection || count($cleaned) === 1) {
             $finalCleaned = [];
             foreach ($cleaned as $part) {
@@ -377,18 +364,12 @@ class ImportItemData implements ShouldQueue
         return trim(implode("\n\n", $cleaned));
     }
 
-    /**
-     * Check if a line looks like a data line ("Key: Value") rather than prose.
-     * Data lines have a short Title Case label before the colon.
-     */
     private static function isDataLine(string $line): bool
     {
-        // Quick pre-check: must contain a colon with content after it
         if (! preg_match('/^[A-Z\d][A-Za-z\s.\-]{0,33}[\xef\xbc\x9a:]\s*\S/m', $line)) {
             return false;
         }
 
-        // Extract the label part (before the colon)
         $colonPos = mb_strpos($line, ':');
         $fullWidthPos = mb_strpos($line, '：');
         if ($fullWidthPos !== false && ($colonPos === false || $fullWidthPos < $colonPos)) {
@@ -400,9 +381,6 @@ class ImportItemData implements ShouldQueue
 
         $label = trim(mb_substr($line, 0, $colonPos));
 
-        // Split label into words and check Title Case
-        // Data labels have all major words starting uppercase (e.g. "G-Force Tolerance")
-        // Prose has lowercase words before the colon (e.g. "The Buccaneer here:")
         $minorWords = ['of', 'the', 'a', 'an', 'in', 'for', 'to', 'and', 'or', 'de', 'la', 'le'];
         $words = preg_split('/[\s.\-]+/u', $label);
 
@@ -412,7 +390,7 @@ class ImportItemData implements ShouldQueue
             }
             $firstChar = mb_substr($word, 0, 1);
             if ($firstChar !== mb_strtoupper($firstChar) || ! preg_match('/\p{L}/u', $firstChar)) {
-                return false; // Found a non-minor word starting with lowercase
+                return false;
             }
         }
 
@@ -578,7 +556,6 @@ class ImportItemData implements ShouldQueue
 
         $slugified = Str::slug($name);
 
-        // If the name produces a generic or empty slug, use the unique ID-based fallback
         if ($slugified === '' || $slugified === 'placeholder') {
             $name = "item-{$item->id}";
         }

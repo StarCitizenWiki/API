@@ -9,10 +9,6 @@ use Illuminate\Support\Collection;
 class DeepDiff
 {
     /**
-     * Compute a deep recursive diff between two values.
-     * Returns a flat map of dot-notation paths to ['old' => ..., 'new' => ...].
-     * Only paths that actually changed are included.
-     *
      * @return array<string, array{old: mixed, new: mixed}>
      */
     public static function diff(mixed $old, mixed $new): array
@@ -24,10 +20,7 @@ class DeepDiff
     }
 
     /**
-     * Diff scalar columns between two models/arrays.
-     * Only includes keys where the value actually changed.
-     *
-     * @param  array<string, mixed>  $columns  Column names to compare
+     * @param  array<string, mixed>  $columns
      * @return array<string, array{old: mixed, new: mixed}>
      */
     public static function diffColumns(array $old, array $new, array $columns): array
@@ -47,9 +40,6 @@ class DeepDiff
     }
 
     /**
-     * Build a nested tree from flat column_changes and data_changes.
-     * Column changes appear as top-level leaves. Data changes are nested by dot-notation path.
-     *
      * @param  array<string, mixed>  $columnChanges
      * @param  array<string, mixed>  $dataChanges
      * @return array<string, mixed>
@@ -84,10 +74,6 @@ class DeepDiff
         return $tree;
     }
 
-    /**
-     * Determine the overall direction of a change-tree branch.
-     * Returns 'added', 'removed', or 'mixed'.
-     */
     public static function branchDirection(array $node): string
     {
         $hasAdded = false;
@@ -140,7 +126,6 @@ class DeepDiff
         return 'mixed';
     }
 
-    /** Format a value for display in the change tree. */
     public static function formatValue(mixed $val): string
     {
         if ($val === null) {
@@ -162,15 +147,12 @@ class DeepDiff
         return (string) $val;
     }
 
-    /** Check if a tree node is a leaf (has 'old'/'new' keys). */
     public static function isLeaf(mixed $value): bool
     {
         return is_array($value) && array_key_exists('old', $value);
     }
 
     /**
-     * Expand leaf values into sub-leaves when they are arrays.
-     *
      * @return array<string, mixed>
      */
     private static function expandLeaf(mixed $old, mixed $new): array
@@ -184,10 +166,6 @@ class DeepDiff
             return ['old' => $old, 'new' => $new];
         }
 
-        // If old has content but new is an empty array, the whole thing was
-        // removed - return a simple leaf (normalized new to null) so the
-        // template renders it as a crossed-out key rather than expanding into
-        // meaningless #0/#1 entries.
         if (($oldIsAssoc || $oldIsList) && is_array($new) && $new === []) {
             return ['old' => $old, 'new' => null];
         }
@@ -215,8 +193,6 @@ class DeepDiff
     }
 
     /**
-     * Expand indexed arrays into #0, #1, ... branches, pairing by index.
-     *
      * @return array<string, mixed>
      */
     private static function expandIndexedList(mixed $old, mixed $new): array
@@ -326,7 +302,6 @@ class DeepDiff
         }
     }
 
-    /** Check if an array is associative (has string keys). */
     private static function isAssociative(mixed $value): bool
     {
         if (! is_array($value) || $value === []) {

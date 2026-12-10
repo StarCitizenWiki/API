@@ -9,12 +9,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
-/**
- * Validates index/filters endpoint query params. Laravel cannot match dotted
- * rule keys (filter.crew.min) against literal query keys (filter[crew.min]),
- * so the filter bag is undotted for validation only; the query builder keeps
- * reading the untouched request input.
- */
 class FilterInput
 {
     /**
@@ -27,10 +21,6 @@ class FilterInput
         if (is_array($data['filter'] ?? null)) {
             $undotted = Arr::undot($data['filter']);
 
-            // When a dotted key collides with a scalar key (filter[crew.min] +
-            // filter[crew]), undot silently drops or overwrites values, so the
-            // validated data no longer matches the input the query builder
-            // reads. Reject the request instead of letting junk reach the DB.
             if (self::leafCount($data['filter']) !== self::leafCount($undotted)) {
                 throw ValidationException::withMessages([
                     'filter' => 'The filter parameters are ambiguous.',

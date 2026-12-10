@@ -14,11 +14,6 @@ function curatedWikiFixture(string $name): string
     return file_get_contents(__DIR__.'/../../../../Fixtures/Wiki/'.$name) ?: '';
 }
 
-/**
- * Fakes the wiki api keyed on the request query shape: generator=categorymembers
- * requests get the configured category titles, prop=revisions requests get the
- * configured pages/redirects.
- */
 function fakeWiki(array $shipTitles, array $groundTitles, array $pages, array $redirects = []): void
 {
     config(['images.throttle_microseconds' => 0]);

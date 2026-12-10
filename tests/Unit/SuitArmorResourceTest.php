@@ -35,10 +35,6 @@ describe('deriveType', function (): void {
     });
 
     it('returns null type without triggering a null-string deprecation when type is null (regression)', function (): void {
-        // `game_item_data.type` is nullable. When it is null and the item name
-        // carries no recognised token, deriveType() falls through to the inner
-        // match that reads $itemType. Promoting deprecations to exceptions
-        // proves the code no longer passes null to str_contains().
         $item = new ItemData([
             'name' => 'Test Undersuit',
             'type' => null,

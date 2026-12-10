@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Game\Concerns;
 
-/**
- * Shared normalization helpers for resource and normalizer classes.
- */
 trait NormalizesValues
 {
     /**
@@ -47,9 +44,6 @@ trait NormalizesValues
     }
 
     /**
-     * Normalize a raw tag list (array or space-delimited string) into a
-     * filtered, re-indexed array. Returns null when no valid tags remain.
-     *
      * @return string[]|null
      */
     protected static function normalizeTagList(array|string|null $raw): ?array

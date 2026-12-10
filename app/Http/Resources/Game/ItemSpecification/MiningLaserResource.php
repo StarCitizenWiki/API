@@ -164,8 +164,8 @@ class MiningLaserResource extends AbstractItemSpecificationResource
             'laser_power' => [
                 'min' => Arr::get($miningLaser, 'MinPowerTransfer'),
                 'max' => Arr::get($miningLaser, 'PowerTransfer'),
-                'minimum' => Arr::get($miningLaser, 'MinPowerTransfer'),  // deprecated: use min
-                'maximum' => Arr::get($miningLaser, 'PowerTransfer'),  // deprecated: use max
+                'minimum' => Arr::get($miningLaser, 'MinPowerTransfer'),
+                'maximum' => Arr::get($miningLaser, 'PowerTransfer'),
             ],
 
             'modifiers' => collect($modifierBlock)

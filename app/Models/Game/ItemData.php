@@ -301,11 +301,9 @@ class ItemData extends Model
             ->whereNotIn(
                 $this->qualifyColumn('sub_type'),
                 [
-                    // Magazines
                     'Magazine',
                     'Missile',
 
-                    // Ship Weapon Attachments
                     'FiringMechanism',
                     'Ventilation',
                     'PowerArray',
@@ -345,14 +343,6 @@ class ItemData extends Model
     public function scopeVehicleItems(Builder $query): Builder
     {
         return $query
-            // ->where('class_name', 'NOT LIKE', '%test%')
-            // ->where('class_name', 'NOT LIKE', '%lowpoly%')
-            // ->where('class_name', 'NOT LIKE', '%dummy%')
-            // ->where('class_name', 'NOT LIKE', '%_mm')
-            // ->where('class_name', 'NOT LIKE', '%s%_idris_m')
-            // ->where('class_name', 'NOT LIKE', '%s%_turret')
-            // ->where('class_name', 'NOT LIKE', 'mrck_s05_orig_%')
-            // ->where('class_name', 'NOT LIKE', 'mrck_s05_behr_quad_s03_a')
             ->whereIn($this->qualifyColumn('type'), [
                 'Arm',
                 'Armor',

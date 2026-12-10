@@ -9,9 +9,6 @@ use App\Services\Parser\ShipMatrix\AbstractBaseElement as BaseElement;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Class ProductionNote
- */
 class ProductionNote extends BaseElement
 {
     protected const PRODUCTION_NOTE = 'production_note';
@@ -62,9 +59,6 @@ class ProductionNote extends BaseElement
         }
     }
 
-    /**
-     * Returns the normalized Production Status
-     */
     private function getNormalizedStatus(): ?string
     {
         $status = $this->rawData->get(self::PRODUCTION_NOTE);

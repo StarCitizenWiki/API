@@ -4,14 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Resources\Game\Vehicle\Concerns;
 
-/**
- * Maps equipment Type values to canonical display categories
- */
 trait CategorizesEquipmentType
 {
     /**
-     * Return all known category labels in canonical display order.
-     *
      * @return list<string>
      */
     public static function categoryOrder(): array
@@ -59,12 +54,6 @@ trait CategorizesEquipmentType
     }
 
     /**
-     * Categorize an equipment type string into a display label.
-     *
-     * Handles both primary types (e.g. "Shield") and dotted types (e.g. "Shield.UNDEFINED").
-     * Falls back to "Other" for unknown types, with special handling for relay-only
-     * types that don't appear in the regular loadout port list.
-     *
      * @param  string  $type  Primary equipment type (before the dot).
      * @param  string|null  $subType  Sub-type after the dot (e.g. "MannedTurret").
      * @param  string|null  $className  Optional class name for turret disambiguation.
@@ -116,7 +105,6 @@ trait CategorizesEquipmentType
             default => str_starts_with($type, 'Flair') ? 'Customization' : 'Other',
         };
 
-        // Turret sub-type disambiguation
         if ($category === 'Turrets') {
             if ($className !== null && str_contains($className, 'Remote')) {
                 $category = 'Remote Turrets';
@@ -131,10 +119,7 @@ trait CategorizesEquipmentType
     }
 
     /**
-     * Categorize a raw loadout port array into a display category.
-     *
      * @param  array<string, mixed>  $item  Raw port entry from loadout JSON.
-     * @return string Display category label.
      */
     public function categorizeRawPort(array $item): string
     {
@@ -166,8 +151,6 @@ trait CategorizesEquipmentType
     }
 
     /**
-     * Check whether a raw port represents a NOITEM_Vehicle type.
-     *
      * @param  array<string, mixed>  $port
      */
     protected function isAttachedVehiclePort(array $port): bool
@@ -179,12 +162,6 @@ trait CategorizesEquipmentType
             || array_any($compatibleTypes, fn (array $compatibleType): bool => ($compatibleType['Type'] ?? '') === 'NOITEM_Vehicle');
     }
 
-    /**
-     * Fallback categorization based on hardpoint naming patterns.
-     *
-     * Used when no enriched Type data is available (empty ports without installed items).
-     * Labels match the type-based categories from categorizeEquipmentType().
-     */
     protected function categorizeByHardpointName(string $hardpoint): string
     {
         return match (true) {

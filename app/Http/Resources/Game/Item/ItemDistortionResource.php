@@ -37,7 +37,7 @@ class ItemDistortionResource extends AbstractBaseResource
             'decay_rate' => round(Arr::get($this, 'DecayRate', 0), 2),
             'decay_delay' => Arr::get($this, 'DecayDelay'),
             'max' => Arr::get($this, 'Maximum'),
-            'maximum' => Arr::get($this, 'Maximum'),  // deprecated: use max
+            'maximum' => Arr::get($this, 'Maximum'),
             'overload_ratio' => Arr::get($this, 'OverloadRatio'),
             'warning_ratio' => Arr::get($this, 'WarningRatio'),
             'recovery_ratio' => Arr::get($this, 'RecoveryRatio'),

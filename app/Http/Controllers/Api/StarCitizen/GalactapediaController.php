@@ -60,8 +60,6 @@ class GalactapediaController extends Controller
     }
 
     /**
-     * Relationships required by list resources to avoid per-row lazy loads.
-     *
      * @return array<int, string>
      */
     private function listResourceRelations(): array
@@ -73,9 +71,6 @@ class GalactapediaController extends Controller
         ];
     }
 
-    /**
-     * Build base query with filters, sorts, and counts for articles.
-     */
     private function buildBaseQuery(Request $request): QueryBuilder
     {
         return QueryBuilder::for(Article::class, $request)

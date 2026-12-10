@@ -38,7 +38,6 @@ return new class extends Migration
 
     private function backfillPostgres(): void
     {
-        // Identity from starmap_locations
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET location_uuid = loc.uuid,
@@ -47,7 +46,6 @@ return new class extends Migration
             WHERE gsld.starmap_location_id = loc.id
         ');
 
-        // Parent/star detail (rows with both parent and star)
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET parent_name = parent.name,
@@ -67,7 +65,6 @@ return new class extends Migration
               AND gsld.star_data_id = star.id
         ');
 
-        // Rows with NULL parent but has star
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET star_name = star.name,
@@ -80,7 +77,6 @@ return new class extends Migration
               AND gsld.parent_data_id IS NULL
         ');
 
-        // JSON extracts
         DB::statement("
             UPDATE game_starmap_location_data SET
                 type_classification = data #>> '{Type,Classification}',
@@ -92,7 +88,6 @@ return new class extends Migration
                 hide_minor_locations = COALESCE((data #>> '{OnlyShowWhenParentSelected}')::boolean, false)
         ");
 
-        // Tag from entity_tags
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET tag_uuid = et.uuid,
@@ -101,7 +96,6 @@ return new class extends Migration
             WHERE gsld.location_hierarchy_entity_tag_id = et.id
         ');
 
-        // Child count
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET child_count = COALESCE(aggregated.cnt, 0)
@@ -114,7 +108,6 @@ return new class extends Migration
             WHERE gsld.id = aggregated.parent_data_id
         ');
 
-        // Has resources
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET has_resources = EXISTS(

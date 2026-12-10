@@ -17,7 +17,6 @@ it('busts the shipmatrix filter cache when the job runs', function (): void {
     Cache::forever($cacheKey, ['cached-shipmatrix-list']);
     Cache::forever($secondaryCacheKey, ['cached-filtered-shipmatrix-list']);
 
-    // Invalid payload so the import aborts; the cache bust happens up front.
     Http::fake(['*' => Http::response(['success' => 0], 200)]);
 
     (new ImportShipMatrix)->handle(app(RsiDownloadClient::class));

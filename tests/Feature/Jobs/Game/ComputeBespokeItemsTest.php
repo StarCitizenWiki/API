@@ -125,8 +125,6 @@ it('does not rewrite unchanged rows on a repeat run', function (): void {
 
     $this->travel(1)->hour();
 
-    // Re-run with identical input: both rows already match their target, so
-    // neither should be rewritten (mirrors SyncItemCraftability's guard).
     (new ComputeBespokeItems($this->version->id))->handle();
 
     expect($bespoke->fresh()->updated_at->getTimestamp())->toBe($bespokeTs->getTimestamp())
@@ -134,7 +132,6 @@ it('does not rewrite unchanged rows on a repeat run', function (): void {
 });
 
 it('flips rows whose bespoke classification changed', function (): void {
-    // Should NOT be bespoke, but is currently flagged bespoke with stale tags.
     $wasBespoke = ItemData::factory()->create([
         'game_version_id' => $this->version->id,
         'class_name' => 'Generic_Universal_Item',
@@ -143,7 +140,6 @@ it('flips rows whose bespoke classification changed', function (): void {
         'bespoke_vehicle_tags' => ['STALE'],
     ]);
 
-    // Should be bespoke, but is currently flagged not bespoke.
     $wasGeneric = ItemData::factory()->create([
         'game_version_id' => $this->version->id,
         'class_name' => 'WPN_Colonial_Test_Item',

@@ -163,7 +163,6 @@ describe('meta.resource after following search redirect', function (): void {
                 'data' => ['stdItem' => []],
             ]);
 
-        // Follow redirect from search to items
         $redirectResponse = $this->getJson('/api/search/SearchMetaItem');
         $redirectResponse->assertStatus(302);
 

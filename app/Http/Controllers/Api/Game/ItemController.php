@@ -73,10 +73,6 @@ class ItemController extends Controller
         ];
     }
 
-    /**
-     * Parent-level identifier match shared by the versioned lookup and the not-found fallback
-     * so both accept the same identifier forms (uuid, slug).
-     */
     private function matchItemIdentifier(Builder $query, string $identifier, string $slug, bool $isUuid): Builder
     {
         return $isUuid
@@ -84,10 +80,6 @@ class ItemController extends Controller
             : $query->where('slug', $slug);
     }
 
-    /**
-     * Data-level identifier match (in-game name or class name) shared by the versioned lookup
-     * and the not-found fallback so both accept the same identifier forms.
-     */
     private function matchItemDataIdentifier(Builder $query, string $identifier, string $original): Builder
     {
         $underscored = str_replace(' ', '_', $identifier);
@@ -363,9 +355,6 @@ class ItemController extends Controller
         ];
     }
 
-    /**
-     * Get allowed includes derived from include definitions.
-     */
     private function allowedIncludes(): array
     {
         return IncludeDefinition::toSpatieIncludes($this->includeDefinitions());
@@ -392,9 +381,6 @@ class ItemController extends Controller
         );
     }
 
-    /**
-     * Build base query with filters, sorts, and includes for items.
-     */
     private function buildBaseQuery(Request $request): QueryBuilder
     {
         $versionCode = $this->gameVersionCode();
@@ -441,8 +427,6 @@ class ItemController extends Controller
     }
 
     /**
-     * Get JSON-backed sort fields from configuration.
-     *
      * @return array<AllowedSort>
      */
     private function allowedJsonSorts(): array
@@ -488,9 +472,7 @@ class ItemController extends Controller
             AllowedFilter::custom('size', new IntegerExactFilter, 'game_item_data.size'),
             AllowedFilter::custom('grade', new IntegerExactFilter(ItemGrade::labelMap()), 'game_item_data.grade'),
             AllowedFilter::exact('class'),
-            AllowedFilter::callback('include_irrelevant', static function (Builder $query): void {
-                // noop
-            }),
+            AllowedFilter::callback('include_irrelevant', static function (Builder $query): void {}),
             AllowedFilter::custom('rarity', new NonEmptyExactFilter, 'game_item_data.rarity'),
             AllowedFilter::callback('event_source', static function (Builder $query, mixed $value): void {
                 $sources = self::normalizeFilterTags($value);
@@ -523,7 +505,6 @@ class ItemController extends Controller
                 $query->where('is_craftable', $normalized);
             }),
 
-            // filter[tags]: AND on RequiredTags -> item must have ALL provided tags
             AllowedFilter::callback('tags', static function (Builder $query, mixed $value): void {
                 $tags = self::normalizeFilterTags($value);
                 if ($tags === []) {
@@ -535,10 +516,6 @@ class ItemController extends Controller
                 }
             }),
 
-            // filter[port_tags]: OR match for ports with port_tags but no required_tags.
-            // Mode 1: bespoke items whose RequiredTags match any port tag.
-            // Mode 2: universal items whose Tags overlap any port tag (paint/fuel system).
-            // Items with no RequiredTags and no Tag overlap are excluded.
             AllowedFilter::callback('port_tags', static function (Builder $query, mixed $value): void {
                 $tags = self::normalizeFilterTags($value);
                 if ($tags === []) {
@@ -555,10 +532,6 @@ class ItemController extends Controller
                 });
             }),
 
-            // filter[vehicle]: scope items to a specific vehicle.
-            // 1: universal (no RequiredTags AND not bespoke)
-            // 2: Bespoke items whose RequiredTags match any vehicle identity tag
-            // 3: Bespoke items whose bespoke_vehicle_tags match any vehicle identity tag
             AllowedFilter::callback('vehicle', static function (Builder $query, mixed $value): void {
                 $tags = self::normalizeFilterTags($value);
                 if ($tags === []) {
@@ -566,16 +539,13 @@ class ItemController extends Controller
                 }
 
                 $query->where(static function (Builder $q) use ($tags): void {
-                    // 1: Universal items
                     $q->where(static function (Builder $inner): void {
                         $inner->where('has_required_tags', false)
                             ->where('is_bespoke', false);
                     });
 
-                    // 2: Bespoke items matching via RequiredTags
                     self::whereAnyRequiredTagMatches($q, $tags);
 
-                    // 3: Bespoke items matching via bespoke_vehicle_tags
                     foreach ($tags as $tag) {
                         $q->orWhereJsonContains('bespoke_vehicle_tags', $tag);
                     }
@@ -1043,9 +1013,6 @@ class ItemController extends Controller
         $category = $request->route()->defaults['category'] ?? 'items';
 
         try {
-            // Alias routes scope the lookup like their index counterparts. The base items route stays
-            // unscoped: forCategory's default arm (type != 'NOITEM_Vehicle') drops the NULL-type vehicle
-            // items that items.show must serve instead of redirecting.
             $baseQuery = fn () => QueryBuilder::for(ItemData::class, $request)
                 ->forRequestedOrDefaultVersion($versionCode)
                 ->when($category !== 'items', fn (Builder $q) => $q->forCategory($category))
@@ -1108,8 +1075,6 @@ class ItemController extends Controller
             throw new NotFoundHttpException('No Item with specified UUID or Name found.');
         }
 
-        // The vehicle relation is version-independent; redirecting a vehicle-item whose vehicle has no data in the resolved version lands on a 404.
-        // Mirrors the guard in UnifiedSearchController::resolveByText.
         $redirectsToVehicle = (bool) ($itemData->item->vehicle_exists ?? false)
             && $itemData->item->vehicle()
                 ->whereHas('data', fn (Builder $vehicleData): Builder => $vehicleData->where('game_version_id', $this->gameVersion()->id))
@@ -1385,8 +1350,6 @@ class ItemController extends Controller
     }
 
     /**
-     * Normalize a filter value to a non-empty array of tag strings.
-     *
      * @return list<string>
      */
     private static function normalizeFilterTags(mixed $value): array
@@ -1407,8 +1370,6 @@ class ItemController extends Controller
     }
 
     /**
-     * Add an OR constraint that matches items whose RequiredTags contain any of the given tags.
-     *
      * @param  list<string>  $tags
      */
     private static function whereAnyRequiredTagMatches(Builder $query, array $tags): void
@@ -1421,8 +1382,6 @@ class ItemController extends Controller
     }
 
     /**
-     * Add an AND constraint that matches items whose Tags overlap with any of the given tags.
-     *
      * @param  list<string>  $tags
      */
     private static function whereAnyTagMatches(Builder $query, array $tags): void

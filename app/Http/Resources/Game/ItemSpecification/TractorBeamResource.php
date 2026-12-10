@@ -121,7 +121,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'cargo_mode_override', ref: '#/components/schemas/tractor_beam_cargo_mode_override', nullable: true),
         new OA\Property(property: 'towing', ref: '#/components/schemas/tractor_beam_towing', nullable: true),
 
-        // Legacy flat keys retained for backwards compatibility
         new OA\Property(
             property: 'min_force',
             description: 'Deprecated. Use `force.min`.',
@@ -260,7 +259,6 @@ class TractorBeamResource extends AbstractItemSpecificationResource
                 'qt_mass_limit' => Arr::get($tractor, 'Towing.QuantumTowMassLimit'),
             ],
 
-            // Backward compatibility
             'min_force' => Arr::get($tractor, 'MinForce'),
             'max_force' => Arr::get($tractor, 'MaxForce'),
             'min_distance' => Arr::get($tractor, 'MinDistance'),

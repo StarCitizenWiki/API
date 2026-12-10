@@ -14,7 +14,6 @@ it('coerces fractional numeric fields to fit integer columns', function (): void
             |> file_get_contents(...)
             |> (static fn ($x) => json_decode($x, true, 512, JSON_THROW_ON_ERROR));
 
-    // RSI emits fractional values for fields bound to integer columns (e.g. mass "2339240.06"). Postgres rejects those for bigint, so the import must coerce.
     $payload['id'] = '99999';
     $payload['mass'] = '2339240.06';
     $payload['min_crew'] = '1.0';

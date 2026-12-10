@@ -139,7 +139,6 @@ use OpenApi\Attributes as OA;
             nullable: true
         ),
 
-        // Deprecated v2 fields
         new OA\Property(
             property: 'max_shield_health',
             description: 'Deprecated. Use `max_health`.',
@@ -197,7 +196,6 @@ class ShieldResource extends AbstractItemSpecificationResource
             'absorption' => $this->mapAbsorptions($absorptions),
             'resistance' => $this->mapAbsorptions(Arr::get($shield, 'Resistance', [])),
 
-            // Deprecated v2 fields
             'max_shield_health' => $maxShieldHealth,
             'max_shield_regen' => $maxShieldRegen,
         ];

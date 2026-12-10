@@ -131,7 +131,6 @@ describe('search', function (): void {
         $queries = fn () => collect(DB::getQueryLog())->pluck('query');
         DB::enableQueryLog();
 
-        // Warm the languages cache so the measured window only contains row-dependent queries.
         $this->getJson(route('celestial-objects.index'))->assertSuccessful();
 
         DB::flushQueryLog();

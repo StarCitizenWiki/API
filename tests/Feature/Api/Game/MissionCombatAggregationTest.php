@@ -37,7 +37,6 @@ it('returns aggregated_spawns grouped by role, group_name, and spawn_kind', func
 
     expect($aggregated)->toHaveCount(3);
 
-    // Role grouping is the contract; within-role order is incidental.
     $byGroup = collect($aggregated)->keyBy('group_name');
     expect($byGroup->get('guards'))->toBe([
         'role' => 'enemy',
@@ -165,7 +164,6 @@ it('surfaces resolved ships per spawn option and deduped per aggregated wave', f
             'data' => [
                 'CombatSummary' => ['Total' => ['Min' => 2, 'Max' => 4]],
                 'Combat' => [
-                    // Two ship-pool options in the same wave group; the Avenger is shared.
                     ['Role' => 'enemy', 'Weight' => 1, 'GroupName' => 'wave1', 'SpawnKind' => 'Ship', 'ConcurrentAmount' => 2,
                         'Ships' => [
                             ['ClassName' => 'AEGS_Avenger_Stalker', 'Name' => 'Aegis Avenger Stalker'],
@@ -176,7 +174,6 @@ it('surfaces resolved ships per spawn option and deduped per aggregated wave', f
                             ['ClassName' => 'AEGS_Avenger_Stalker', 'Name' => 'Aegis Avenger Stalker'],
                             ['ClassName' => 'DRAK_Cutlass_Black', 'Name' => 'Drake Cutlass Black'],
                         ]],
-                    // An NPC row in the same group contributes no ships.
                     ['Role' => 'enemy', 'Weight' => 1, 'GroupName' => 'wave1', 'SpawnKind' => 'Npc', 'ConcurrentAmount' => 2],
                 ],
             ],
@@ -185,7 +182,6 @@ it('surfaces resolved ships per spawn option and deduped per aggregated wave', f
     $response = $this->getJson("/api/missions/{$mission->uuid}");
     $response->assertSuccessful();
 
-    // Per option: each Ship row carries its own pool's ships verbatim.
     $shipSpawns = collect($response->json('data.combat.spawns'))
         ->where('spawn_kind', 'Ship')->values()->all();
     expect($shipSpawns)->toHaveCount(2)
@@ -194,7 +190,6 @@ it('surfaces resolved ships per spawn option and deduped per aggregated wave', f
             ['class_name' => 'ANVL_F7C_Hornet', 'name' => 'Anvil F7C Hornet Mk I'],
         ]);
 
-    // Aggregated: deduped union across the wave's options (shared Avenger collapses), sorted by name.
     $agg = collect($response->json('data.combat.aggregated_spawns'))->firstWhere('group_name', 'wave1');
     expect($agg['ships'])->toBe([
         ['class_name' => 'AEGS_Avenger_Stalker', 'name' => 'Aegis Avenger Stalker'],
@@ -204,8 +199,6 @@ it('surfaces resolved ships per spawn option and deduped per aggregated wave', f
 });
 
 it('dedupes ships by class_name and falls back to name when class_name is absent', function (): void {
-    // Alien/NPC-only hulls carry no ClassName; they must still surface (display-only, not linkable)
-    // and dedupe by name.
     $mission = Mission::factory()->create();
     MissionData::factory()
         ->forVersion($this->gameVersion)

@@ -28,7 +28,6 @@
         $resolvedVersionCode = $selectedGameVersionCode ?? session('game_version_code') ?? request()->query('version');
         $versionParams = $resolvedVersionCode ? ['version' => $resolvedVersionCode] : [];
 
-        // Include endpoint filters (e.g. category) without forcing header filters
         $endpointParams = $versionParams;
         if (!empty($endpointFilters)) {
             $endpointParams['filter'] = $endpointFilters;

@@ -12,9 +12,6 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Persist the grade axis: peers that share an item's classification, manufacturer and size but sit at other grades.
- */
 class ComputeItemVariantGradeLinks implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;

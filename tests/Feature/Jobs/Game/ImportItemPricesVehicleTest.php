@@ -587,7 +587,6 @@ describe('mapped row shape', function (): void {
         $purchaseRow = $vehicleData->uex_purchase_prices[0];
         $rentalRow = $vehicleData->uex_rental_prices[0];
 
-        // jsonb storage normalizes key order, so assert the full key set and values instead of ordering.
         expect($purchaseRow)->toBeArray()
             ->and(array_keys($purchaseRow))->toHaveCount(9)
             ->and($purchaseRow)->toMatchArray([

@@ -167,7 +167,6 @@ class EnrichVehiclePrices implements ShouldQueue
             $eligible = collect($purchaseData)->filter($knownVersion);
 
             if ($eligible->isEmpty()) {
-                // The response only carries rows for unknown game versions; writing the empty result would erase prices bulk just imported.
                 Log::warning('UEX vehicle purchase prices enrichment rejected every row', [
                     'uuid' => $uexUuid,
                     'uex_id' => $uexId,

@@ -14,7 +14,6 @@ return new class extends Migration
             $table->index('mission_key');
         });
 
-        // Backfill mission_key from existing pivot data: Key = MD5 of sorted UUIDs
         DB::statement(<<<'SQL'
             UPDATE game_mission_data md
             SET mission_key = sub.key
@@ -67,7 +66,6 @@ return new class extends Migration
             $table->dropPrimary(['mission_data_id', 'blueprint_data_id', 'item_data_id', 'pool_uuid']);
         });
 
-        // Deduplicate rows that differ only by pool_uuid
         DB::statement(<<<'SQL'
             DELETE FROM game_mission_data_blueprint
             WHERE ctid NOT IN (

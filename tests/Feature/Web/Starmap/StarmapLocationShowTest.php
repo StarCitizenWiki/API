@@ -177,8 +177,6 @@ it('links mission cards to mission show page', function (): void {
 
 describe('numeric suffix fallback', function (): void {
     it('redirects a base slug to the single canonical suffixed slug (trace scenario)', function (): void {
-        // The trace: GET /locations/onyx-facility-s2b1 404s because the stored
-        // slug drifted to onyx-facility-s2b1-2 via suffix oscillation.
         $canonical = StarmapLocation::factory()->create(['slug' => 'onyx-facility-s2b1-2']);
         StarmapLocationData::factory()
             ->for($canonical, 'location')
@@ -229,8 +227,6 @@ describe('numeric suffix fallback', function (): void {
     });
 
     it('returns 404 when multiple locations share the base name', function (): void {
-        // Ambiguous procedurally-generated names (e.g. many "QV Logistics
-        // Station" outposts) cannot be resolved to a single canonical slug.
         foreach (['derelict-outpost-2', 'derelict-outpost-3'] as $slug) {
             $location = StarmapLocation::factory()->create(['slug' => $slug]);
             StarmapLocationData::factory()
@@ -251,8 +247,6 @@ describe('numeric suffix fallback', function (): void {
     });
 
     it('does not redirect when the only candidate is the requested slug', function (): void {
-        // A location row exists but has no displayable data for the version, so
-        // the detail lookup 404s. The fallback must not redirect to itself.
         StarmapLocation::factory()->create(['slug' => 'lonely-outpost']);
 
         $response = $this->get('/locations/lonely-outpost');

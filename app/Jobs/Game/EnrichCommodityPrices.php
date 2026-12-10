@@ -37,7 +37,7 @@ class EnrichCommodityPrices implements ShouldQueue
     public int $timeout = 600;
 
     /**
-     * @param  array<int, int>  $commodityIds  our commodity IDs to enrich
+     * @param  array<int, int>  $commodityIds
      */
     public function __construct(
         private readonly int $gameVersionId,

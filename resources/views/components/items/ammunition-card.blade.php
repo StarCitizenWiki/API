@@ -24,7 +24,6 @@
     $bulletElectron = data_get($ammunition, 'bullet_electron');
     $damageTypes = ['physical', 'energy', 'distortion', 'thermal', 'biochemical', 'stun'];
 
-    // Head: Range, Capacity, Impact breakdown
     $headRows = [];
     if ($range !== null) {
         $headRows[] = ['label' => 'Range', 'value' => Format::valueWithUnit($range, 'm', 0)];
@@ -49,7 +48,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $headRows];
     }
 
-    // Penetration
     $penetrationRows = array_values(array_filter([
         ['label' => 'Base Distance', 'value' => data_get($penetration, 'base_distance') !== null ? Format::valueWithUnit(data_get($penetration, 'base_distance'), 'm', 0) : null],
         ['label' => 'Near Radius', 'value' => data_get($penetration, 'near_radius') !== null ? Format::valueWithUnit(data_get($penetration, 'near_radius'), 'm', 0) : null],
@@ -61,7 +59,6 @@
         $sections[] = ['title' => 'Penetration', 'rows' => $penetrationRows];
     }
 
-    // Detonation Damage
     $detonationBreakdown = array_values(array_filter(
         collect($damageTypes)->map(fn (string $type): array => [
             'label' => Str::headline($type),
@@ -79,7 +76,6 @@
         $sections[] = ['title' => 'Detonation Damage', 'rows' => $detonationRows];
     }
 
-    // Explosion Radius
     $expRadiusMin = data_get($explosionRadius, 'min');
     $expRadiusMax = data_get($explosionRadius, 'max');
     if ($expRadiusMin !== null || $expRadiusMax !== null) {
@@ -88,7 +84,6 @@
         ]];
     }
 
-    // Damage Drop: Min Distance
     $damageDropKeys = ['physical', 'energy', 'distortion', 'thermal', 'biochemical', 'stun', 'total'];
 
     $dropMinDistRows = array_values(array_filter(
@@ -102,7 +97,6 @@
         $sections[] = ['title' => 'Damage Drop: Min Distance', 'rows' => $dropMinDistRows];
     }
 
-    // Damage Drop: Per Meter
     $dropPerMeterRows = array_values(array_filter(
         collect($damageDropKeys)->map(fn (string $key): ?array => (data_get($damageDropPerMeter, $key) !== null && data_get($damageDropPerMeter, $key) > 0)
             ? ['label' => Str::headline($key), 'value' => Format::valueWithUnit(data_get($damageDropPerMeter, $key) * 100, '%', 2)]
@@ -114,7 +108,6 @@
         $sections[] = ['title' => 'Damage Drop: Per Meter', 'rows' => $dropPerMeterRows];
     }
 
-    // Damage Drop: Min Damage
     $dropMinDmgRows = array_values(array_filter(
         collect($damageDropKeys)->map(fn (string $key): ?array => (data_get($damageDropMinDamage, $key) !== null && data_get($damageDropMinDamage, $key) > 0)
             ? ['label' => Str::headline($key), 'value' => Format::numberOrDash(data_get($damageDropMinDamage, $key), 0)]
@@ -126,7 +119,6 @@
         $sections[] = ['title' => 'Damage Drop: Min Damage', 'rows' => $dropMinDmgRows];
     }
 
-    // Bullet Impulse Falloff
     $impulseRows = array_values(array_filter([
         ['label' => 'Min Distance', 'value' => data_get($bulletImpulseFalloff, 'min_distance') !== null ? Format::numberOrDash(data_get($bulletImpulseFalloff, 'min_distance'), 0) : null],
         ['label' => 'Drop Falloff', 'value' => data_get($bulletImpulseFalloff, 'drop_falloff') !== null ? Format::numberOrDash(data_get($bulletImpulseFalloff, 'drop_falloff'), 0) : null],
@@ -137,7 +129,6 @@
         $sections[] = ['title' => 'Bullet Impulse Falloff', 'rows' => $impulseRows];
     }
 
-    // Bullet Electron
     $electronRows = array_values(array_filter([
         ['label' => 'Jump Range', 'value' => data_get($bulletElectron, 'jump_range') !== null ? Format::valueWithUnit(data_get($bulletElectron, 'jump_range'), 'm', 0) : null],
         ['label' => 'Maximum Jumps', 'value' => data_get($bulletElectron, 'maximum_jumps') !== null ? Format::numberOrDash(data_get($bulletElectron, 'maximum_jumps'), 0) : null],
@@ -147,7 +138,6 @@
         $sections[] = ['title' => 'Bullet Electron', 'rows' => $electronRows];
     }
 
-    // Stats
     $statsRows = array_values(array_filter([
         ['label' => 'Size', 'value' => $size !== null ? Format::numberOrDash($size, 0) : null],
         ['label' => 'Speed', 'value' => $speed !== null ? Format::valueWithUnit($speed, 'm/s', 0) : null],

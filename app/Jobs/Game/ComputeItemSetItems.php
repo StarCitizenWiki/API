@@ -39,26 +39,7 @@ class ComputeItemSetItems implements ShouldQueue
     }
 
     /**
-     * Armor set items per item and lane:
-     *
-     * 1. Line rule (primary): the same line and colorway in the other
-     *    lanes ("Venture Arms Tan" -> "Venture Core Tan"). A bare member
-     *    pairs with "... Base" spellings.
-     * 2. Tie-break: CIG ships name-identical shop SKUs whose only
-     *    discriminator is the class suffix token after the family index
-     *    ("TrueDef-Pro Legs" as _01_01_01, _01_01_microtech,
-     *    _01_01_carrack). When several candidates tie, the one whose
-     *    class name matches this item's slot-swapped class name wins,
-     *    then the numerically indexed one, so a lane lists one partner.
-     * 3. Index-matched fill: a lane the line rule leaves empty falls
-     *    back to the slot-swapped class name. CIG names helmet lines
-     *    differently from body lines within one set (Balor HCH helmets
-     *    + ADP body, CBH-3 helmets + PAB-1 body); the class index is
-     *    the colorway id there, and the suffix token is the edition id
-     *    -- the same structural key the fill uses for colorway typos
-     *    whose line spans lanes ("Rigteous").
-     *
-     * @return array<int, true> ids of items whose name carries a line
+     * @return array<int, true>
      */
     private function computeLineSetItems(): array
     {
@@ -73,9 +54,6 @@ class ComputeItemSetItems implements ShouldQueue
             $line = $display[$lineKey];
 
             foreach ($members as $itemData) {
-                // Cross-lane spellings ("ADP-mk4 Core Justified" in the
-                // helmet lane) are culled from groups; they link in no
-                // panel either -- the name cannot say which piece it is.
                 if (ItemVariantResolver::isCrossLaneArmorSpelling($itemData->classification, $itemData->name)) {
                     continue;
                 }
@@ -85,7 +63,6 @@ class ComputeItemSetItems implements ShouldQueue
 
                 $colorway = ItemVariantResolver::armorColorway($itemData->classification, $itemData->name, $line);
 
-                // "" and "Base" are the same colorway in CIG's naming.
                 $colorwayKey = ($colorway === null || $colorway === '' || strcasecmp((string) $colorway, 'Base') === 0)
                     ? 'base'
                     : mb_strtolower((string) $colorway);
@@ -123,10 +100,6 @@ class ComputeItemSetItems implements ShouldQueue
             return null;
         };
 
-        // Colorway index and edition token: the class segments after
-        // the lane word (["01","01","microtech"], ["01","01","07"]).
-        // Every armor lane counts, not just the four swap parts --
-        // "..._backpack_01_01_iae2022" carries the same edition token.
         $laneParts = array_values(array_map(
             static fn (string $slotWord): string => strtolower($slotWord),
             ItemVariantResolver::ARMOR_LANE_SLOT
@@ -177,12 +150,6 @@ class ComputeItemSetItems implements ShouldQueue
                 ));
 
                 if ($lane !== []) {
-                    // Exactly one partner per lane. Rank: edition-token
-                    // remainder match, shared name words (Stirling
-                    // Exploration beats Stirling Hazard for the
-                    // Exploration backpack), numerically indexed
-                    // remainder (the base SKU represents name-identical
-                    // editions), then a stable lexicographic order.
                     $itemRemainder = $remainderOf($item->class_name);
 
                     usort($lane, function (ItemData $a, ItemData $b) use ($itemRemainder, $remainderOf, $itemWords): int {
@@ -233,11 +200,6 @@ class ComputeItemSetItems implements ShouldQueue
     }
 
     /**
-     * Fallback for names without a line and for non-armor stems: link
-     * class names that differ only in the slot segment. Items already
-     * handled by the line rule are skipped -- the stem swap never
-     * overrides a name-based decision.
-     *
      * @param  array<int, true>  $lineParsed
      */
     private function computeStemSwapSetItems(array $lineParsed): void

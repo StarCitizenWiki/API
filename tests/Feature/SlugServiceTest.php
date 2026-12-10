@@ -12,13 +12,10 @@ beforeEach(function (): void {
 });
 
 it('uses fallback when base name slugifies to placeholder', function (): void {
-    // Names like '<= PLACEHOLDER ...' slugify to 'placeholder', not ''
-    // The caller (updateSlug) detects this and passes 'item-{id}' instead
     expect(Str::slug('<= PLACEHOLDER ...'))->toBe('placeholder');
 
     $item = Item::factory()->create(['slug' => null]);
 
-    // When updateSlug passes the corrected name, assignUniqueSlug uses it directly
     $slug = $this->service->assignUniqueSlug($item, "item-{$item->id}", "item-{$item->id}");
 
     expect($slug)->toBe("item-{$item->id}")

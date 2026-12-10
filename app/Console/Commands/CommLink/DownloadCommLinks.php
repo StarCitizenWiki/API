@@ -12,8 +12,6 @@ use Illuminate\Console\Command;
 class DownloadCommLinks extends Command
 {
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'comm-link:download
@@ -22,15 +20,10 @@ class DownloadCommLinks extends Command
         {--overwrite : Overwrite existing files}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Download Comm-Links for the given IDs.';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $ids = collect($this->argument('ids'))

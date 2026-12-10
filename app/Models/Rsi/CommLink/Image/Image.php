@@ -17,9 +17,6 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
-/**
- * Class Image
- */
 class Image extends Model
 {
     use HasFactory;
@@ -64,10 +61,6 @@ class Image extends Model
         )->orderByDesc('images_count');
     }
 
-    /**
-     * Images whose metadata still needs to be fetched: no metadata row at all or a
-     * failed fetch (client error) stored as the "undefined" placeholder.
-     */
     public function scopeMissingOrUndefinedMetadata(Builder $query): Builder
     {
         return $query->where(function (Builder $query): void {
@@ -103,9 +96,6 @@ class Image extends Model
         );
     }
 
-    /**
-     * Retrieve similar images to this one
-     */
     public function similarImages(int $similarity = 90, int $limit = 15): Collection
     {
         if (empty($this->hash->pdq_hash)) {
@@ -133,17 +123,11 @@ class Image extends Model
             );
     }
 
-    /**
-     * Image Name
-     */
     public function getNameAttribute(): string
     {
         return Arr::last(explode('/', $this->src));
     }
 
-    /**
-     * Generates a downloadable image link
-     */
     public function getUrlAttribute(): string
     {
         $url = config('services.rsi_url');

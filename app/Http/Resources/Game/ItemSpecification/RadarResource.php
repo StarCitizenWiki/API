@@ -37,7 +37,6 @@ use OpenApi\Attributes as OA;
     title: 'Radar',
     description: 'Radar detection parameters including sensitivity, piercing, and aim assist.',
     properties: [
-        // Legacy placeholders (always null in this resource)
         new OA\Property(
             property: 'detection_lifetime',
             description: 'Deprecated legacy field. Always null in this resource output.',

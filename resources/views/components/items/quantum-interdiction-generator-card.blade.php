@@ -16,7 +16,6 @@
 
     $sections = [];
 
-    // Info
     $infoRows = array_values(array_filter([
         ['label' => 'Jamming Range', 'value' => $jammingRange !== null ? Format::valueWithUnit($jammingRange, 'm', 0) : null],
         ['label' => 'Pulse Radius', 'value' => $pulseRadius !== null ? Format::valueWithUnit($pulseRadius, 'm', 0) : null],
@@ -29,7 +28,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $infoRows];
     }
 
-    // Power Fractions
     $powerFractionRows = array_values(array_filter([
         ['label' => 'Base Power Fraction', 'value' => data_get($powerFractions, 'base') !== null ? Format::numberOrDash(data_get($powerFractions, 'base'), 2) : null],
         ['label' => 'Pulse Power Fraction', 'value' => data_get($powerFractions, 'pulse') !== null ? Format::numberOrDash(data_get($powerFractions, 'pulse'), 2) : null],
@@ -40,7 +38,6 @@
         $sections[] = ['title' => 'Power Fractions', 'rows' => $powerFractionRows];
     }
 
-    // Jamming
     $jammingRows = array_values(array_filter([
         ['label' => 'Green Zone Check Range', 'value' => data_get($jamming, 'green_zone_check_range') !== null ? Format::valueWithUnit(data_get($jamming, 'green_zone_check_range'), 'm', 0) : null],
     ], static fn (array $row): bool => $row['value'] !== null));
@@ -49,7 +46,6 @@
         $sections[] = ['title' => 'Jamming', 'rows' => $jammingRows];
     }
 
-    // Pulse Timing
     $pulseTimingRows = array_values(array_filter([
         ['label' => 'Activation Phase Duration', 'value' => data_get($pulse, 'activation_phase_duration') !== null ? Format::valueWithUnit(data_get($pulse, 'activation_phase_duration'), 's', 2) : null],
         ['label' => 'Disperse Charge Time', 'value' => data_get($pulse, 'disperse_charge_time') !== null ? Format::valueWithUnit(data_get($pulse, 'disperse_charge_time'), 's', 2) : null],
@@ -61,7 +57,6 @@
         $sections[] = ['title' => 'Pulse Timing', 'rows' => $pulseTimingRows];
     }
 
-    // Max Power Draw
     $maxPowerDrawRows = array_values(array_filter([
         ['label' => 'Jamming Max Power Draw', 'value' => data_get($jamming, 'max_power_draw') !== null ? Format::numberOrDash(data_get($jamming, 'max_power_draw'), 2) : null],
         ['label' => 'Pulse Max Power Draw', 'value' => data_get($pulse, 'max_power_draw') !== null ? Format::numberOrDash(data_get($pulse, 'max_power_draw'), 2) : null],
@@ -71,7 +66,6 @@
         $sections[] = ['title' => 'Max Power Draw', 'rows' => $maxPowerDrawRows];
     }
 
-    // Advanced Power & Range
     $advancedRows = array_values(array_filter([
         ['label' => 'Stop Charging Power Fraction', 'value' => data_get($pulse, 'stop_charging_power_fraction') !== null ? Format::numberOrDash(data_get($pulse, 'stop_charging_power_fraction'), 2) : null],
         ['label' => 'Max Charge Rate Power Fraction', 'value' => data_get($pulse, 'max_charge_rate_power_fraction') !== null ? Format::numberOrDash(data_get($pulse, 'max_charge_rate_power_fraction'), 2) : null],

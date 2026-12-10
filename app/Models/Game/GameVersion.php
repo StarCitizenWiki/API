@@ -29,8 +29,6 @@ class GameVersion extends Model
     ];
 
     /**
-     * Map of channel values to filesystem disk names.
-     *
      * @var array<string, string>
      */
     private const CHANNEL_DISK_MAP = [
@@ -44,9 +42,6 @@ class GameVersion extends Model
         return $this->hasMany(GameVersionAlias::class);
     }
 
-    /**
-     * Resolve the filesystem disk name for this version's channel.
-     */
     public function getStorageDiskName(): string
     {
         $channel = strtoupper((string) $this->channel);
@@ -82,7 +77,6 @@ class GameVersion extends Model
         return static::requestedOrDefault(null)->firstOrFail();
     }
 
-    /** Find a version by code or alias (case-insensitive). Pass fail=true to throw 404. */
     public static function findByCode(string $code, bool $fail = false): ?self
     {
         $normalizedCode = strtoupper($code);

@@ -59,19 +59,10 @@ final class ItemFieldCatalog
                 '--output' => $path,
             ]);
         } catch (Throwable) {
-            // The table can still render with configured columns if catalog generation fails.
         }
     }
 
     /**
-     * Catalog payload intended for the Tabulator column builder.
-     *
-     * When a pre-resolved ItemTableConfig columns tree is supplied, its leaf
-     * columns are merged in so the dialog shows every column the table can
-     * render, with proper nested group titles. OpenAPI catalog entries that
-     * aren't already represented by a config column are appended for the user
-     * to opt into.
-     *
      * @param  array<int, array<string, mixed>>|null  $tableColumns  Pre-resolved enriched columns tree (e.g. from ItemTableConfig::build()).
      * @return array<int, array<string, mixed>>
      */
@@ -133,10 +124,6 @@ final class ItemFieldCatalog
     }
 
     /**
-     * Walk a resolved ItemTableConfig columns tree and emit one catalog entry
-     * per leaf column, with group = joined ancestor titles and the column's
-     * own metadata (sortable, filterable, formatter) preserved.
-     *
      * @param  array<int, array<string, mixed>>  $columns
      * @return array<int, array<string, mixed>>
      */

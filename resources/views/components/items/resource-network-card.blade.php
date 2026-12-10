@@ -40,7 +40,6 @@
         $statePowerRanges = data_get($state, 'power_ranges', []);
         $statePrefix = data_get($state, 'name', 'State');
 
-        // Pad so each state group starts on a fresh row of 3
         while (count($sections) % 3 !== 0) {
             $sections[] = ['spacer' => true];
         }
@@ -65,7 +64,6 @@
             }
         }
 
-        // Pad so power ranges always start on a fresh row of 3
         while (count($sections) % 3 !== 0) {
             $sections[] = ['spacer' => true];
         }

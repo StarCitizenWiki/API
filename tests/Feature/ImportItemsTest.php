@@ -146,7 +146,6 @@ it('imports item data, description data, and translations and upserts on re-run'
         ->and($item->getTranslation('translation', Language::GERMAN, false))->toBe('Deutsche Beschreibung')
         ->and($item->getTranslation('translation', Language::FRENCH, false))->toBeEmpty();
 
-    // Re-run with updated payload to verify upsert behaviour
     $payload['Item']['grade'] = 4;
     $payload['Item']['stdItem']['DescriptionText'] = 'Updated English';
     $payload['Item']['stdItem']['Description'] = 'Updated English';
@@ -166,7 +165,6 @@ it('imports item data, description data, and translations and upserts on re-run'
 it('skips chinese translation when the key is missing and uses stditem manufacturer fallback', function (): void {
     Storage::fake('scunpacked');
 
-    // Test with no labels in database to test missing key lookup
     $labels = new Labels;
 
     $version = GameVersion::query()->create([
@@ -306,12 +304,10 @@ it('imports and syncs entity tags and removes outdated tags on re-run', function
         ->and($entityTags->pluck('name')->sort()->values()->all())->toBe(['EveryDay', 'Fashionable'])
         ->and($entityTags->pluck('uuid')->all())->toContain('65124877-3571-4f63-b4a5-650a79e5bfb6');
 
-    // Verify tags are normalized (shared across items)
     $fashionableTag = EntityTag::query()->where('name', 'Fashionable')->first();
     expect($fashionableTag)->not->toBeNull()
         ->and($fashionableTag->uuid)->toBe('65124877-3571-4f63-b4a5-650a79e5bfb6');
 
-    // Re-run with updated tags to verify sync behavior
     $payload['Item']['entity_tag_map'] = [
         [
             'tag' => '65124877-3571-4f63-b4a5-650a79e5bfb6',
@@ -545,7 +541,6 @@ it('syncs commodities from ResourceContainer DefaultComposition', function (): v
     expect($commodities)->toHaveCount(2)
         ->and($commodities->pluck('uuid')->sort()->values()->all())->toBe(collect([$commodityUuid1, $commodityUuid2])->sort()->values()->all());
 
-    // Re-run with one commodity removed to verify sync is idempotent
     $payload['Item']['stdItem']['ResourceContainer']['DefaultComposition'] = [
         ['Entry' => $commodityUuid1, 'Weight' => 1],
     ];

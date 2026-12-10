@@ -13,9 +13,6 @@ use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
-    /**
-     * Display the user's profile page.
-     */
     public function show(Request $request): View
     {
         $user = $request->user();
@@ -26,20 +23,10 @@ class ProfileController extends Controller
         ]);
     }
 
-    /**
-     * Create a new API token for the authenticated user.
-     *
-     * Users can have at most 5 API tokens. If the user already has 5 tokens,
-     * the request will be blocked with an error message.
-     *
-     * The token name is provided by the user via the request.
-     * The plain text token is only shown once for the user to copy.
-     */
     public function createToken(CreateTokenRequest $request): RedirectResponse
     {
         $user = $request->user();
 
-        // Check if user has reached the maximum limit of 5 tokens
         if ($user->tokens()->count() >= 5) {
             return back()
                 ->withInput()
@@ -57,12 +44,6 @@ class ProfileController extends Controller
         return back()->with('status', 'Your API token is ready');
     }
 
-    /**
-     * Delete the user's account.
-     *
-     * Requires user to confirm deletion via checkbox.
-     * After deletion, the user is logged out and redirected to the home page.
-     */
     public function destroy(DestroyAccountRequest $request): RedirectResponse
     {
         $user = $request->user();
@@ -74,12 +55,6 @@ class ProfileController extends Controller
         return redirect('/')->with('status', 'account-deleted');
     }
 
-    /**
-     * Delete a specific API token for the authenticated user.
-     *
-     * Validates that the token belongs to the authenticated user before deletion.
-     * Returns 404 if the token doesn't exist or belongs to a different user.
-     */
     public function deleteToken(Request $request, int $tokenId): RedirectResponse
     {
         $user = $request->user();

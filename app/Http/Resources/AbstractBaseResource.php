@@ -23,9 +23,6 @@ abstract class AbstractBaseResource extends JsonResource
     }
 
     /**
-     * Set the valid_relations metadata for this resource.
-     * Called by controllers after construction to inject include names.
-     *
      * @param  array<int, string>  $includes
      */
     public function setValidIncludes(array $includes): static
@@ -57,14 +54,9 @@ abstract class AbstractBaseResource extends JsonResource
     }
 
     /**
-     * Adds canonical resource identity metadata to the meta block
-     *
      * @param  string  $type  Resource type, e.g. 'item', 'vehicle'
-     * @param  string  $uuid  Entity UUID
-     * @param  string|null  $slug  Entity slug (nullable for resources without slugs)
      * @param  string  $apiUrl  Canonical API URL for this resource
      * @param  string  $webUrl  Canonical web URL for this resource
-     * @param  string|null  $version  Game version code
      */
     protected function setCanonicalResource(string $type, string $uuid, ?string $slug, string $apiUrl, string $webUrl, ?string $version = null): void
     {

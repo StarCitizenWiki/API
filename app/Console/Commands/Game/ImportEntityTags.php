@@ -12,22 +12,15 @@ class ImportEntityTags extends Command
     use PromptsForGameVersion;
 
     /**
-     * The name and signature of the console command.
-     *
      * @var string
      */
     protected $signature = 'game:import-tags {--path=tags.json : Relative path to the tags JSON file on the scunpacked disk} {--disk=scunpacked : Storage disk to read from}';
 
     /**
-     * The console command description.
-     *
      * @var string
      */
     protected $description = 'Import game entity tags from scunpacked data';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
         $path = (string) $this->option('path');
@@ -55,7 +48,6 @@ class ImportEntityTags extends Command
                     return false;
                 }
 
-                // Legacy format: flat string (UUID => name)
                 if (is_string($tagData)) {
                     if (trim($tagData) === '') {
                         $skipped++;
@@ -66,7 +58,6 @@ class ImportEntityTags extends Command
                     return true;
                 }
 
-                // New format: object with name + parent_uuid
                 if (! is_array($tagData)) {
                     $skipped++;
 
@@ -106,7 +97,6 @@ class ImportEntityTags extends Command
         $totalUpdated = 0;
 
         DB::transaction(static function () use ($tags, $now, &$totalCreated, &$totalUpdated): void {
-            // Parent tags first
             foreach ($tags->chunk(500) as $batch) {
                 $batchUuids = $batch->pluck('uuid')->all();
 
@@ -132,7 +122,6 @@ class ImportEntityTags extends Command
                 $totalUpdated += $batch->count() - $batchCreated;
             }
 
-            // child tags second
             $linked = $tags->filter(static fn (array $tag): bool => $tag['parent_uuid'] !== null)->values();
 
             if ($linked->isNotEmpty()) {

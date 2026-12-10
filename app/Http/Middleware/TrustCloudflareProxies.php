@@ -7,18 +7,12 @@ namespace App\Http\Middleware;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 
-/**
- * TRUSTED_PROXIES for CF IPs + internal docker network
- */
 class TrustCloudflareProxies extends TrustProxies
 {
     /**
-     * 2026-06 (cloudflare.com/ips).
-     *
      * @var list<string>
      */
     protected $proxies = [
-        // IPv4
         '173.245.48.0/20',
         '103.21.244.0/22',
         '103.22.200.0/22',
@@ -34,7 +28,6 @@ class TrustCloudflareProxies extends TrustProxies
         '104.24.0.0/14',
         '172.64.0.0/13',
         '131.0.72.0/22',
-        // IPv6
         '2400:cb00::/32',
         '2606:4700::/32',
         '2803:f800::/32',
@@ -42,11 +35,9 @@ class TrustCloudflareProxies extends TrustProxies
         '2405:8100::/32',
         '2a06:98c0::/29',
         '2c0f:f248::/32',
-        // Traefik container peer
         '172.16.0.0/12',
     ];
 
-    // no X-Forwarded-Host, Host must stay server-controlled
     protected $headers = Request::HEADER_X_FORWARDED_FOR |
         Request::HEADER_X_FORWARDED_PORT |
         Request::HEADER_X_FORWARDED_PROTO;

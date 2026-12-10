@@ -1,7 +1,6 @@
 @if ($paginator->hasPages())
     <nav role="navigation" aria-label="{{ __('Pagination Navigation') }}">
 
-        {{-- Mobile: previous / next --}}
         <div class="flex items-center justify-between gap-2 sm:hidden">
 
             @if ($paginator->onFirstPage())
@@ -26,7 +25,6 @@
 
         </div>
 
-        {{-- Desktop: results text + full pager --}}
         <div class="hidden sm:flex sm:flex-1 sm:items-center sm:justify-between sm:gap-2">
 
             <div>
@@ -48,7 +46,6 @@
             <div>
                 <span class="join rtl:flex-row-reverse">
 
-                    {{-- Previous Page Link --}}
                     @if ($paginator->onFirstPage())
                         <span class="btn btn-sm btn-disabled join-item" aria-disabled="true" aria-label="{{ __('pagination.previous') }}">
                             <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
@@ -63,17 +60,14 @@
                         </a>
                     @endif
 
-                    {{-- Pagination Elements --}}
                     @foreach ($elements as $element)
 
-                        {{-- "Three Dots" Separator --}}
                         @if (is_string($element))
                             <span class="btn btn-sm btn-disabled join-item" aria-disabled="true">
                                 {{ $element }}
                             </span>
                         @endif
 
-                        {{-- Array Of Links --}}
                         @if (is_array($element))
                             @foreach ($element as $page => $url)
                                 @if ($page == $paginator->currentPage())
@@ -90,7 +84,6 @@
 
                     @endforeach
 
-                    {{-- Next Page Link --}}
                     @if ($paginator->hasMorePages())
                         <a href="{{ $paginator->nextPageUrl() }}" rel="next" class="btn btn-sm join-item" aria-label="{{ __('pagination.next') }}">
                             <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">

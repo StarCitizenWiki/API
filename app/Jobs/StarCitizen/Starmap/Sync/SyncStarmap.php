@@ -23,19 +23,10 @@ class SyncStarmap implements ShouldQueue
 {
     use Queueable;
 
-    /**
-     * Disk to save star map data to.
-     */
     public const STARSYSTEM_DISK = 'starmap';
 
-    /**
-     * Bootup data filename.
-     */
     public const STARMAP_BOOTUP_FILENAME = 'bootup.json';
 
-    /**
-     * Bootup endpoint.
-     */
     private const STARSYSTEM_BOOTUP_ENDPOINT = '/api/starmap/bootup';
 
     public int $timeout = 120;
@@ -53,9 +44,6 @@ class SyncStarmap implements ShouldQueue
         $this->timestamp = now()->format('Y-m-d');
     }
 
-    /**
-     * Execute job.
-     */
     public function handle(RsiDownloadClient $client): void
     {
         FilterCache::bust(FilterCache::NAMESPACE_STARSYSTEMS);
@@ -82,9 +70,6 @@ class SyncStarmap implements ShouldQueue
         $this->dispatchStarsystemJobs();
     }
 
-    /**
-     * Download bootup data.
-     */
     private function downloadBootup(RsiDownloadClient $client): void
     {
         $response = $client->forRsi()->post(self::STARSYSTEM_BOOTUP_ENDPOINT);
@@ -194,9 +179,6 @@ class SyncStarmap implements ShouldQueue
         );
     }
 
-    /**
-     * Download each star system.
-     */
     private function dispatchStarsystemJobs(): void
     {
         $importJobs = [];

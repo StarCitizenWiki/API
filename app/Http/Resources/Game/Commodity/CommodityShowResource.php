@@ -319,7 +319,6 @@ class CommodityShowResource extends CommodityIndexResource
     {
         $flatPairs = $this->flattenLocationPairs($resourceDataCollection);
 
-        // Group by location key
         $groups = [];
 
         foreach ($flatPairs as $pair) {
@@ -337,7 +336,6 @@ class CommodityShowResource extends CommodityIndexResource
             $firstLocationData = $pairs[0]['locationData'];
             $firstResourceLocation = $pairs[0]['resourceLocation'];
 
-            // Group deposits
             $depositGroups = [];
 
             foreach ($pairs as $pair) {

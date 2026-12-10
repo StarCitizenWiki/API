@@ -9,13 +9,6 @@ use App\Models\Game\ItemData;
 use Closure;
 use Illuminate\Support\Facades\Log;
 
-/**
- * Entity-tag taxonomy: which entity_tag_map entries descend from which
- * role row ('Set', 'Part', 'Manufacturer', ...). Owns the chain walking,
- * role-row lookups and their memos so callers only fold results.
- *
- * Callable-backed lookups so DB-less tests can inject parent chains.
- */
 class SetTagTaxonomy
 {
     /**
@@ -29,7 +22,6 @@ class SetTagTaxonomy
         private readonly ?Closure $tagUuidsNamed = null,
     ) {}
 
-    // null = not resolved yet; false = unique 'Set' lookup failed
     private string|false|null $setTagUuid = null;
 
     /** @var array<string, string|null> uuid -> parent_uuid */
@@ -71,9 +63,6 @@ class SetTagTaxonomy
         return ($this->parentUuidOf)($uuid);
     }
 
-    /**
-     * The unique row named 'Set', when exactly one exists.
-     */
     public function setRowUuid(): ?string
     {
         if ($this->setTagUuid !== null) {
@@ -105,7 +94,6 @@ class SetTagTaxonomy
         return $this->roleRowUuidCache[$role] ??= $this->tagUuidsNamed($role);
     }
 
-    /** True when $uuid's parent chain passes $rowUuid; cycles terminate the walk. */
     public function chainPassesRow(string $uuid, string $rowUuid): bool
     {
         $visited = [];

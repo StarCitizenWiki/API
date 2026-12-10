@@ -66,9 +66,6 @@ describe('1/8 SCU box (0.625³)', function (): void {
 
 describe('ItemInventoryResource scu box output', function (): void {
     it('emits min_scu_box 0.125 and max_scu_box 0.125 for a micro-SCU container', function (): void {
-        // Decision on the `!== 1` suppression (ItemInventoryResource.php:115): keep it.
-        // It hides only the common 1 SCU default min box; 0.125 is a real signal for
-        // micro-SCU containers and must be emitted (pre-fix it leaked through as 0).
         $result = (new ItemInventoryResource([
             'MinSize' => ['X' => 0.5, 'Y' => 0.5, 'Z' => 0.5],
             'MaxSize' => ['X' => 1.0, 'Y' => 1.0, 'Z' => 1.0],

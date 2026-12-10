@@ -8,9 +8,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 
-/**
- * Affiliation Model
- */
 class Affiliation extends Model
 {
     use HasFactory;
@@ -26,8 +23,6 @@ class Affiliation extends Model
     ];
 
     /**
-     * Upsert affiliations from an SC starmap payload and return their ids for syncing.
-     *
      * @return array<int, int>
      */
     public static function syncFromPayload(array $affiliations): array

@@ -7,9 +7,6 @@ namespace App\Services\Parser\ShipMatrix;
 use App\Models\StarCitizen\ShipMatrix\Manufacturer as ManufacturerModel;
 use App\Services\Parser\ShipMatrix\AbstractBaseElement as BaseElement;
 
-/**
- * Manufacturer Parser
- */
 class Manufacturer extends BaseElement
 {
     private const MANUFACTURER = 'manufacturer';

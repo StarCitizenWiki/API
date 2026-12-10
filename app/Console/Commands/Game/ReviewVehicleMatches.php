@@ -78,7 +78,6 @@ class ReviewVehicleMatches extends Command
             }
         }
 
-        // suggested overrides
         if (! empty($newOverrides)) {
             $this->newLine();
             $this->line('<fg=green>Add these to config/game.php:</>');

@@ -275,10 +275,6 @@ describe('food specification', function (): void {
 
 describe('medicine specification', function (): void {
     it('exposes inherited resource effects for medical items', function (): void {
-        // Medical items carry @Type=Food / @SubType=Medical, so both the food and
-        // medical predicates match. Only stdItem.Medical is populated (Food returns
-        // null for medical subtypes), so data.food renders empty and data.medical
-        // carries the inherited resource/gas effects from the shared consumable data.
         $item = Item::factory()->create();
 
         ItemData::factory()

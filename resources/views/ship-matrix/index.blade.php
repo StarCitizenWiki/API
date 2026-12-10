@@ -41,7 +41,6 @@
                     'formatter' => 'translationList',
                     'sortField' => 'focus',
                     'headerSort' => false,
-//                    'headerFilter' => 'list',
                     'minWidth' => 180,
                 ],
 

@@ -139,7 +139,6 @@ it('keeps the query count flat as jumppoints grow', function (): void {
 
     DB::enableQueryLog();
 
-    // Warm the languages cache so the measured window only contains row-dependent queries.
     $this->getJson(route('starsystems.show', ['code' => 'FLATJP', 'include' => 'jumppoints']))->assertSuccessful();
 
     DB::flushQueryLog();

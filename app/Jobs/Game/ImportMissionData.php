@@ -149,7 +149,6 @@ class ImportMissionData implements ShouldQueue
         $id = $this->itemDataLookup[$itemId] ?? null;
 
         if ($id === null && ! array_key_exists($itemId, $this->missingItemData)) {
-            // Lazy-reload: item data may have been created after the cache was primed (e.g. in tests).
             $this->itemDataLookup = ItemData::query()
                 ->where('game_version_id', $this->gameVersionId)
                 ->pluck('id', 'item_id')
@@ -492,9 +491,6 @@ class ImportMissionData implements ShouldQueue
         $missionData->starmapLocations()->sync($syncData);
     }
 
-    /**
-     * Derive the mission grouping key: md5 of sorted unique blueprint pool UUIDs.
-     */
     private function computeMissionKey(array $payload): ?string
     {
         $blueprintPayloads = $payload['Blueprints'] ?? null;
@@ -529,7 +525,6 @@ class ImportMissionData implements ShouldQueue
 
     private function syncBlueprints(MissionData $missionData, array $payload): void
     {
-        // Support both new (Blueprints array) and legacy (Blueprint object) formats
         $blueprintPayloads = $payload['Blueprints'] ?? null;
 
         if ($blueprintPayloads === null && isset($payload['Blueprint']) && is_array($payload['Blueprint'])) {

@@ -504,8 +504,6 @@ it('returns quality quantization values matched by commodity UUID and percentage
     $materials = $response->json('data.locations.0.resources.0.materials');
     expect($materials)->toHaveCount(2);
 
-    // Each material carries its quantization array verbatim under both keys;
-    // verify shape + boundary samples rather than echoing back all 8 ints.
     $byKey = collect($materials)->keyBy('key');
 
     $goldEntry = $byKey->get('Ore_Gold');

@@ -17,9 +17,6 @@ class ImportCategories implements ShouldQueue
 
     public int $timeout = 120;
 
-    /**
-     * Execute the job.
-     */
     public function handle(GalactapediaClient $client): void
     {
         Log::info('Importing Galactapedia categories.');

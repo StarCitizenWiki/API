@@ -333,7 +333,6 @@ it('resolves an item by slug via an indexed lookup before name or class_name fal
             'data' => ['stdItem' => []],
         ]);
 
-    // Decoys whose name / class_name collide with the requested slug must not win.
     ItemData::factory()
         ->for($nameDecoy)
         ->for($this->gameVersion, 'gameVersion')
@@ -807,9 +806,6 @@ it('emits by_grade for items without a variant group', function (): void {
 });
 
 it('adds exactly four queries for the grade link eager chain on the item index', function (): void {
-    // The eager chains must return rows or Laravel skips their nested
-    // hops, so the fixture needs variant groups, set items and grade
-    // links -- the compute jobs build all three.
     $makeCooler = function (string $name, string $className, int $size, int $grade): ItemData {
         return ItemData::factory()
             ->for($this->gameVersion, 'gameVersion')
@@ -868,8 +864,6 @@ it('adds exactly four queries for the grade link eager chain on the item index',
     $count = 0;
     $this->getJson('/api/items?include=related_items&page[size]=200')->assertSuccessful();
 
-    // The include costs one query per eager hop: eight before the grade
-    // chain, twelve with gradeLinks.gradeItem.item.manufacturer.
     expect($count - $withoutInclude)->toBe(12);
 });
 

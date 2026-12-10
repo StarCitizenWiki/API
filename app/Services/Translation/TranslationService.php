@@ -15,10 +15,6 @@ use Illuminate\Support\Facades\Log;
 
 class TranslationService
 {
-    /**
-     * DeepL API limit is 50,000 bytes per request.
-     * We use a slightly smaller limit to account for encoding differences.
-     */
     private const MAX_TEXT_LENGTH = 45000;
 
     /**
@@ -41,8 +37,6 @@ class TranslationService
     ) {}
 
     /**
-     * Translate text from source language to target language.
-     *
      * @throws RateLimitException
      * @throws QuotaExceededException
      * @throws AuthenticationException
@@ -83,9 +77,6 @@ class TranslationService
         }
     }
 
-    /**
-     * Translate long text by splitting into chunks.
-     */
     private function translateWithChunking(
         string $text,
         string $targetLocale,
@@ -111,8 +102,6 @@ class TranslationService
     }
 
     /**
-     * Split text into chunks at sentence boundaries.
-     *
      * @return string[]
      */
     private function chunkText(string $text): array
@@ -142,17 +131,12 @@ class TranslationService
         return $chunks;
     }
 
-    /**
-     * Apply language-specific text replacements to fix common translation issues.
-     * Currently supports German (de) replacements for Star Citizen terminology.
-     */
     private function applyLanguageReplacements(string $translation, string $locale): string
     {
         if ($locale !== 'de' && $locale !== 'de_de') {
             return $translation;
         }
 
-        // German replacements for Star Citizen terminology
         $replacements = [
             'Geschenke der Sternenbürger' => 'Star Citizen Geschenke',
             'Überlieferungen der Sternenbürger' => 'Überlieferungen von Star Citizen',
@@ -187,9 +171,6 @@ class TranslationService
         return $translation;
     }
 
-    /**
-     * Map DeepL exceptions to application-specific exceptions.
-     */
     private function mapException(DeepLException $e): TranslationException
     {
         $message = $e->getMessage();

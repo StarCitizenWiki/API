@@ -111,13 +111,11 @@ it('persists the row when source data changes', function (): void {
         ->where('game_version_id', $this->version->id)
         ->first();
 
-    // Simulate a genuine data change in the source contract.
     $payload['DisplayTitle'] = 'Eliminate the Updated Target';
     dispatchMissionImport($this->version->id, $payload);
 
     $missionData->refresh();
 
-    // The guard must let a genuine change through and persist it.
     expect($missionData->title)->toBe('Eliminate the Updated Target');
 });
 
@@ -130,7 +128,6 @@ it('computes the mission key from blueprint pool UUIDs', function (): void {
         ->where('game_version_id', $this->version->id)
         ->first();
 
-    // md5 of the single sorted pool UUID.
     $expectedKey = md5('11111111-1111-1111-1111-111111111111');
 
     expect($missionData->mission_key)->toBe($expectedKey);
@@ -195,7 +192,6 @@ describe('reward items', function (): void {
             ->and($secondItems[0]->amount)->toBe(3)
             ->and($secondItems[0]->send_to_home)->toBeFalse();
 
-        // Re-importing must replace, not duplicate, the reward groups.
         dispatchMissionImport($this->version->id, $payload);
         expect($missionData->rewardGroups()->count())->toBe(2);
     });
@@ -251,7 +247,6 @@ describe('cross-version lookup isolation', function (): void {
             ['Items' => [['UUID' => $item->uuid, 'Amount' => 1, 'SendToHome' => false]]],
         ];
 
-        // Same worker process: version A primes the lookups, version B must get its own ids.
         dispatchMissionImport($this->version->id, $payload);
         dispatchMissionImport($this->versionB->id, $payload);
 
@@ -412,7 +407,6 @@ it('keeps the previous reward groups when reward replacement fails mid-chain', f
     $missionData = MissionData::query()->where('game_version_id', $this->version->id)->firstOrFail();
     expect($missionData->rewardGroups()->count())->toBe(1);
 
-    // Replace the reward set, but fail while creating the second replacement group.
     $replacement = missionPayload();
     $replacement['UUID'] = $payload['UUID'];
     $replacement['RewardItems'] = [
@@ -434,20 +428,15 @@ it('keeps the previous reward groups when reward replacement fails mid-chain', f
         MissionRewardGroup::flushEventListeners();
     }
 
-    // The delete and the first replacement group rolled back; the original group survives intact.
     $groups = $missionData->rewardGroups()->get();
     expect($groups)->toHaveCount(1)
         ->and($groups->first()->items()->firstOrFail()->amount)->toBe(1)
         ->and($groups->first()->items()->firstOrFail()->item_data_id)->toBe(
             ItemData::query()->where('item_id', $first->id)->where('game_version_id', $this->version->id)->firstOrFail()->id
         )
-        // Mission data is written before the reward transaction and stays.
         ->and(MissionData::query()->where('game_version_id', $this->version->id)->count())->toBe(1);
 });
 
-/**
- * Build a minimal, valid mission contract payload.
- */
 function missionPayload(bool $blueprints = false): array
 {
     $payload = [

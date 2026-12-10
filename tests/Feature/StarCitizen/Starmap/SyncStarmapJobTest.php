@@ -73,7 +73,6 @@ it('uses existing bootup data when available', function (): void {
     Storage::fake('starmap');
     Bus::fake();
 
-    // Write single-system bootup data to disk
     $singleSystemPayload = [
         'success' => 1,
         'data' => [
@@ -209,7 +208,6 @@ it('dispatches separate import and download batches in the same run', function (
         now()->format('Y-m-d').'/bootup.json',
         json_encode(bootupPayload(), JSON_THROW_ON_ERROR)
     );
-    // SOL comes from disk, PYRO needs a download.
     Storage::disk('starmap')->put(
         now()->format('Y-m-d').'/sol_system.json',
         json_encode([

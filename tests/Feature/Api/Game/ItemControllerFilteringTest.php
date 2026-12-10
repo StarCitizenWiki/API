@@ -93,7 +93,6 @@ describe('integer column filters', function (): void {
 
         $unfiltered = $this->getJson('/api/items')->assertSuccessful()->json('data');
 
-        // 2.5 must not act as a truncated size-2 constraint; the filter stays unspecified.
         $this->getJson('/api/items?filter[size]=2.5')
             ->assertSuccessful()
             ->assertJsonPath('data', $unfiltered);
@@ -773,9 +772,6 @@ describe('filter[port_tags]', function (): void {
     });
 
     it('includes items when any RequiredTag matches (any-match, not subset)', function (): void {
-        // In practice SC items have 0 or 1 RequiredTags. This test documents
-        // the current limitation: multi-tag items match if ANY RequiredTag is
-        // in the port tags (not an exact subset check).
         $partial = Item::factory()->create();
         ItemData::factory()
             ->for($partial)
@@ -792,8 +788,6 @@ describe('filter[port_tags]', function (): void {
                 ],
             ]);
 
-        // Port only has AEGS_Avenger_Base - item matches because one of its
-        // RequiredTags is present (any-match, not subset).
         $this->getJson('/api/items?filter[port_tags]=AEGS_Avenger_Base')
             ->assertSuccessful()
             ->assertJsonCount(1, 'data')
@@ -827,7 +821,6 @@ describe('filter[vehicle]', function (): void {
     });
 
     it('excludes bespoke items with no RequiredTags from the universal branch', function (): void {
-        // Bespoke item with no RequiredTags
         $bespoke = Item::factory()->create();
         ItemData::factory()
             ->for($bespoke)
@@ -876,7 +869,6 @@ describe('filter[vehicle]', function (): void {
     });
 
     it('shows bespoke items whose bespoke_vehicle_tags match the vehicle context', function (): void {
-        // Bespoke item with no RequiredTags but matching bespoke_vehicle_tags
         $bespoke = Item::factory()->create();
         ItemData::factory()
             ->for($bespoke)
@@ -1006,7 +998,6 @@ describe('filter[vehicle]', function (): void {
     });
 
     it('matches when any vehicle context tag hits any RequiredTag', function (): void {
-        // Hurricane has multiple identity tags
         $bespoke = Item::factory()->create();
         ItemData::factory()
             ->for($bespoke)
@@ -1042,7 +1033,7 @@ describe('filter[vehicle]', function (): void {
                 'classification' => 'Test',
                 'is_bespoke' => false,
                 'data' => [
-                    'stdItem' => new stdClass, // no RequiredTags key at all
+                    'stdItem' => new stdClass,
                 ],
             ]);
 
@@ -1055,7 +1046,6 @@ describe('filter[vehicle]', function (): void {
 
 describe('pagination count cache', function (): void {
     beforeEach(function (): void {
-        // FilterCache only engages in production, so exercise its real path.
         $this->app->detectEnvironment(fn () => 'production');
     });
 

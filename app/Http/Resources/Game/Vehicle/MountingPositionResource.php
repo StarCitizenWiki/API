@@ -83,10 +83,6 @@ class MountingPositionResource extends AbstractBaseResource
             $mapped['combat_stats'] = $combatStats;
         }
 
-        // The dump's legacy summary facts (LegacyBucket / LegacyOrdinal /
-        // LegacySize) stay internal: mounting_positions exposes only the
-        // current classification and size fields; turrets.* serves the exact
-        // legacy values unchanged.
         return $mapped;
     }
 

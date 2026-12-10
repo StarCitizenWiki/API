@@ -9,12 +9,7 @@ use App\Models\Game\Item;
 use App\Models\Game\ItemData;
 use Illuminate\Support\Arr;
 
-/**
- * @internal
- *
- * Pure-function pipeline for building vehicle armor data.
- * Uses a callable for item loading to stay decoupled from Eloquent.
- */
+/** @internal */
 final class VehicleArmorBuilder
 {
     /** @var callable(string): Item|null */
@@ -56,11 +51,6 @@ final class VehicleArmorBuilder
     }
 
     /**
-     * Build armor data from resolved ItemData using ArmorResource.
-     *
-     * Outputs canonical ArmorResource format with deprecated plural key aliases
-     * for backward compatibility during transition.
-     *
      * @return array<string, mixed>
      */
     public function buildArmorFromItemData(string $uuid, ItemData $itemData): array
@@ -68,7 +58,6 @@ final class VehicleArmorBuilder
         $armor = new ArmorResource($itemData)->resolve(request());
         $armor['uuid'] = $uuid;
 
-        // Deprecated plural aliases for backward compatibility
         $armor['signal_multipliers'] = [
             'cross_section' => $armor['signal_multiplier']['cross_section'] ?? null,
             'infrared' => $armor['signal_multiplier']['infrared'] ?? null,

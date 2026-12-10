@@ -227,7 +227,6 @@ class ImportItemPrices extends Command
         $itemsList = collect($response->json('data', []));
         $nameOverrides = collect(config('uexcorp.item_name_to_uuid_overrides', []));
 
-        // Build slug => uuid lookup from DB items
         $dbItemSlugs = Item::query()
             ->whereNotNull('slug')
             ->where('slug', '!=', '')
@@ -245,7 +244,6 @@ class ImportItemPrices extends Command
             $uexId = (int) $item['id'];
             $itemName = $item['name'] ?? null;
 
-            // Check name overrides first
             if ($nameOverrides->has($itemName)) {
                 $wikiUuid = $nameOverrides->get($itemName);
 
@@ -258,7 +256,6 @@ class ImportItemPrices extends Command
                 continue;
             }
 
-            // Auto-match by slug
             if ($itemName !== null) {
                 $slug = Str::slug($itemName);
                 $wikiUuid = $dbItemSlugs->get($slug);

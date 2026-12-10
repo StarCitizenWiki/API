@@ -102,7 +102,6 @@ class VersionChangelogController extends Controller
 
         $query = QueryBuilder::for(VersionDiff::class)
             ->allowedFilters(
-                // Column stores morph classes; the public filter speaks EntityTypeConfig keys.
                 AllowedFilter::callback('entity_type', fn ($query, string $value) => $query->where('entity_type', EntityTypeConfig::modelClass($value))),
                 AllowedFilter::exact('change_type'),
             )

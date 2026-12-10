@@ -41,7 +41,6 @@ it('persists the row when source data changes', function (): void {
 
     dispatchStarmapImport($this->version->id, $payload);
 
-    // Simulate a genuine data change in the source starmap file.
     $payload[0]['Name'] = 'Port Tressler';
     dispatchStarmapImport($this->version->id, $payload);
 
@@ -49,7 +48,6 @@ it('persists the row when source data changes', function (): void {
         ->where('game_version_id', $this->version->id)
         ->first();
 
-    // The guard must let a genuine change through and persist it.
     expect($data->name)->toBe('Port Tressler');
 });
 
@@ -73,7 +71,6 @@ describe('slug stability', function (): void {
         dispatchStarmapImport($this->version->id, $payload);
         $afterFirst = StarmapLocation::query()->orderBy('uuid')->pluck('slug', 'uuid')->all();
 
-        // Re-import the EXACT same payload. Slugs must not drift.
         dispatchStarmapImport($this->version->id, $payload);
         $afterSecond = StarmapLocation::query()->orderBy('uuid')->pluck('slug', 'uuid')->all();
 
@@ -91,14 +88,11 @@ describe('slug stability', function (): void {
 
         dispatchStarmapImport($this->version->id, $payload);
 
-        // The pre-existing slug survives the import unchanged (no -2 drift).
         expect(StarmapLocation::where('uuid', $uniqueUuid)->value('slug'))->toBe('onyx-facility-s2b1');
     });
 });
 
 /**
- * Build a minimal, valid starmap location payload.
- *
  * @return list<array<string, mixed>>
  */
 function starmapPayload(): array
@@ -124,9 +118,6 @@ function starmapPayload(): array
 }
 
 /**
- * Build a payload mixing a unique location name with several entries that
- * share a name, exercising both the unique and the collision paths.
- *
  * @return list<array<string, mixed>>
  */
 function starmapPayloadWithDuplicates(): array

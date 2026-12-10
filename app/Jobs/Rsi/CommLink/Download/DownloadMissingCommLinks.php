@@ -51,10 +51,6 @@ class DownloadMissingCommLinks implements ShouldQueue
         }
     }
 
-    /**
-     * Fetch the latest hub API page.
-     * Returns the HTML data string on success, or null on error.
-     */
     private function fetchLatestPage(): ?string
     {
         $response = Http::timeout(60)->asForm()->post($this->hubApiUrl(), [
@@ -100,8 +96,6 @@ class DownloadMissingCommLinks implements ShouldQueue
     }
 
     /**
-     * Extract CIG IDs from hub API HTML data.
-     *
      * @return array<int, int>
      */
     private function extractIdsFromData(string $data): array
@@ -117,11 +111,6 @@ class DownloadMissingCommLinks implements ShouldQueue
     }
 
     /**
-     * Build the bounded set of IDs to try in the frequent missing-download job.
-     *
-     * This includes IDs from the latest API page that are absent from the DB and
-     * the numeric gap between the current max DB ID and latest listed API ID.
-     *
      * @param  array<int, int>  $apiIds
      * @return array<int, int>
      */

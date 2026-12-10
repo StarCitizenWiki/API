@@ -15,7 +15,6 @@ describe('buildVersionPrefixMap', function (): void {
     it('works without previousVersionCode (null default)', function (): void {
         $version = GameVersion::factory()->create(['code' => '4.8.0-LIVE.1182']);
 
-        // Call handle() with a minimal API response to exercise buildVersionPrefixMap
         Http::fake([
             'api.uexcorp.uk/*' => Http::response(['data' => []]),
         ]);
@@ -25,7 +24,6 @@ describe('buildVersionPrefixMap', function (): void {
         $job = new ImportCommodityPrices($version->id);
         $job->handle();
 
-        // If we get here without error, buildVersionPrefixMap succeeded without previousVersionCode
         Log::shouldHaveReceived('info');
     });
 
@@ -104,7 +102,6 @@ describe('buildVersionPrefixMap', function (): void {
 
         $prices = $commodity->refresh()->uex_prices;
 
-        // Should include 4.7.x and 4.8.x but NOT 3.24.x
         expect($prices)->toBeArray()
             ->and($prices)->toHaveCount(2);
 
@@ -241,7 +238,6 @@ describe('handle', function (): void {
 
         $job = new ImportCommodityPrices($version->id);
 
-        // The job throws so the queue retries it instead of permanently failing.
         expect(fn () => $job->handle())->toThrow(RequestException::class);
 
         expect($commodity->refresh()->uex_prices)->toBe([['terminal_name' => 'Old']]);
@@ -301,11 +297,9 @@ describe('handle', function (): void {
 
         $job = new ImportCommodityPrices($version->id);
 
-        // Attempt 1: API fails, the job throws so the queue can retry it.
         expect(fn () => $job->handle())->toThrow(RequestException::class)
             ->and($commodity->refresh()->uex_prices)->toBeNull();
 
-        // Attempt 2 (queue retry): the API recovers and the data lands.
         $job->handle();
 
         expect($commodity->refresh()->uex_prices)->toBeArray()

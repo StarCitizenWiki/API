@@ -14,9 +14,6 @@ use Spatie\QueryBuilder\QueryBuilder;
 
 trait ComputesFacets
 {
-    /**
-     * The Eloquent model class to build facet queries from.
-     */
     abstract protected function facetModelClass(): string;
 
     /**
@@ -37,14 +34,8 @@ trait ComputesFacets
      */
     abstract protected function facetDefinitions(Request $request): array;
 
-    /**
-     * FilterCache namespace constant.
-     */
     abstract protected function facetCacheNamespace(): string;
 
-    /**
-     * FilterCache key for the current request.
-     */
     abstract protected function facetCacheKey(Request $request): string;
 
     /**
@@ -69,8 +60,6 @@ trait ComputesFacets
     }
 
     /**
-     * Extra facets computed outside the standard loop.
-     *
      * @return array<string, mixed>
      */
     protected function extraFacets(Request $request): array
@@ -78,9 +67,6 @@ trait ComputesFacets
         return [];
     }
 
-    /**
-     * Compute all facets with caching.
-     */
     protected function computeFacetsResponse(Request $request): JsonResponse
     {
         $resolver = function () use ($request): array {
@@ -158,8 +144,6 @@ trait ComputesFacets
     }
 
     /**
-     * One GROUPING SETS pass over every plain facet.
-     *
      * @param  array<string, array<string, mixed>>  $facets
      * @return array<string, array<int, array{value: mixed, label: string, count: int, group?: string}>>
      */

@@ -14,12 +14,6 @@ import {
 	SelectRowModule,
 } from "tabulator-tables";
 
-/**
- * Keeps horizontal scroll position across re-renders (remote sort/filter/pagination).
- *
- * Enable/disable per table with:
- *   preserveHorizontalScroll: true/false
- */
 class ScrollPositionModule extends Module {
 	static moduleName = "scrollPosition";
 	static moduleInitOrder = 1;
@@ -49,7 +43,6 @@ class ScrollPositionModule extends Module {
 				return;
 			}
 
-			// Defer a frame so Tabulator finishes its own scroll syncing
 			requestAnimationFrame(() => {
 				holder.scrollLeft = this.lastScrollLeft;
 			});
@@ -438,7 +431,6 @@ function parseJsonApiStateFromLocation({
 }) {
 	const pageUrl = new URL(window.location.href);
 
-	// sort=a,-b
 	const sortParam = pageUrl.searchParams.get("sort");
 	const initialSort = [];
 	if (sortParam) {
@@ -460,7 +452,6 @@ function parseJsonApiStateFromLocation({
 		}
 	}
 
-	// filters: filter[field]=value
 	const initialHeaderFilter = [];
 	for (const [key, value] of pageUrl.searchParams.entries()) {
 		const match = key.match(/^filter\[([^\]]+)\]$/);
@@ -485,7 +476,6 @@ function parseJsonApiStateFromLocation({
 		initialHeaderFilter.push({ field: columnField, value: filterValue });
 	}
 
-	// JSON:API pagination
 	const paginationSize = parsePositiveInt(
 		pageUrl.searchParams.get("page[size]"),
 	);
@@ -503,12 +493,10 @@ function parseJsonApiStateFromLocation({
 	};
 }
 
-// Convert Tabulator params -> JSON:API query string
 function buildJsonApiUrl(baseUrl, params, defaults = {}) {
 	const u = new URL(baseUrl, window.location.origin);
 	const columnToApiFilterFieldMap = defaults.columnToApiFilterFieldMap ?? null;
 
-	// pagination
 	const defaultPage = defaults.page ?? 1;
 	const defaultSize = defaults.pageSize ?? null;
 
@@ -527,7 +515,6 @@ function buildJsonApiUrl(baseUrl, params, defaults = {}) {
 		u.searchParams.delete("page[size]");
 	}
 
-	// sorting: sort=a,-b
 	const sorters = params.sorters ?? params.sort ?? [];
 	if (sorters.length) {
 		const normalizedSorters = Array.isArray(sorters) ? sorters : [];
@@ -539,12 +526,8 @@ function buildJsonApiUrl(baseUrl, params, defaults = {}) {
 		u.searchParams.delete("sort");
 	}
 
-	// filters: filter[field]=value (simple mapping)
 	const filters = params.filter ?? params.filters ?? [];
 
-	// Build a Set of API-field-names that are managed by Tabulator.
-	// Important: this must include fields even when the current filter is cleared,
-	// otherwise we'd "preserve" stale filter[...] params from the base URL.
 	const managedDefaults = defaults.managedFilterFields
 		? Array.from(defaults.managedFilterFields)
 		: [];
@@ -555,14 +538,12 @@ function buildJsonApiUrl(baseUrl, params, defaults = {}) {
 			.filter(Boolean),
 	]);
 
-	// Preserve existing filter[...] keys that aren't managed by Tabulator
 	const preservedFilters = new Map();
 	for (const key of [...u.searchParams.keys()]) {
 		if (key.startsWith("filter[")) {
 			const match = key.match(/^filter\[([^\]]+)\]$/);
 			if (match) {
 				const apiField = match[1];
-				// Only preserve if NOT managed by Tabulator
 				if (!managedFields.has(apiField)) {
 					preservedFilters.set(key, u.searchParams.get(key));
 				}
@@ -570,17 +551,14 @@ function buildJsonApiUrl(baseUrl, params, defaults = {}) {
 		}
 	}
 
-	// Clear all filter params (we'll rebuild them)
 	for (const key of [...u.searchParams.keys()]) {
 		if (key.startsWith("filter[")) u.searchParams.delete(key);
 	}
 
-	// Restore preserved filters first
 	for (const [key, value] of preservedFilters) {
 		u.searchParams.set(key, value);
 	}
 
-	// Then add/override with Tabulator's filters
 	for (const f of filters) {
 		const value = serializeFilterValue(f?.value);
 		if (!f?.field || value === null) continue;
@@ -1035,9 +1013,6 @@ function buildMirroredQueryUrl(sourceUrl, targetBaseUrl) {
 	return target.toString();
 }
 
-/**
- * Build a { [columnField]: sortField } map, including nested/group columns.
- */
 function isMobile() {
 	return window.innerWidth < 768;
 }
@@ -1074,7 +1049,7 @@ export function initTabulatorTables() {
 	document.querySelectorAll("[data-tabulator]").forEach((mount) => {
 		const id = mount.dataset.tabulatorId;
 		const config = readJsonScript(`${id}-config`) || {};
-		const initial = readJsonScript(`${id}-initial`); // can be null
+		const initial = readJsonScript(`${id}-initial`);
 
 		const endpoint = config.endpoint;
 		const lastPagePath = config?.meta?.lastPagePath || "meta.last_page";
@@ -1098,9 +1073,6 @@ export function initTabulatorTables() {
 			? document.getElementById(apiUrlTargetId)
 			: null;
 
-		// History sync options:
-		// - historySyncMode: "replace" (recommended) | "push" | null (disabled)
-		// - historySyncScope: "filters" (default) | "all"
 		const historySyncMode = config.historySyncMode ?? "replace";
 		const historySyncScope = config.historySyncScope ?? "all";
 		let sortFieldMap = buildSortFieldMap(config.columns ?? []);
@@ -1162,15 +1134,12 @@ export function initTabulatorTables() {
 		const columnFields = collectColumnFields(columns, externalFilters);
 		const listFilterFields = collectMultiselectListFilterFields(columns);
 
-		// Persistent set of API filter fields that Tabulator manages for this table instance.
-		// This is what prevents "sticky" filter[...] params when a header filter is cleared.
 		const managedApiFilterFields = collectManagedHeaderFilterApiFields(
 			columns,
 			columnToApiFilterFieldMap,
 			externalFilters,
 		);
 
-		// Seed table state from the current browser URL so reload keeps sort/filter/page.
 		const urlState = parseJsonApiStateFromLocation({
 			columnFields,
 			apiToColumnSortFieldMap,
@@ -1184,7 +1153,6 @@ export function initTabulatorTables() {
 			urlState.initialSort ??
 			(Array.isArray(config.initialSort) ? config.initialSort : null);
 
-		// Separate external filter initial values from table header filter values
 		const externalInitialValues = new Map();
 		const tableInitialHeaderFilter = Array.isArray(effectiveInitialHeaderFilter)
 			? effectiveInitialHeaderFilter.filter((f) => {
@@ -1332,7 +1300,6 @@ export function initTabulatorTables() {
 					if (apiField) managedApiFilterFields.add(apiField);
 				}
 
-				// Map UI sort fields -> API sort fields for the request only.
 				const sorters = requestParams.sorters ?? requestParams.sort ?? [];
 				if (Array.isArray(sorters) && sorters.length) {
 					requestParams.sorters = sorters.map((sorter) => ({
@@ -1390,7 +1357,6 @@ export function initTabulatorTables() {
 			new CustomEvent("tabulator:ready", { detail: { id, table, mount } }),
 		);
 
-		// Wire up external filter selects
 		if (externalFilters && externalFilters.length > 0) {
 			const externalFilterContainer = mount.parentElement;
 
@@ -1399,7 +1365,6 @@ export function initTabulatorTables() {
 					"[data-external-filter]",
 				);
 
-				// Populate non-static external selects from seed data on initial load
 				if (headerFilterOptionsSeed && headerFilterOptionsMap) {
 					const seedFilters =
 						headerFilterOptionsSeed?.filters ?? headerFilterOptionsSeed;
@@ -1420,7 +1385,6 @@ export function initTabulatorTables() {
 				externalSelects.forEach((select) => {
 					const field = select.dataset.externalFilter;
 
-					// Seed initial value from URL
 					if (externalInitialValues.has(field)) {
 						const initialValue = externalInitialValues.get(field);
 						select.dataset.pendingValue = initialValue;

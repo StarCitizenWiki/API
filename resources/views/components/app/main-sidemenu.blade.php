@@ -56,17 +56,6 @@
         Blueprints
     </x-app.sidemenu-item>
 
-    {{--    <x-app.sidemenu-item--}}
-    {{--        :route="'web.blueprints.search'"--}}
-    {{--        route-is="web.blueprints.search"--}}
-    {{--        test-id="blueprints-search-menu-link"--}}
-    {{--    >--}}
-    {{--        <x-slot:icon>--}}
-    {{--            <x-icon name="search" class="size-4" />--}}
-    {{--        </x-slot:icon>--}}
-    {{--        Blueprint Search--}}
-    {{--    </x-app.sidemenu-item>--}}
-
     <x-app.sidemenu-item
         :route="'web.locations.index'"
         route-is="web.locations.*"
@@ -170,12 +159,6 @@
                 Weapon Attachments
             </x-app.sidemenu-item>
 
-            {{--            <x-app.sidemenu-item :route="'web.items.type'">--}}
-            {{--                <x-slot:icon>--}}
-            {{--                    <x-icon name="shield" class="size-4" />--}}
-            {{--                </x-slot:icon>--}}
-            {{--                Armor--}}
-            {{--            </x-app.sidemenu-item>--}}
         </x-slot:children>
     </x-app.sidemenu-item>
 

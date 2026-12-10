@@ -65,7 +65,6 @@ class ImportStarmapData implements ShouldQueue
 
         $uuids = array_keys($validEntries);
 
-        // Preserve existing slugs; regenerating them re-rolled suffixes and orphaned URLs.
         $existingSlugs = StarmapLocation::query()
             ->whereIn('uuid', $uuids)
             ->pluck('slug', 'uuid')
@@ -165,9 +164,6 @@ class ImportStarmapData implements ShouldQueue
             }
         }
 
-        // Columns the primary upsert compares and writes. The hierarchy columns
-        // (parent_data_id, star_data_id, system) are resolved in a second,
-        // guarded upsert below so a steady-state re-import skips both steps.
         $mainUpdateColumns = [
             'location_hierarchy_entity_tag_id', 'name', 'description', 'type_name',
             'size', 'is_scannable', 'block_travel', 'data',
@@ -232,7 +228,6 @@ class ImportStarmapData implements ShouldQueue
         $this->runPostSteps();
 
         FilterCache::bust(FilterCache::NAMESPACE_STARMAP_LOCATIONS);
-        // Commodity facets join starmap location data, so they go stale here too.
         FilterCache::bust(FilterCache::NAMESPACE_COMMODITIES);
     }
 
@@ -243,7 +238,6 @@ class ImportStarmapData implements ShouldQueue
 
     private function runPostStepsPostgres(): void
     {
-        // Identity from starmap_locations
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET location_uuid = loc.uuid,
@@ -254,7 +248,6 @@ class ImportStarmapData implements ShouldQueue
               AND (gsld.location_uuid, gsld.location_slug) IS DISTINCT FROM (loc.uuid, loc.slug)
         ', [$this->gameVersionId]);
 
-        // Parent/star detail (rows with both parent and star)
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET parent_name = parent.name,
@@ -277,7 +270,6 @@ class ImportStarmapData implements ShouldQueue
                   IS DISTINCT FROM (parent.name, star.name, parent.type_name, ploc.uuid, ploc.slug, star.name, star.type_name, sloc.uuid, sloc.slug)
         ', [$this->gameVersionId]);
 
-        // Rows with NULL parent but has star
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET star_system_name = star.name,
@@ -294,7 +286,6 @@ class ImportStarmapData implements ShouldQueue
                   IS DISTINCT FROM (star.name, star.name, star.type_name, sloc.uuid, sloc.slug)
         ', [$this->gameVersionId]);
 
-        // Tag from entity_tags
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET tag_uuid = et.uuid,
@@ -305,7 +296,6 @@ class ImportStarmapData implements ShouldQueue
               AND (gsld.tag_uuid, gsld.tag_name) IS DISTINCT FROM (et.uuid, et.name)
         ', [$this->gameVersionId]);
 
-        // Child count
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET child_count = COALESCE(aggregated.cnt, 0)
@@ -320,7 +310,6 @@ class ImportStarmapData implements ShouldQueue
               AND gsld.child_count IS DISTINCT FROM COALESCE(aggregated.cnt, 0)
         ', [$this->gameVersionId, $this->gameVersionId]);
 
-        // Has resources
         DB::statement('
             UPDATE game_starmap_location_data gsld
             SET has_resources = EXISTS(

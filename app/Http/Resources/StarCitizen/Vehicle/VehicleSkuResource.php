@@ -44,12 +44,6 @@ class VehicleSkuResource extends JsonResource
     }
 
     /**
-     * Merge upgrade-API and pledge-store SKU arrays, deduplicating by cig_id.
-     *
-     * Pledge-store rows win on collision (richer data + purchase URL); an
-     * upgrade-API SKU is only kept when no pledge-store SKU shares its cig_id
-     * (CCU-only hulls that aren't sold standalone).
-     *
      * @param  array<int, array<string, mixed>>  $upgradeSkus
      * @param  array<int, array<string, mixed>>  $pledgeSkus
      * @return array<int, array<string, mixed>>

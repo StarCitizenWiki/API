@@ -5,9 +5,6 @@ declare(strict_types=1);
 use App\Support\Blueprints\BlueprintShowViewData;
 
 /**
- * Shared blueprint fixture for requirement-groups tests. Each test overrides
- * only the fields it cares about, keeping the payload DRY.
- *
  * @param  array<string, mixed>  $overrides  Top-level blueprint keys to merge.
  * @return array<string, mixed>
  */

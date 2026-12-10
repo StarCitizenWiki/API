@@ -124,8 +124,6 @@ class PortResource extends AbstractBaseResource
         $minSize = $this->resource['MinSize'] ?? null;
         $maxSize = $this->resource['MaxSize'] ?? null;
 
-        // Every non-v2 show route serves the snapshot carriers; no PortId
-        // (older dump) means the dump never exported them.
         $hasPortId = $isShowRoute && $request->route('api_version') !== 'v2' && isset($this->resource['PortId']);
         $hasPortDisplayName = $hasPortId && array_key_exists('PortDisplayName', $this->resource);
         $hasPartDisplayName = $hasPortId && array_key_exists('PartDisplayName', $this->resource);
@@ -165,9 +163,6 @@ class PortResource extends AbstractBaseResource
         ];
     }
 
-    /**
-     * Resolve the equipped item representation.
-     */
     private function resolveEquippedItem(?Item $resolvedItem, bool $isShowRoute): PortItemResource|PortItemSummaryResource|null
     {
         if ($isShowRoute) {
@@ -187,7 +182,6 @@ class PortResource extends AbstractBaseResource
     {
         $category = $this->categorizeRawPort($this->resource);
 
-        // Promote Docking parents with an attached vehicle child to "Docked Vehicles"
         if ($category === 'Docking' && $this->findAttachedVehicleChild() !== null) {
             return 'Docked Vehicles';
         }
@@ -195,9 +189,6 @@ class PortResource extends AbstractBaseResource
         return $category;
     }
 
-    /**
-     * Check whether a port array represents a NOITEM_Vehicle type.
-     */
     private function isNoItemVehicle(array $port): bool
     {
         $type = $port['Type'] ?? '';
@@ -207,11 +198,6 @@ class PortResource extends AbstractBaseResource
             || array_any($compatibleTypes, fn (array $it): bool => ($it['Type'] ?? '') === 'NOITEM_Vehicle');
     }
 
-    /**
-     * Resolve an attached vehicle for this port or its first NOITEM_Vehicle child.
-     *
-     * Returns a lightweight link array when a vehicle UUID resolves to a game vehicle.
-     */
     private function resolveAttachedVehicle(Request $request): ?array
     {
         $uuid = $this->resolveAttachedVehicleUuid();
@@ -229,9 +215,6 @@ class PortResource extends AbstractBaseResource
         return $this->formatAttachedVehicle($vehicle, $request);
     }
 
-    /**
-     * Find the vehicle UUID for this port - either directly or from a NOITEM_Vehicle child.
-     */
     private function resolveAttachedVehicleUuid(): ?string
     {
         if ($this->isNoItemVehicle($this->resource)) {
@@ -253,8 +236,6 @@ class PortResource extends AbstractBaseResource
     }
 
     /**
-     * Find the first child port that represents an attached vehicle.
-     *
      * @return array<string, mixed>|null
      */
     private function findAttachedVehicleChild(): ?array
@@ -269,8 +250,6 @@ class PortResource extends AbstractBaseResource
     }
 
     /**
-     * Format an attached vehicle into a lightweight link array.
-     *
      * @return array<string, mixed>
      */
     private function formatAttachedVehicle(Vehicle $vehicle, Request $request): array

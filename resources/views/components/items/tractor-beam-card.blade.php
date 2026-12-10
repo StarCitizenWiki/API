@@ -12,7 +12,6 @@
 
     $sections = [];
 
-    // Info
     $infoRows = array_values(array_filter([
         ($forceMin !== null || $forceMax !== null) ? ['label' => 'Force', 'value' => Format::range($forceMin, $forceMax, 'N', 0)] : null,
         ($rangeMin !== null || $rangeMax !== null) ? ['label' => 'Range', 'value' => Format::range($rangeMin, $rangeMax, 'm', 1)] : null,
@@ -23,7 +22,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $infoRows];
     }
 
-    // Towing
     $towingRows = array_values(array_filter([
         data_get($tractorBeam, 'towing.force') !== null ? ['label' => 'Force', 'value' => Format::valueWithUnit(data_get($tractorBeam, 'towing.force'), 'N', 1)] : null,
         data_get($tractorBeam, 'towing.max_acceleration') !== null ? ['label' => 'Max Acceleration', 'value' => Format::valueWithUnit(data_get($tractorBeam, 'towing.max_acceleration'), 'm/s²', 1)] : null,
@@ -35,7 +33,6 @@
         $sections[] = ['title' => 'Towing', 'rows' => $towingRows];
     }
 
-    // Additional Specifications
     $additionalRows = array_values(array_filter([
         data_get($tractorBeam, 'force.volume_force_coefficient') !== null ? ['label' => 'Volume Force Coefficient', 'value' => Format::valueWithUnit(data_get($tractorBeam, 'force.volume_force_coefficient'), '', 2)] : null,
         data_get($tractorBeam, 'range.full_strength_distance') !== null ? ['label' => 'Full Strength Distance', 'value' => Format::valueWithUnit(data_get($tractorBeam, 'range.full_strength_distance'), 'm', 2)] : null,
@@ -50,7 +47,6 @@
         $sections[] = ['title' => 'Additional Specifications', 'rows' => $additionalRows];
     }
 
-    // Cargo Mode Overrides
     $cargoRows = array_values(array_filter([
         data_get($tractorBeam, 'cargo_mode_override.min_force') !== null ? ['label' => 'Min Force', 'value' => Format::valueWithUnit(data_get($tractorBeam, 'cargo_mode_override.min_force'), 'N', 2)] : null,
         data_get($tractorBeam, 'cargo_mode_override.max_force') !== null ? ['label' => 'Max Force', 'value' => Format::valueWithUnit(data_get($tractorBeam, 'cargo_mode_override.max_force'), 'N', 2)] : null,

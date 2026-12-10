@@ -148,7 +148,7 @@ it('imports a reputation faction with scopes, standings, and refs', function ():
         ->and($faction->sort_order_scope)->toBe('Alphabetical');
 
     expect(FactionScope::query()->count())->toBe(2);
-    expect(FactionStanding::query()->count())->toBe(4); // 2 affinity + 1 factionrep scope + 1 hostility standing
+    expect(FactionStanding::query()->count())->toBe(4);
 
     $affinityScope = FactionScope::query()->where('uuid', 'f340b011-c40c-4229-b9c1-ce6a3eb1df77')->first();
     expect($affinityScope)->not->toBeNull()

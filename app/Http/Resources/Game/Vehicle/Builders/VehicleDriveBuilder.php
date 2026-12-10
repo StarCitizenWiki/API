@@ -6,11 +6,7 @@ namespace App\Http\Resources\Game\Vehicle\Builders;
 
 use Illuminate\Support\Arr;
 
-/**
- * @internal
- *
- * Pure-function pipeline for building ground vehicle drive characteristics.
- */
+/** @internal */
 final class VehicleDriveBuilder
 {
     /**
@@ -22,7 +18,6 @@ final class VehicleDriveBuilder
         $dc = Arr::get($payload, 'DriveCharacteristics', []);
         $speed = Arr::get($dc, 'Speed');
 
-        // Backwards compat <= 4.7.2
         $maxSpeedKph = Arr::get($speed, 'WheelMaxSpeedKph')
             ?? Arr::get($speed, 'TopSpeedKph')
             ?? Arr::get($speed, 'TrackMaxSpeedKph');

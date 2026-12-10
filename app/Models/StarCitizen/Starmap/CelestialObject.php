@@ -10,9 +10,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\Translatable\HasTranslations;
 
-/**
- * CelestialObject Model
- */
 class CelestialObject extends Model
 {
     use HasFactory;
@@ -76,47 +73,26 @@ class CelestialObject extends Model
         return 'code';
     }
 
-    /**
-     * Celestial object subtype
-     *
-     * @return BelongsTo subtype
-     */
     public function subtype(): BelongsTo
     {
         return $this->belongsTo(CelestialObjectSubtype::class, 'subtype_id')->withDefault();
     }
 
-    /**
-     * Affiliation
-     *
-     * @return BelongsToMany Affiliation
-     */
     public function affiliation(): BelongsToMany
     {
         return $this->belongsToMany(Affiliation::class, 'starmap_celestial_object_affiliation');
     }
 
-    /**
-     * Starsystem
-     *
-     * @return BelongsTo Starsystem
-     */
     public function starsystem(): BelongsTo
     {
         return $this->belongsTo(Starsystem::class, 'starsystem_id', 'cig_id');
     }
 
-    /**
-     * A jumppoint with its entry or exit id equal to this cig_id
-     */
     public function jumppointEntry(): BelongsTo
     {
         return $this->belongsTo(Jumppoint::class, 'cig_id', 'entry_id');
     }
 
-    /**
-     * A jumppoint with its entry or exit id equal to this cig_id
-     */
     public function jumppointExit(): BelongsTo
     {
         return $this->belongsTo(Jumppoint::class, 'cig_id', 'exit_id');

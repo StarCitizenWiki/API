@@ -10,9 +10,6 @@ use Illuminate\Support\Facades\DB;
 
 class SizeTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
         if (Size::query()->count() > 0) {

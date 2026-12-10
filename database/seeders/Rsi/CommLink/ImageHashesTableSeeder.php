@@ -10,8 +10,6 @@ use Illuminate\Support\Facades\DB;
 class ImageHashesTableSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
-     *
      * @return void
      */
     public function run()

@@ -20,10 +20,7 @@ class ComputeSimilarImageIds implements ShouldQueue
 
     public int $timeout = 300;
 
-    public function __construct(public readonly int $imageId)
-    {
-        //
-    }
+    public function __construct(public readonly int $imageId) {}
 
     public function handle(): void
     {
@@ -42,7 +39,6 @@ class ComputeSimilarImageIds implements ShouldQueue
         $similarImages = $image->similarImages(95, 50);
 
         foreach ($similarImages as $duplicate) {
-            // Skip if duplicate already points to this image
             if ($duplicate->base_image_id === $image->id) {
                 continue;
             }

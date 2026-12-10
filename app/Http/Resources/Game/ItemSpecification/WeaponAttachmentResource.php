@@ -106,7 +106,6 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'flashlight', ref: '#/components/schemas/weapon_attachment_flashlight', nullable: true),
         new OA\Property(property: 'magazine', ref: '#/components/schemas/weapon_attachment_magazine', nullable: true),
 
-        // Conditional: only when Barrel.Type is Compensator or Flash Hider
         new OA\Property(property: 'compensator', ref: '#/components/schemas/weapon_attachment_barrel_attachment', nullable: true),
         new OA\Property(property: 'flash_hider', ref: '#/components/schemas/weapon_attachment_barrel_attachment', nullable: true),
     ],

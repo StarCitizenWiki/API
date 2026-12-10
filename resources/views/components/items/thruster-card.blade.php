@@ -28,7 +28,6 @@
 
     $sections = [];
 
-    // Info
     $infoRows = array_values(array_filter([
         $role !== null ? ['label' => 'Role', 'value' => $role] : null,
         $vtolOnly !== null ? ['label' => 'VTOL Only', 'value' => $vtolOnly ? 'Yes' : 'No'] : null,
@@ -39,7 +38,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $infoRows];
     }
 
-    // Performance
     $perfRows = array_values(array_filter([
         $maxAtmosphericEfficiency !== null ? ['label' => 'Max Atmospheric Efficiency', 'value' => Format::valueWithUnit($maxAtmosphericEfficiency, '', 2)] : null,
         $minHealthThrustMultiplier !== null ? ['label' => 'Min Health Thrust Multiplier', 'value' => Format::valueWithUnit($minHealthThrustMultiplier, '', 2)] : null,
@@ -50,7 +48,6 @@
         $sections[] = ['title' => 'Performance', 'rows' => $perfRows];
     }
 
-    // Backwash
     $backwashRows = array_values(array_filter([
         $backwashEnabled !== null ? ['label' => 'Enabled', 'value' => $backwashEnabled ? 'Yes' : 'No'] : null,
         $backwashAutomateSize !== null ? ['label' => 'Automate Size', 'value' => $backwashAutomateSize ? 'Yes' : 'No'] : null,
@@ -64,7 +61,6 @@
         $sections[] = ['title' => 'Backwash', 'rows' => $backwashRows];
     }
 
-    // Handling
     $handlingRows = array_values(array_filter([
         $strengthSmoothing !== null ? ['label' => 'Strength Smoothing', 'value' => Format::valueWithUnit($strengthSmoothing, '', 2)] : null,
     ], static fn (?array $row): bool => $row !== null));

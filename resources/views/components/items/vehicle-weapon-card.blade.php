@@ -54,7 +54,6 @@
 
     $sections = [];
 
-    // Info
     $magazineVolume = data_get($vehicleWeapon, 'magazine_volume');
 
     $infoRows = array_values(array_filter([
@@ -69,7 +68,6 @@
         $sections[] = ['title' => 'Info', 'rows' => $infoRows];
     }
 
-    // Damage
     $damageRows = array_values(array_filter([
         $alphaTotal !== null ? ['label' => 'Alpha', 'value' => Format::valueWithUnit($alphaTotal, '', 0)] : null,
         $burst !== null ? ['label' => 'Burst', 'value' => Format::valueWithUnit($burst, '', 2)] : null,
@@ -80,7 +78,6 @@
         $sections[] = ['title' => 'Damage', 'rows' => $damageRows];
     }
 
-    // DPS Breakdown
     $dpsRows = collect($damageTypes)
         ->map(fn (string $t): array => ['label' => Str::headline($t), 'value' => data_get($dps, $t)])
         ->filter(fn (array $m): bool => $m['value'] !== null && $m['value'] > 0)
@@ -91,7 +88,6 @@
         $sections[] = ['title' => 'DPS Breakdown', 'rows' => $dpsRows];
     }
 
-    // Alpha Breakdown
     $alphaRows = collect($damageTypes)
         ->map(fn (string $t): array => ['label' => Str::headline($t), 'value' => data_get($alpha, $t)])
         ->filter(fn (array $m): bool => $m['value'] !== null && $m['value'] > 0)
@@ -102,7 +98,6 @@
         $sections[] = ['title' => 'Alpha Breakdown', 'rows' => $alphaRows];
     }
 
-    // Spread
     $spreadRows = array_values(array_filter([
         (data_get($spread, 'min') !== null || data_get($spread, 'max') !== null)
             ? ['label' => 'Min/Max', 'value' => Format::range(data_get($spread, 'min'), data_get($spread, 'max'), 'deg', 0)]
@@ -119,7 +114,6 @@
         $sections[] = ['title' => 'Spread', 'rows' => $spreadRows];
     }
 
-    // Barrel Spin Time
     $barrelRows = $formatMetrics([
         ['label' => 'Up', 'value' => data_get($barrelSpinTime, 'up'), 'unit' => 's', 'precision' => 2],
         ['label' => 'Down', 'value' => data_get($barrelSpinTime, 'down'), 'unit' => 's', 'precision' => 2],
@@ -128,7 +122,6 @@
         $sections[] = ['title' => 'Barrel Spin Time', 'rows' => $barrelRows];
     }
 
-    // Heat
     $heatRows = $formatMetrics([
         ['label' => 'Overheat Max Shots', 'value' => data_get($heat, 'overheat_max_shots'), 'unit' => '', 'precision' => 0],
         ['label' => 'Overheat Max Time', 'value' => data_get($heat, 'overheat_max_time'), 'unit' => 's', 'precision' => 2],
@@ -143,7 +136,6 @@
         $sections[] = ['title' => 'Heat', 'rows' => $heatRows];
     }
 
-    // Capacitor
     $capRows = $formatMetrics([
         ['label' => 'Max Ammo Load', 'value' => data_get($capacitor, 'max_ammo_load'), 'unit' => '', 'precision' => 0],
         ['label' => 'Regen Per Second', 'value' => data_get($capacitor, 'regen_per_second'), 'unit' => '', 'precision' => 0],
@@ -155,7 +147,6 @@
         $sections[] = ['title' => 'Capacitor', 'rows' => $capRows];
     }
 
-    // Charge Timings
     $chargeTimingRows = $formatMetrics([
         ['label' => 'Time', 'value' => data_get($charge, 'time'), 'unit' => 's', 'precision' => 2],
         ['label' => 'Overcharge Time', 'value' => data_get($charge, 'overcharge_time'), 'unit' => 's', 'precision' => 2],
@@ -169,7 +160,6 @@
         $sections[] = ['title' => 'Charge Timings', 'rows' => $chargeTimingRows];
     }
 
-    // Charge Modifiers
     $chargeModRows = $formatMetrics([
         ['label' => 'Damage', 'value' => data_get($chargeModifier, 'damage'), 'unit' => '', 'precision' => 0],
         ['label' => 'Fire Rate', 'value' => data_get($chargeModifier, 'fire_rate'), 'unit' => '', 'precision' => 0],
@@ -183,7 +173,6 @@
         $sections[] = ['title' => 'Charge Modifiers', 'rows' => $chargeModRows];
     }
 
-    // Mode-specific sections (mutually exclusive)
     if ($fireType === 'beam') {
         $beamRows = $formatMetrics([
             ['label' => 'Charge Up Time', 'value' => data_get($mode, 'charge_up_time'), 'unit' => 's', 'precision' => 2],
@@ -276,7 +265,6 @@
         }
     }
 
-    // Fire Modes (when multiple)
     if (count($allModes) > 1) {
         $modeRows = [];
         foreach ($allModes as $m) {

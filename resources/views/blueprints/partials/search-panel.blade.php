@@ -92,7 +92,6 @@
                 </label>
             </template>
 
-            {{-- Loading state --}}
             <template x-if="resourceTypes.length === 0 && !filterLoading">
                 <div class="rounded-box border border-dashed border-base-300 bg-base-200 px-3 py-4 text-sm text-subtle">
                     No blueprint input resources are available for this game version.

@@ -78,9 +78,7 @@ describe('numeric range operators', function (): void {
         createVehicleDataWithMass($this->manufacturer, $this->version, 5000);
         createVehicleDataWithMass($this->manufacturer, $this->version, 9000);
 
-        // Breaking change vs. the old whereIn filter: 1000 AND 5000 matches nothing.
         expect($this->getJson('/api/vehicles?filter[mass_total]=1000,5000')->json('meta.total'))->toBe(0);
-        // A single plain value still matches exactly.
         expect($this->getJson('/api/vehicles?filter[mass_total]=1000')->json('meta.total'))->toBe(1);
     });
 
@@ -97,7 +95,6 @@ describe('numeric range operators', function (): void {
         createVehicleDataWithMass($this->manufacturer, $this->version, 5000);
         createVehicleDataWithMass($this->manufacturer, $this->version, 9000);
 
-        // whereIn(1000) AND > 8000 matches nothing.
         expect($this->getJson('/api/vehicles?filter[mass_total]=1000,>8000')->json('meta.total'))->toBe(0);
     });
 
@@ -197,7 +194,6 @@ describe('filter input validation', function (): void {
     it('returns 422 not 500 for values outside the int4 column range', function (): void {
         createVehicleDataWithMass($this->manufacturer, $this->version, 1000);
 
-        // mass_total is int4: Postgres would reject out-of-range literals at bind time with a 500.
         $this->getJson('/api/vehicles?filter[mass_total]=2147483647')->assertOk();
         $this->getJson('/api/vehicles?filter[mass_total]=-2147483648')->assertOk();
         $this->getJson('/api/vehicles?filter[mass_total]=2147483648')->assertStatus(422);

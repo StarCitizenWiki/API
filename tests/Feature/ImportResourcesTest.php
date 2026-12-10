@@ -383,13 +383,10 @@ it('busts the commodity facet cache when importing resource links', function ():
         'is_default' => true,
     ]);
 
-    // Facets are only remembered forever in production; mirror that env so the
-    // prime below actually caches and the import must bust it.
     app()->instance('env', 'production');
 
     Commodity::factory()->create(['uuid' => $quartzUuid = fake()->uuid(), 'key' => 'Ore_Quartz']);
 
-    // Prime the facet cache with the pre-import (empty) kind list.
     $this->getJson('/api/commodities/filters')->assertSuccessful();
 
     $payload = [

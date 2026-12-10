@@ -71,7 +71,6 @@
             @endforeach
         </div>
 
-        {{-- Change type filter --}}
         <div class="flex flex-wrap gap-2 items-center">
             <div class="join">
                 <a href="{{ route('web.changelog.show', ['version' => $version->code, 'entity_type' => $entityType, 'change_type' => 'all']) }}"
@@ -108,7 +107,6 @@
                         $webUrl = $diff->resolveWebUrl();
                         $className = $diff->resolveClassName();
                         $columnChanges = $diff->column_changes ? $diff->column_changes->toArray() : [];
-                        // data_changes is only hydrated for rows below the controller's render limit; oversized rows carry a SQL-computed count instead.
                         $dataChanges = $diff->data_changes ? $diff->data_changes->toArray() : [];
                         $dataChangeCount = (int) ($diff->data_changes_count ?? 0);
                         $totalChanges = count($columnChanges) + $dataChangeCount;

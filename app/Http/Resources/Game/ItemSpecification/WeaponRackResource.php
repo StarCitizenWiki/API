@@ -60,8 +60,6 @@ class WeaponRackResource extends AbstractItemSpecificationResource
     }
 
     /**
-     * Normalize CompatibleTypes and legacy Types values into comparable strings.
-     *
      * @param  array<string, mixed>  $port
      * @return list<string>
      */
@@ -102,9 +100,6 @@ class WeaponRackResource extends AbstractItemSpecificationResource
             : [];
     }
 
-    /**
-     * Check if the port accepts any WeaponPersonal type.
-     */
     private function isWeaponPort(array $types): bool
     {
         foreach ($types as $type) {
@@ -116,9 +111,6 @@ class WeaponRackResource extends AbstractItemSpecificationResource
         return false;
     }
 
-    /**
-     * Check if the port is a gadget-only slot (WeaponPersonal.Gadget).
-     */
     private function isGadgetSlot(array $types): bool
     {
         foreach ($types as $type) {

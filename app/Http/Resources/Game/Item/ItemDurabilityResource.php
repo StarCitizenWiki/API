@@ -44,7 +44,7 @@ class ItemDurabilityResource extends AbstractBaseResource
         return [
             'health' => Arr::get($this, 'Health'),
             'lifetime' => Arr::get($this, 'Lifetime'),
-            'max_lifetime' => Arr::get($this, 'Lifetime'),  // deprecated: use lifetime
+            'max_lifetime' => Arr::get($this, 'Lifetime'),
             'repairable' => Arr::get($this, 'Repairable') === 1,
             'salvageable' => Arr::get($this, 'Salvageable') === 1,
             'resistance' => collect(Arr::get($this, 'Resistance', []))
