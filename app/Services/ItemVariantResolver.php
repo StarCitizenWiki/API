@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Game\ItemData;
-use App\Services\Game\ItemVariantIndex;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
@@ -108,7 +107,11 @@ class ItemVariantResolver
 
     private const string UNESCAPED_LIKE_PATTERN_CHARS = '%!';
 
-    private ?ItemVariantIndex $candidateIndex = null;
+    /** @var array<string, array<int, ItemData>>|null */
+    private ?array $classPrefixIndex = null;
+
+    /** @var array<string, array<int, ItemData>>|null */
+    private ?array $tagIndex = null;
 
     /** @var array<string, array<int, ItemData>> */
     private array $queryCache = [];
@@ -169,11 +172,49 @@ class ItemVariantResolver
             return null;
         }
 
-        $this->candidateIndex = new ItemVariantIndex($items);
+        $this->classPrefixIndex = $this->tagIndex = [];
+        foreach ($items as $item) {
+            $name = $item->class_name;
+            if ($name !== null && $name !== '') {
+                $this->classPrefixIndex[$name][$item->id] = $item;
+                $offset = 0;
+                while (($split = strpos($name, '_', $offset)) !== false) {
+                    $this->classPrefixIndex[substr($name, 0, $split)][$item->id] = $item;
+                    $offset = $split + 1;
+                }
+            }
+
+            $data = json_decode($item->getRawOriginal('data') ?? 'null', associative: false);
+            $tags = $data->stdItem->Tags ?? null;
+            foreach (is_array($tags) ? $tags : [$tags] as $tag) {
+                if (is_string($tag)) {
+                    $this->tagIndex[$tag][$item->id] = $item;
+                }
+            }
+        }
+
         $subjects = array_values(array_filter($items, static fn (ItemData $item): bool => $item->is_player_relevant));
         usort($subjects, static fn (ItemData $a, ItemData $b): int => $a->id <=> $b->id);
 
         return $subjects;
+    }
+
+    /**
+     * @param  list<string>  $tags
+     * @return list<ItemData>|null
+     */
+    private function indexedCandidatesForTags(array $tags, ItemData $subject): ?array
+    {
+        if ($this->tagIndex === null) {
+            return null;
+        }
+
+        $members = $this->tagIndex[$tags[0]] ?? [];
+        foreach (array_slice($tags, 1) as $tag) {
+            $members = array_intersect_key($members, $this->tagIndex[$tag] ?? []);
+        }
+
+        return $this->filterIndexedCandidateTypes($members, $subject);
     }
 
     public function candidates(): Builder
@@ -867,7 +908,7 @@ class ItemVariantResolver
         if ($paintPrefix !== null) {
             $cacheKey = sprintf('paint|%d|%s|%s', $this->gameVersionId, $paintPrefix, strtolower((string) $itemData->classification));
 
-            $tagGroup = $this->cachedLookup($cacheKey, fn (): array => $this->candidateIndex?->forTags([$paintPrefix], $itemData)
+            $tagGroup = $this->cachedLookup($cacheKey, fn (): array => $this->indexedCandidatesForTags([$paintPrefix], $itemData)
                 ?? $this->orderedCandidates($this->candidates()
                     ->where('classification', $itemData->classification)
                     ->whereJsonContains('data->stdItem->Tags', $paintPrefix)), 2);
@@ -1475,8 +1516,9 @@ class ItemVariantResolver
         $cacheKey = sprintf('tag|%d|%s|%s', $this->gameVersionId, $sig, $this->buildTypeFilterSuffix($itemData));
 
         $rawResults = $this->cachedLookup($cacheKey, function () use ($itemData, $groupSignature): array {
-            if ($this->candidateIndex !== null) {
-                return $this->candidateIndex->forTags($groupSignature, $itemData);
+            $indexed = $this->indexedCandidatesForTags($groupSignature, $itemData);
+            if ($indexed !== null) {
+                return $indexed;
             }
 
             $query = $this->candidates();
@@ -1563,8 +1605,8 @@ class ItemVariantResolver
         $escapedPrefix = str_replace('_', '!_', $prefix);
 
         return $this->cachedLookup($cacheKey, function () use ($itemData, $prefix, $escapedPrefix): array {
-            if ($this->candidateIndex !== null && strpbrk($prefix, self::UNESCAPED_LIKE_PATTERN_CHARS) === false) {
-                return $this->candidateIndex->forClassPrefix($prefix, $itemData);
+            if ($this->classPrefixIndex !== null && strpbrk($prefix, self::UNESCAPED_LIKE_PATTERN_CHARS) === false) {
+                return $this->filterIndexedCandidateTypes($this->classPrefixIndex[$prefix] ?? [], $itemData);
             }
 
             $query = $this->candidates()->where(function (Builder $q) use ($prefix, $escapedPrefix): void {
@@ -1755,6 +1797,22 @@ class ItemVariantResolver
         $tags = array_filter($tags, static fn ($tag) => is_string($tag) && trim($tag) !== '');
 
         return $this->tagsCache[$itemData->id] = array_values(array_unique($tags));
+    }
+
+    /**
+     * @param  array<int, ItemData>  $members
+     * @return list<ItemData>
+     */
+    private function filterIndexedCandidateTypes(array $members, ItemData $subject): array
+    {
+        return array_values(array_filter($members, static function (ItemData $candidate) use ($subject): bool {
+            if ($subject->classification !== null) {
+                return $candidate->classification === $subject->classification;
+            }
+
+            return ($subject->type === null || $subject->type === $candidate->type)
+                && ($subject->sub_type === null || $subject->sub_type === $candidate->sub_type);
+        }));
     }
 
     private function applyVariantTypeFilter(Builder $query, ItemData $itemData): void
