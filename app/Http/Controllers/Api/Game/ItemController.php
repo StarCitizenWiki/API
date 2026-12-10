@@ -1036,18 +1036,19 @@ class ItemController extends Controller
     public function show(Request $request, string $identifier): ItemResource|RedirectResponse
     {
         $original = $identifier;
-        $versionCode = $this->gameVersionCode();
         $identifier = $this->cleanQueryName($identifier);
         $isUuid = Str::isUuid($identifier);
         $slug = Str::slug($identifier);
         $category = $request->route()->defaults['category'] ?? 'items';
 
         try {
+            $version = $this->gameVersion();
+
             // Alias routes scope the lookup like their index counterparts. The base items route stays
             // unscoped: forCategory's default arm (type != 'NOITEM_Vehicle') drops the NULL-type vehicle
             // items that items.show must serve instead of redirecting.
             $baseQuery = fn () => QueryBuilder::for(ItemData::class, $request)
-                ->forRequestedOrDefaultVersion($versionCode)
+                ->where('game_item_data.game_version_id', $version->id)
                 ->when($category !== 'items', fn (Builder $q) => $q->forCategory($category))
                 ->allowedIncludes(...$this->allowedIncludes())
                 ->with($this->defaultShowIncludes());
@@ -1082,12 +1083,10 @@ class ItemController extends Controller
                 $availableVersions = $item?->versionsWithData() ?? [];
 
                 if ($availableVersions !== []) {
-                    $resolvedVersion = $this->gameVersion()->code;
-
                     throw new NotFoundInVersionException(
-                        $this->gameVersionCode() ?? $resolvedVersion,
+                        $this->gameVersionCode() ?? $version->code,
                         $availableVersions,
-                        sprintf('No Item data found for game version "%s".', $resolvedVersion),
+                        sprintf('No Item data found for game version "%s".', $version->code),
                     );
                 }
 
@@ -1104,15 +1103,15 @@ class ItemController extends Controller
             } else {
                 ItemData::loadCraftingBlueprints(new Collection([$itemData]));
             }
-        } catch (ModelNotFoundException) {
-            throw new NotFoundHttpException('No Item with specified UUID or Name found.');
+        } catch (ModelNotFoundException $exception) {
+            throw new NotFoundHttpException('No Item with specified UUID or Name found.', $exception);
         }
 
         // The vehicle relation is version-independent; redirecting a vehicle-item whose vehicle has no data in the resolved version lands on a 404.
         // Mirrors the guard in UnifiedSearchController::resolveByText.
         $redirectsToVehicle = (bool) ($itemData->item->vehicle_exists ?? false)
             && $itemData->item->vehicle()
-                ->whereHas('data', fn (Builder $vehicleData): Builder => $vehicleData->where('game_version_id', $this->gameVersion()->id))
+                ->whereHas('data', fn (Builder $vehicleData): Builder => $vehicleData->where('game_version_id', $version->id))
                 ->exists();
 
         if ($redirectsToVehicle) {
