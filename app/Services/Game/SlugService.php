@@ -14,10 +14,6 @@ class SlugService
 {
     private const int MAX_RETRIES = 10;
 
-    /**
-     * @param  class-string<Model>  $modelClass
-     * @param  list<string>  $localMap  Slugs already claimed in this batch (passed by reference)
-     */
     public function assignUniqueSlug(Model $model, string $baseName, string $fallback, string $slugColumn = 'slug'): string
     {
         $baseSlug = Str::slug($baseName);
@@ -26,9 +22,7 @@ class SlugService
             $baseSlug = $fallback;
         }
 
-        $counter = 1;
-
-        for ($attempt = 0; $attempt <= self::MAX_RETRIES; $attempt++) {
+        for ($counter = 1; $counter <= self::MAX_RETRIES + 1;) {
             $slug = $counter === 1 ? $baseSlug : $baseSlug.'-'.$counter;
 
             $model->$slugColumn = $slug;
@@ -37,10 +31,8 @@ class SlugService
                 DB::transaction(static fn () => $model->save());
 
                 return $slug;
-            } catch (UniqueConstraintViolationException $e) {
-                $counter++;
-
-                continue;
+            } catch (UniqueConstraintViolationException) {
+                $counter = $this->nextSlugSuffix($model, $slugColumn, $baseSlug, $counter);
             }
         }
 
@@ -58,6 +50,26 @@ class SlugService
             $model::class,
             self::MAX_RETRIES
         ));
+    }
+
+    private function nextSlugSuffix(Model $model, string $slugColumn, string $baseSlug, int $failed): int
+    {
+        $limit = self::MAX_RETRIES + 1;
+        if ($failed === $limit) {
+            return $limit + 1;
+        }
+
+        $candidates = [];
+        for ($suffix = $failed + 1; $suffix <= $limit; $suffix++) {
+            $candidates[$suffix] = $baseSlug.'-'.$suffix;
+        }
+
+        $query = $model->newQuery()->whereIn($slugColumn, array_values($candidates));
+        if ($model->exists) {
+            $query->where($model->getKeyName(), '!=', $model->getKey());
+        }
+
+        return array_key_first(array_diff($candidates, $query->pluck($slugColumn)->all())) ?? $limit + 1;
     }
 
     /**

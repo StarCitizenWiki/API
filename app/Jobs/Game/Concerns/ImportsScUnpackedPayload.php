@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Jobs\Game\Concerns;
 
 use App\Models\Game\Manufacturer;
+use App\Models\Game\Mission\Mission;
+use App\Models\Game\Vehicle;
 use App\Models\System\Language;
 use App\Services\Parser\SC\Labels;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -53,25 +54,52 @@ trait ImportsScUnpackedPayload
         return $manufacturer->id;
     }
 
-    private function upsertVersionedRow(string $table, string $fkColumn, int $fkId, array $values): void
+    /**
+     * @template T of Model
+     *
+     * @param  class-string<T>  $modelClass
+     * @param  list<string>  $columns
+     * @return T
+     */
+    private function upsertVersionedRow(string $modelClass, string $fkColumn, int $fkId, array $values, array $columns = ['id']): Model
     {
-        $updateColumns = $values
-            |> array_keys(...)
-            |> (static fn ($x) => array_diff($x, [$fkColumn, 'game_version_id']))
-            |> array_values(...);
+        return $this->upsertVersionedRows($modelClass, $fkColumn, [$fkId => $values], $columns)[$fkId];
+    }
 
-        $now = now();
-        $row = array_map(
-            static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value,
-            $values,
-        ) + [
-            $fkColumn => $fkId,
-            'game_version_id' => $this->gameVersionId,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ];
+    /**
+     * @template T of Model
+     *
+     * @param  class-string<T>  $modelClass
+     * @param  array<int, array<string, mixed>>  $valuesById
+     * @param  list<string>  $columns
+     * @return array<int, T>
+     */
+    private function upsertVersionedRows(string $modelClass, string $fkColumn, array $valuesById, array $columns = ['id']): array
+    {
+        if ($valuesById === []) {
+            return [];
+        }
 
-        DB::table($table)->upsert([$row], [$fkColumn, 'game_version_id'], [...$updateColumns, 'updated_at']);
+        $rows = [];
+        foreach ($valuesById as $fkId => $values) {
+            $rows[] = array_map(
+                static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value,
+                $values,
+            ) + [
+                $fkColumn => $fkId,
+                'game_version_id' => $this->gameVersionId,
+            ];
+        }
+
+        $updateColumns = array_diff(array_keys($rows[0]), [$fkColumn, 'game_version_id']);
+        $modelClass::query()->upsert($rows, [$fkColumn, 'game_version_id'], array_values($updateColumns));
+
+        return $modelClass::query()
+            ->where('game_version_id', $this->gameVersionId)
+            ->whereIn($fkColumn, array_keys($valuesById))
+            ->get([$fkColumn, ...$columns])
+            ->keyBy($fkColumn)
+            ->all();
     }
 
     private function getLabels(): Labels
@@ -83,11 +111,10 @@ trait ImportsScUnpackedPayload
         return self::$labels;
     }
 
-    /** The model must use HasTranslations. */
-    private function syncDescriptionTranslations(Model $model, ?string $english, ?string $labelKey): void
+    private function applyDescriptionTranslations(Mission|Vehicle $model, ?string $english, ?string $labelKey, ?Labels $labels = null): bool
     {
         if ($labelKey === null || trim($labelKey) === '') {
-            return;
+            return false;
         }
 
         $updated = false;
@@ -97,15 +124,13 @@ trait ImportsScUnpackedPayload
         }
 
         foreach (config('translations.locales', []) as $locale) {
-            $translation = $this->getLabels()->getTranslation($locale, $labelKey);
+            $translation = ($labels ?? $this->getLabels())->getTranslation($locale, $labelKey);
             if ($translation !== null && $translation !== '') {
                 $model->setTranslation('translation', $locale, str_replace('\n', "\n", $translation));
                 $updated = true;
             }
         }
 
-        if ($updated) {
-            $model->save();
-        }
+        return $updated;
     }
 }

@@ -42,7 +42,7 @@ class SyncGameData extends Command
      */
     protected $aliases = ['game:sync'];
 
-    private const int BATCH_SIZE = 1000;
+    private const int FILES_PER_LOADER = 1000;
 
     /**
      * @var string
@@ -96,15 +96,25 @@ class SyncGameData extends Command
             return self::FAILURE;
         }
 
-        $jobs = $this->collectItemJobs($gameVersion)->concat($this->collectVehicleJobs($gameVersion));
+        $versionId = $gameVersion->id;
+        $itemJobs = collect(Storage::disk($diskName)->files('items'))
+            ->filter(static fn (string $path): bool => Str::endsWith($path, '.json'))
+            ->map(static fn (string $path): ImportItemData => new ImportItemData($versionId, $path, diskName: $diskName))
+            ->values();
 
-        if ($jobs->isEmpty()) {
+        if ($itemJobs->isEmpty()) {
+            $this->warn('No item files found in scunpacked-data/items.');
+        }
+
+        $vehicleJobs = $this->collectVehicleJobs($gameVersion);
+
+        if ($itemJobs->isEmpty() && $vehicleJobs->isEmpty()) {
             return self::finalizeSync($gameVersion);
         }
 
-        $this->dispatchChunkedBatch($jobs, static function (Batch $batch) use ($gameVersion): void {
+        $this->dispatchChunkedBatch($itemJobs, $vehicleJobs, static function (Batch $batch) use ($versionId): void {
             if (! $batch->cancelled()) {
-                self::finalizeSync($gameVersion);
+                self::finalizeSync(GameVersion::query()->findOrFail($versionId));
             }
         });
 
@@ -177,26 +187,6 @@ class SyncGameData extends Command
     }
 
     /**
-     * @return Collection<int, ImportItemData>
-     */
-    private function collectItemJobs(GameVersion $gameVersion): Collection
-    {
-        $itemFiles = collect(Storage::disk($gameVersion->getStorageDiskName())->files('items'))
-            ->filter(static fn (string $path): bool => Str::endsWith($path, '.json'))
-            ->values();
-
-        if ($itemFiles->isEmpty()) {
-            $this->warn('No item files found in scunpacked-data/items.');
-
-            return collect();
-        }
-
-        $diskName = $gameVersion->getStorageDiskName();
-
-        return $itemFiles->map(static fn (string $path): ImportItemData => new ImportItemData($gameVersion->id, $path, null, $diskName));
-    }
-
-    /**
      * @return Collection<int, ImportVehicleData>
      */
     private function collectVehicleJobs(GameVersion $gameVersion): Collection
@@ -231,17 +221,20 @@ class SyncGameData extends Command
     }
 
     /**
-     * @param  Collection<int, mixed>  $jobs
+     * @param  Collection<int, ImportItemData>  $itemJobs
+     * @param  Collection<int, ImportVehicleData>  $vehicleJobs
      */
-    private function dispatchChunkedBatch(Collection $jobs, ?Closure $then): void
+    private function dispatchChunkedBatch(Collection $itemJobs, Collection $vehicleJobs, ?Closure $then): void
     {
-        if ($jobs->isEmpty()) {
+        if ($itemJobs->isEmpty() && $vehicleJobs->isEmpty()) {
             return;
         }
 
-        $jobChunks = $jobs->chunk(self::BATCH_SIZE)->values();
-        $loaderJobs = $jobChunks->map(static fn (Collection $chunk): AddBatchJobs => new AddBatchJobs($chunk));
-        $pendingBatch = Bus::batch($loaderJobs);
+        $itemLoaders = $itemJobs->chunk(self::FILES_PER_LOADER)
+            ->map(static fn (Collection $jobs): AddBatchJobs => new AddBatchJobs($jobs));
+        $vehicleLoaders = $vehicleJobs->chunk(self::FILES_PER_LOADER)
+            ->map(static fn (Collection $jobs): AddBatchJobs => new AddBatchJobs($jobs));
+        $pendingBatch = Bus::batch($itemLoaders->concat($vehicleLoaders));
 
         if ($then !== null) {
             $pendingBatch->then($then);

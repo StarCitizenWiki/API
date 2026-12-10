@@ -45,6 +45,48 @@ it('does not create item data when its batch is cancelled', function (): void {
     expect(ItemData::query()->count())->toBe(0);
 });
 
+it('removes stale links without affecting other items', function (): void {
+    $tag = EntityTag::factory()->create(['name' => 'Shared tag']);
+    $payloads = [];
+    foreach (['first', 'second'] as $name) {
+        $payload = itemPayload($this->manufacturer->uuid);
+        $payload['Item']['reference'] = fake()->uuid();
+        $payload['Item']['entity_tag_map'] = [['tag' => $tag->uuid, 'name' => $tag->name]];
+        $payloads[$name] = $payload;
+        dispatchItemImport($this->version->id, $payload, "items/{$name}.json");
+    }
+    expect(DB::table('game_item_data_entity_tag')->count())->toBe(2);
+
+    unset($payloads['first']['Item']['entity_tag_map']);
+    dispatchItemImport($this->version->id, $payloads['first'], 'items/first.json');
+
+    $linkedItems = DB::table('game_item_data_entity_tag')
+        ->join('game_item_data', 'game_item_data.id', '=', 'item_data_id')
+        ->join('game_items', 'game_items.id', '=', 'item_id')
+        ->pluck('game_items.uuid')->all();
+    expect($linkedItems)->toBe([$payloads['second']['Item']['reference']]);
+});
+
+it('resolves slug collisions and keeps existing slugs', function (): void {
+    $existing = Item::factory()->create(['slug' => 'tool']);
+    $uuids = [];
+    foreach (['Tool', 'Tool-2', 'Placeholder', 'New Tool Name'] as $index => $name) {
+        $payload = itemPayload($this->manufacturer->uuid);
+        $payload['Item']['reference'] = $uuids[$name] = $index === 3 ? $existing->uuid : fake()->uuid();
+        $payload['Item']['name'] = $name;
+        $payload['Item']['stdItem']['DescriptionText'] = 'Description without a label';
+        dispatchItemImport($this->version->id, $payload, "items/{$index}.json");
+    }
+
+    $items = Item::query()->whereIn('uuid', array_values($uuids))->get()->keyBy('uuid');
+    $placeholder = $items[$uuids['Placeholder']];
+    expect($items[$uuids['Tool']]->slug)->toBe('tool-2')
+        ->and($items[$uuids['Tool-2']]->slug)->toBe('tool-2-2')
+        ->and($placeholder->slug)->toBe("item-{$placeholder->id}")
+        ->and($placeholder->getTranslations('translation'))->toBe([])
+        ->and($existing->refresh()->slug)->toBe('tool');
+});
+
 it('runs the import writes inside a transaction', function (): void {
     $baseline = DB::transactionLevel();
     $writes = [];
@@ -96,6 +138,51 @@ it('creates item data on first import', function (): void {
         ->and($itemData->type)->toBe('WeaponPersonal')
         ->and($itemData->class_name)->toBe('TEST_WEAPON')
         ->and($itemData->data)->toBeArray();
+});
+
+it('writes item tags and description fields in bulk', function (): void {
+    $payload = itemPayload($this->manufacturer->uuid);
+    $payload['Item']['reference'] = fake()->uuid();
+    $payload['Item']['entity_tag_map'] = [
+        ['tag' => $first = fake()->uuid(), 'name' => 'First'],
+        ['tag' => $second = fake()->uuid(), 'name' => 'Second'],
+        ['tag' => $second, 'name' => 'Second'],
+    ];
+    EntityTag::factory()->create(['uuid' => $first, 'name' => 'First']);
+    EntityTag::factory()->create(['uuid' => $second, 'name' => 'Second']);
+    $payload['Item']['stdItem']['DescriptionData'] = ['Field A' => 1, 'Field B' => 2];
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        dispatchItemImport($this->version->id, $payload);
+        $inserts = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with($query['query'], 'insert into "game_item_data_entity_tag"')
+            || str_starts_with($query['query'], 'insert into "game_item_description_data"'));
+    } finally {
+        DB::disableQueryLog();
+    }
+    expect($inserts)->toHaveCount(2);
+
+    $payload['Item']['entity_tag_map'] = [$payload['Item']['entity_tag_map'][1]];
+    $payload['Item']['stdItem']['DescriptionData'] = ['Field B' => 3];
+    dispatchItemImport($this->version->id, $payload);
+    $item = ItemData::query()->where('game_version_id', $this->version->id)->sole();
+    expect($item->entityTags()->pluck('uuid')->all())->toBe([$second])
+        ->and($item->descriptionData()->pluck('value', 'name')->all())->toBe(['Field A' => '1', 'Field B' => '3']);
+});
+
+it('does not rewrite an unchanged description field on reimport', function (): void {
+    $payload = itemPayload($this->manufacturer->uuid);
+    $payload['Item']['reference'] = fake()->uuid();
+    $payload['Item']['stdItem']['DescriptionData'] = ['Field A' => 1];
+
+    dispatchItemImport($this->version->id, $payload);
+    $attribute = ItemDescriptionData::query()->sole();
+    $this->travel(1)->hour();
+
+    dispatchItemImport($this->version->id, $payload);
+
+    expect($attribute->refresh()->updated_at->getTimestamp())->toBe($attribute->created_at->getTimestamp());
 });
 
 it('persists the row when source data changes', function (): void {

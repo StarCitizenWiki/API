@@ -237,12 +237,7 @@ class ImportMissionData implements ShouldQueue
 
             $values = $this->mapMissionData($payload, $factionId);
             $values['mission_key'] = $this->computeMissionKey($payload);
-            $this->upsertVersionedRow('game_mission_data', 'mission_id', $mission->id, $values);
-
-            $missionData = MissionData::query()
-                ->where('mission_id', $mission->id)
-                ->where('game_version_id', $this->gameVersionId)
-                ->first();
+            $missionData = $this->upsertVersionedRow(MissionData::class, 'mission_id', $mission->id, $values, ['id', 'mission_key']);
 
             $this->syncStarmapLocations($missionData, $payload);
             $this->syncBlueprints($missionData, $payload);
@@ -865,7 +860,9 @@ class ImportMissionData implements ShouldQueue
         $key = $this->trimOrNull(Arr::get($payload, 'description_key'));
         $english = $this->trimOrNull(Arr::get($payload, 'DisplayDescription'))
             ?? $this->trimOrNull(Arr::get($payload, 'Description'));
-        $this->syncDescriptionTranslations($mission, $english, $key);
+        if ($this->applyDescriptionTranslations($mission, $english, $key)) {
+            $mission->save();
+        }
     }
 
     private function assignSlug(Mission $mission, array $payload): void
