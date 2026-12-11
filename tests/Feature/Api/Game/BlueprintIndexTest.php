@@ -6,7 +6,6 @@ use App\Models\Game\Blueprint;
 use App\Models\Game\BlueprintData;
 use App\Models\Game\Commodity\Commodity;
 use App\Models\Game\GameVersion;
-use Illuminate\Support\Facades\Event;
 
 beforeEach(function (): void {
     $this->defaultVersion = GameVersion::factory()->create([
@@ -105,7 +104,7 @@ it('does not include detail-only fields on index', function (): void {
         ->assertJsonMissing(['tiers']);
 });
 
-it('links refined ingredients to ore without hydrating commodity models on index', function (): void {
+it('links refined ingredients to ore and keeps refined returns on index', function (): void {
     $iron = Commodity::factory()->create(['name' => 'Iron']);
     $ore = Commodity::factory()->create(['name' => 'Iron Ore', 'refined_version_uuid' => $iron->uuid]);
 
@@ -121,17 +120,15 @@ it('links refined ingredients to ore without hydrating commodity models on index
             'data' => ['tiers' => []],
         ]);
 
-    $retrievedEvent = 'eloquent.retrieved: '.Commodity::class;
-    Event::fake([$retrievedEvent]);
+    $response = $this->getJson('/api/blueprints');
 
-    $this->getJson('/api/blueprints')->assertSuccessful()
+    $response->assertSuccessful()
         ->assertJsonPath('data.0.ingredients.0.name', 'Iron')
         ->assertJsonPath('data.0.ingredients.0.link', route('commodities.show', ['commodity' => $ore->uuid]))
         ->assertJsonPath('data.0.ingredients.0.web_url', route('web.commodities.show', ['identifier' => $ore->uuid]))
+        ->assertJsonPath('data.0.dismantle_returns.0.quantity_scu', 0.01)
         ->assertJsonPath('data.0.dismantle_returns.0.link', route('commodities.show', ['commodity' => $iron->uuid]))
         ->assertJsonPath('data.0.dismantle_returns.0.web_url', route('web.commodities.show', ['identifier' => $iron->uuid]));
-
-    Event::assertNotDispatched($retrievedEvent);
 });
 
 it('includes item-kind ingredients with links and quantity on index', function (): void {

@@ -19,7 +19,6 @@ use App\Support\Filters\FilterCache;
 use App\Support\Filters\FilterInput;
 use App\Support\Filters\FilterValues;
 use App\Support\Filters\ItemFilterLabel;
-use App\Support\Game\BlueprintIndexMaterials;
 use App\Support\QueryIdentifier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -102,12 +101,10 @@ class BlueprintController extends Controller
         FilterInput::validate($request, $this->filterInputRules());
 
         $blueprints = $this->buildIndexQuery($request)
-            ->with(['blueprint', 'gameVersion'])
+            ->with(['blueprint', 'gameVersion', 'dismantleReturns', 'ingredients.rawVersions:id,uuid,refined_version_uuid'])
             ->defaultSort('key')
             ->jsonPaginate()
             ->appends($request->query());
-
-        BlueprintIndexMaterials::load($blueprints->getCollection());
 
         return BlueprintResource::collection($blueprints);
     }

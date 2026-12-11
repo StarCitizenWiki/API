@@ -742,20 +742,18 @@ class BlueprintResource extends AbstractBaseResource
      */
     private function dismantleReturnsList(Request $request): array
     {
-        $indexReturns = $this->resource->getRelations()['indexDismantleReturns'] ?? null;
-
-        return ($indexReturns ?? $this->loadedRelation('dismantleReturns'))
-            ->map(fn ($commodity): array => $this->mapDismantleReturn($commodity, $request, $indexReturns !== null))
+        return $this->loadedRelation('dismantleReturns')
+            ->map(fn ($commodity): array => $this->mapDismantleReturn($commodity, $request))
             ->values()
             ->all();
     }
 
-    private function mapDismantleReturn(mixed $commodity, Request $request, bool $isIndexRow): array
+    private function mapDismantleReturn(mixed $commodity, Request $request): array
     {
         return [
             'name' => $this->nullableString($commodity->name),
             'resource_type_uuid' => $this->nullableString($commodity->uuid),
-            'quantity_scu' => $this->nullableNumeric($isIndexRow ? $commodity->quantity_scu : ($commodity->pivot->quantity_scu ?? null)),
+            'quantity_scu' => $this->nullableNumeric($commodity->pivot->quantity_scu ?? null),
             'link' => $this->urlWithVersion(route('commodities.show', ['commodity' => $commodity->uuid]), $request),
             'web_url' => $this->urlWithVersion(route('web.commodities.show', ['identifier' => $commodity->uuid]), $request),
         ];
@@ -772,9 +770,9 @@ class BlueprintResource extends AbstractBaseResource
             return $ingredientCount;
         }
 
-        $indexIngredients = $this->resource->getRelations()['indexIngredients'] ?? null;
+        $ingredientResourceTypeUuids = $this->ingredients->pluck('uuid')->all();
 
-        return ($indexIngredients ?? $this->ingredients)->count();
+        return count($ingredientResourceTypeUuids);
     }
 
     /**
@@ -786,10 +784,9 @@ class BlueprintResource extends AbstractBaseResource
 
         $normalizer->collectIngredients($requirementGroups, $ingredients);
 
-        $indexIngredients = $this->resource->getRelations()['indexIngredients'] ?? null;
-        $loadedIngredients = ($indexIngredients ?? $this->loadedRelation('ingredients'))->keyBy('uuid');
-        $ingredientResourceTypeUuids = ($indexIngredients ?? $this->ingredients)->pluck('uuid')->all();
-        $usesIndexRows = $indexIngredients !== null;
+        $loadedIngredients = $this->loadedRelation('ingredients')->keyBy('uuid');
+
+        $ingredientResourceTypeUuids = $this->ingredients->pluck('uuid')->all();
 
         if (is_array($ingredientResourceTypeUuids)) {
             foreach ($ingredientResourceTypeUuids as $ingredientResourceTypeUuid) {
@@ -820,7 +817,7 @@ class BlueprintResource extends AbstractBaseResource
             }
         }
 
-        return array_values(array_map(function (array $ingredient) use ($request, $loadedIngredients, $usesIndexRows): array {
+        return array_values(array_map(function (array $ingredient) use ($request, $loadedIngredients): array {
             $kind = $ingredient['kind'] ?? null;
 
             if ($kind === 'item') {
@@ -837,8 +834,7 @@ class BlueprintResource extends AbstractBaseResource
                 $uuid = $ingredient['resource_type_uuid'];
 
                 if ($uuid !== null && Str::isUuid($uuid)) {
-                    $commodity = $loadedIngredients->get($uuid);
-                    $oreUuid = ($usesIndexRows ? $commodity?->raw_uuid : $commodity?->rawVersions->first()?->uuid) ?? $uuid;
+                    $oreUuid = $loadedIngredients->get($uuid)?->rawVersions->first()?->uuid ?? $uuid;
 
                     $ingredient = [
                         ...$ingredient,
