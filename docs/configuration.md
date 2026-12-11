@@ -32,6 +32,12 @@ Full reference for all environment variables. Configure these in your `.env` fil
 | `POSTGRES_DB`       | 🔴       | *(match `DB_DATABASE`)* | PostgreSQL container database name |
 | `POSTGRES_USER`     | 🔴       | *(match `DB_USERNAME`)* | PostgreSQL container username      |
 | `POSTGRES_PASSWORD` | 🔴       | *(match `DB_PASSWORD`)* | PostgreSQL container password      |
+| `DB_PGSQL_PERSISTENT_READS` | ⚪ | `false` | Reuse a read-only PostgreSQL connection per PHP worker |
+
+Enable persistent reads only on HTTP workers with enough capacity for one idle PostgreSQL connection per worker.
+Allow extra connections for writes, jobs, and administration.
+Transactions and reads after a write still use the nonpersistent connection to the same database.
+Keep the option off if a database proxy already pools connections.
 
 ## External Services
 

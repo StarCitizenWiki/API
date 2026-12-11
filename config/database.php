@@ -68,6 +68,12 @@ return [
             'search_path' => 'public',
             'sslmode' => 'prefer',
             'options' => $pgsqlOptions,
+            'read' => env('DB_PGSQL_PERSISTENT_READS', false) ? [
+                'options' => $pgsqlOptions + [PDO::ATTR_PERSISTENT => true],
+                'server_options' => ['default_transaction_read_only' => 'on'],
+            ] : null,
+            'write' => [],
+            'sticky' => true,
         ],
 
         'sqlsrv' => [
