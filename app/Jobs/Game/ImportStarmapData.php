@@ -8,8 +8,8 @@ use App\Models\Game\EntityTag;
 use App\Models\Game\StarmapAmenity;
 use App\Models\Game\StarmapLocation;
 use App\Models\Game\StarmapLocationData;
-use App\Services\Game\SlugService;
 use App\Support\Filters\FilterCache;
+use App\Support\Game\ImportPivotSync;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -17,6 +17,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -65,21 +66,19 @@ class ImportStarmapData implements ShouldQueue
 
         $uuids = array_keys($validEntries);
 
-        $existingSlugs = StarmapLocation::query()
-            ->whereIn('uuid', $uuids)
-            ->pluck('slug', 'uuid')
-            ->all();
-
-        $slugService = app(SlugService::class);
-        $usedSlugs = array_values(array_filter(
-            $existingSlugs,
-            static fn (?string $slug): bool => $slug !== null && $slug !== '',
-        ));
+        $identities = StarmapLocation::query()->get(['id', 'uuid', 'slug'])->keyBy('id');
+        $slugsAcrossVersions = $identities->pluck('slug', 'uuid')->all();
+        $usedSlugs = array_fill_keys(array_filter(
+            $slugsAcrossVersions,
+            static fn (?string $slug, string $uuid): bool => $slug !== null && ($slug !== '' || ! isset($validEntries[$uuid])),
+            ARRAY_FILTER_USE_BOTH,
+        ), true);
 
         $slugMap = [];
+        $suffixes = [];
 
         foreach ($validEntries as $uuid => $entry) {
-            $preserved = $existingSlugs[$uuid] ?? null;
+            $preserved = $slugsAcrossVersions[$uuid] ?? null;
 
             if ($preserved !== null && $preserved !== '') {
                 $slugMap[$uuid] = $preserved;
@@ -87,13 +86,16 @@ class ImportStarmapData implements ShouldQueue
                 continue;
             }
 
-            $name = $this->extractName($entry);
-            $slugMap[$uuid] = $slugService->generateUniqueSlugForBatch(
-                Str::slug($name),
-                $usedSlugs,
-                StarmapLocation::class,
-                ignoredValuesByColumn: ['uuid' => $uuids],
-            );
+            $base = Str::slug($this->extractName($entry));
+            $slug = $base;
+            $suffix = $suffixes[$base] ?? 2;
+            while (isset($usedSlugs[$slug])) {
+                $slug = $base.'-'.$suffix++;
+            }
+
+            $suffixes[$base] = $suffix;
+            $usedSlugs[$slug] = true;
+            $slugMap[$uuid] = $slug;
         }
 
         StarmapLocation::upsert(
@@ -109,6 +111,10 @@ class ImportStarmapData implements ShouldQueue
             ->whereIn('uuid', $uuids)
             ->pluck('id', 'uuid')
             ->toArray();
+
+        foreach ($locationIdMap as $uuid => $id) {
+            $identities[$id] = new StarmapLocation(['uuid' => $uuid, 'slug' => $slugMap[$uuid]]);
+        }
 
         $locationDataRows = [];
         $amenityEntries = [];
@@ -172,8 +178,8 @@ class ImportStarmapData implements ShouldQueue
             'hide_minor_locations',
         ];
 
-        DB::transaction(function () use ($locationDataRows, $validEntries, $uuids, $locationIdMap, $amenityEntries, $entryAmenityUuids, $mainUpdateColumns, $now): void {
-            DB::table('game_starmap_location_data')->upsert(
+        DB::transaction(function () use ($locationDataRows, $validEntries, $uuids, $locationIdMap, $amenityEntries, $entryAmenityUuids, $mainUpdateColumns): void {
+            StarmapLocationData::query()->upsert(
                 array_values($locationDataRows),
                 ['starmap_location_id', 'game_version_id'],
                 [...$mainUpdateColumns, 'updated_at'],
@@ -201,22 +207,12 @@ class ImportStarmapData implements ShouldQueue
 
             $hierarchyRows = [];
             foreach ($uuids as $uuid) {
-                $h = $resolvedHierarchy[$uuid];
-                $hierarchyRows[] = [
-                    'starmap_location_id' => $locationIdMap[$uuid],
-                    'game_version_id' => $this->gameVersionId,
-                    'name' => $locationDataRows[$uuid]['name'],
-                    'type_name' => $locationDataRows[$uuid]['type_name'],
-                    'data' => $locationDataRows[$uuid]['data'],
-                    'parent_data_id' => $h['parent_data_id'],
-                    'star_data_id' => $h['star_data_id'],
-                    'system' => $h['system'],
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
+                $hierarchyRows[] = $resolvedHierarchy[$uuid] + Arr::only($locationDataRows[$uuid], [
+                    'starmap_location_id', 'game_version_id', 'name', 'type_name', 'data', 'created_at', 'updated_at',
+                ]);
             }
 
-            DB::table('game_starmap_location_data')->upsert(
+            StarmapLocationData::query()->upsert(
                 $hierarchyRows,
                 ['starmap_location_id', 'game_version_id'],
                 ['parent_data_id', 'star_data_id', 'system', 'updated_at'],
@@ -225,103 +221,86 @@ class ImportStarmapData implements ShouldQueue
             $this->syncAmenitiesBulk($amenityEntries, $entryAmenityUuids, $locationIdMap, $locationDataIdMap);
         });
 
-        $this->runPostSteps();
+        $this->runPostSteps($identities);
 
         FilterCache::bust(FilterCache::NAMESPACE_STARMAP_LOCATIONS);
         FilterCache::bust(FilterCache::NAMESPACE_COMMODITIES);
     }
 
-    private function runPostSteps(): void
+    /** @param Collection<int, StarmapLocation> $identities */
+    private function runPostSteps(Collection $identities): void
     {
-        $this->runPostStepsPostgres();
+        StarmapLocationData::withoutTimestamps(function () use ($identities): void {
+            DB::transaction(function () use ($identities): void {
+                StarmapLocationData::query()->where('game_version_id', $this->gameVersionId)
+                    ->select([
+                        'id', 'starmap_location_id', 'parent_data_id', 'star_data_id', 'location_hierarchy_entity_tag_id',
+                        'location_uuid', 'location_slug', 'parent_name', 'parent_type_name', 'parent_location_uuid',
+                        'parent_location_slug', 'star_system_name', 'star_name', 'star_type_name',
+                        'star_location_uuid', 'star_location_slug', 'tag_uuid', 'tag_name', 'child_count', 'has_resources',
+                    ])
+                    ->withCount(['children' => fn ($query) => $query->where('game_version_id', $this->gameVersionId)])
+                    ->withExists('resourceLocations')
+                    ->chunkById(500, fn (Collection $locations) => $this->updateLocationDetails($locations, $identities));
+            });
+        });
     }
 
-    private function runPostStepsPostgres(): void
+    /**
+     * @param  Collection<int, StarmapLocationData>  $locations
+     * @param  Collection<int, StarmapLocation>  $identities
+     */
+    private function updateLocationDetails(Collection $locations, Collection $identities): void
     {
-        DB::statement('
-            UPDATE game_starmap_location_data gsld
-            SET location_uuid = loc.uuid,
-                location_slug = loc.slug
-            FROM game_starmap_locations loc
-            WHERE gsld.starmap_location_id = loc.id
-              AND gsld.game_version_id = ?
-              AND (gsld.location_uuid, gsld.location_slug) IS DISTINCT FROM (loc.uuid, loc.slug)
-        ', [$this->gameVersionId]);
+        $relativeIds = $locations->pluck('parent_data_id')->merge($locations->pluck('star_data_id'))->filter()->unique()->values();
+        $relatives = StarmapLocationData::query()->whereKey($relativeIds->all())
+            ->get(['id', 'starmap_location_id', 'name', 'type_name'])->keyBy('id');
+        $tags = EntityTag::query()->whereKey($locations->pluck('location_hierarchy_entity_tag_id')->filter()->unique()->values()->all())
+            ->get(['id', 'uuid', 'name'])->keyBy('id');
 
-        DB::statement('
-            UPDATE game_starmap_location_data gsld
-            SET parent_name = parent.name,
-                star_system_name = star.name,
-                parent_type_name = parent.type_name,
-                parent_location_uuid = ploc.uuid,
-                parent_location_slug = ploc.slug,
-                star_name = star.name,
-                star_type_name = star.type_name,
-                star_location_uuid = sloc.uuid,
-                star_location_slug = sloc.slug
-            FROM game_starmap_location_data parent
-                LEFT JOIN game_starmap_locations ploc ON parent.starmap_location_id = ploc.id,
-                game_starmap_location_data star
-                LEFT JOIN game_starmap_locations sloc ON star.starmap_location_id = sloc.id
-            WHERE gsld.parent_data_id = parent.id
-              AND gsld.star_data_id = star.id
-              AND gsld.game_version_id = ?
-              AND (gsld.parent_name, gsld.star_system_name, gsld.parent_type_name, gsld.parent_location_uuid, gsld.parent_location_slug, gsld.star_name, gsld.star_type_name, gsld.star_location_uuid, gsld.star_location_slug)
-                  IS DISTINCT FROM (parent.name, star.name, parent.type_name, ploc.uuid, ploc.slug, star.name, star.type_name, sloc.uuid, sloc.slug)
-        ', [$this->gameVersionId]);
+        foreach ($locations as $row) {
+            $values = ['has_resources' => $row->resource_locations_exists];
+            $identity = $identities->get($row->starmap_location_id);
+            if ($identity !== null) {
+                $values += ['location_uuid' => $identity->uuid, 'location_slug' => $identity->slug];
+            }
+            $tag = $tags->get($row->location_hierarchy_entity_tag_id);
+            if ($tag !== null) {
+                $values += ['tag_uuid' => $tag->uuid, 'tag_name' => $tag->name];
+            }
 
-        DB::statement('
-            UPDATE game_starmap_location_data gsld
-            SET star_system_name = star.name,
-                star_name = star.name,
-                star_type_name = star.type_name,
-                star_location_uuid = sloc.uuid,
-                star_location_slug = sloc.slug
-            FROM game_starmap_location_data star
-                LEFT JOIN game_starmap_locations sloc ON star.starmap_location_id = sloc.id
-            WHERE gsld.star_data_id = star.id
-              AND gsld.parent_data_id IS NULL
-              AND gsld.game_version_id = ?
-              AND (gsld.star_system_name, gsld.star_name, gsld.star_type_name, gsld.star_location_uuid, gsld.star_location_slug)
-                  IS DISTINCT FROM (star.name, star.name, star.type_name, sloc.uuid, sloc.slug)
-        ', [$this->gameVersionId]);
+            $parent = $relatives->get($row->parent_data_id);
+            $star = $relatives->get($row->star_data_id);
+            if ($star !== null && ($row->parent_data_id === null || $parent !== null)) {
+                $starIdentity = $identities->get($star->starmap_location_id);
+                $values += [
+                    'star_system_name' => $star->name,
+                    'star_name' => $star->name,
+                    'star_type_name' => $star->type_name,
+                    'star_location_uuid' => $starIdentity?->uuid,
+                    'star_location_slug' => $starIdentity?->slug,
+                ];
 
-        DB::statement('
-            UPDATE game_starmap_location_data gsld
-            SET tag_uuid = et.uuid,
-                tag_name = et.name
-            FROM game_entity_tags et
-            WHERE gsld.location_hierarchy_entity_tag_id = et.id
-              AND gsld.game_version_id = ?
-              AND (gsld.tag_uuid, gsld.tag_name) IS DISTINCT FROM (et.uuid, et.name)
-        ', [$this->gameVersionId]);
+                if ($parent !== null) {
+                    $parentIdentity = $identities->get($parent->starmap_location_id);
+                    $values += [
+                        'parent_name' => $parent->name,
+                        'parent_type_name' => $parent->type_name,
+                        'parent_location_uuid' => $parentIdentity?->uuid,
+                        'parent_location_slug' => $parentIdentity?->slug,
+                    ];
+                }
+            }
 
-        DB::statement('
-            UPDATE game_starmap_location_data gsld
-            SET child_count = COALESCE(aggregated.cnt, 0)
-            FROM (
-                SELECT parent_data_id, COUNT(*) as cnt
-                FROM game_starmap_location_data
-                WHERE game_version_id = ? AND parent_data_id IS NOT NULL
-                GROUP BY parent_data_id
-            ) aggregated
-            WHERE gsld.id = aggregated.parent_data_id
-              AND gsld.game_version_id = ?
-              AND gsld.child_count IS DISTINCT FROM COALESCE(aggregated.cnt, 0)
-        ', [$this->gameVersionId, $this->gameVersionId]);
+            if ($row->children_count > 0) {
+                $values['child_count'] = $row->children_count;
+            }
 
-        DB::statement('
-            UPDATE game_starmap_location_data gsld
-            SET has_resources = EXISTS(
-                SELECT 1 FROM game_resource_location_placements grlp
-                WHERE grlp.starmap_location_data_id = gsld.id
-            )
-            WHERE gsld.game_version_id = ?
-              AND gsld.has_resources IS DISTINCT FROM EXISTS(
-                  SELECT 1 FROM game_resource_location_placements grlp
-                  WHERE grlp.starmap_location_data_id = gsld.id
-              )
-        ', [$this->gameVersionId]);
+            $row->fill($values);
+            if ($row->isDirty()) {
+                $row->save();
+            }
+        }
     }
 
     private function extractName(array $entry): string
@@ -534,14 +513,6 @@ class ImportStarmapData implements ShouldQueue
             ->pluck('id', 'uuid')
             ->toArray();
 
-        $locationDataIds = array_values($locationDataIdMap);
-
-        if ($locationDataIds !== []) {
-            DB::table('game_starmap_location_data_amenity')
-                ->whereIn('location_data_id', $locationDataIds)
-                ->delete();
-        }
-
         $pivotRows = [];
         foreach ($entryAmenityUuids as $locationUuid => $aUuids) {
             $locationDataId = $locationDataIdMap[$locationIdMap[$locationUuid]] ?? null;
@@ -564,10 +535,6 @@ class ImportStarmapData implements ShouldQueue
             }
         }
 
-        if ($pivotRows !== []) {
-            foreach (array_chunk($pivotRows, 500) as $chunk) {
-                DB::table('game_starmap_location_data_amenity')->insert($chunk);
-            }
-        }
+        ImportPivotSync::replaceForParents(new StarmapLocationData()->amenities(), array_values($locationDataIdMap), $pivotRows);
     }
 }
