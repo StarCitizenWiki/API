@@ -162,14 +162,13 @@ class ImportMissionData implements ShouldQueue
                 $this->assignSlug($mission, $payload);
             }
 
-            [$systemUuids, $purposeMap] = $this->locationReferences($payload);
-            $this->loadVersionedLocations(array_keys($systemUuids + $purposeMap));
+            [$starSystems, $locationLinks] = $this->resolveLocations($payload);
             $key = ['mission_id' => $mission->id, 'game_version_id' => $this->gameVersionId];
-            $values = $this->mapMissionData($payload, $systemUuids);
+            $values = $this->mapMissionData($payload, $starSystems);
             MissionData::query()->upsert([$key + $values], array_keys($key), array_keys($values));
             $missionData = MissionData::query()->where($key)->firstOrFail(['id', 'mission_key']);
 
-            ImportPivotSync::syncPlainForLockedParent($missionData->starmapLocations(), $this->locationPivots($purposeMap));
+            ImportPivotSync::syncPlainForLockedParent($missionData->starmapLocations(), $locationLinks);
             $this->syncBlueprints($missionData, $payload);
             $missionData->commodities()->sync($this->commodityIds($payload));
             $missionData->items()->sync($this->haulingItemIds($this->haulingItemUuids($payload)));
@@ -192,7 +191,7 @@ class ImportMissionData implements ShouldQueue
         return $this->factionLookup()[$factionUuid] ?? null;
     }
 
-    private function mapMissionData(array $payload, array $systemUuids): array
+    private function mapMissionData(array $payload, array $starSystems): array
     {
         $fixedReward = $payload['FixedReward'] ?? null;
         $calculatedReward = $payload['CalculatedReward'] ?? null;
@@ -279,7 +278,7 @@ class ImportMissionData implements ShouldQueue
             'reward_min' => $rewardMin,
             'reward_max' => $rewardMax,
             'reward_currency' => $rewardCurrency,
-            'star_systems' => $this->deriveStarSystems($systemUuids),
+            'star_systems' => $starSystems,
             'reputation_scopes' => $this->deriveReputationScopes($payload),
             'has_combat' => $hasCombat,
             'has_defend_objective' => $hasDefendObjective,
@@ -316,8 +315,8 @@ class ImportMissionData implements ShouldQueue
         return array_values(array_unique($scopes));
     }
 
-    /** @return array{array<string, true>, array<string, string|null>} */
-    private function locationReferences(array $payload): array
+    /** @return array{list<string>, array<int, array{purpose: string|null}>} */
+    private function resolveLocations(array $payload): array
     {
         $systemUuids = $purposeMap = [];
         foreach (['LocationPools', 'AvailabilityLocations'] as $section) {
@@ -347,7 +346,16 @@ class ImportMissionData implements ShouldQueue
             }
         }
 
-        return [$systemUuids, $purposeMap];
+        $this->loadVersionedLocations(array_keys($systemUuids + $purposeMap));
+        $links = [];
+        foreach ($purposeMap as $uuid => $purpose) {
+            $locationDataId = $this->locations[$uuid]->id ?? null;
+            if ($locationDataId !== null) {
+                $links[$locationDataId] = ['purpose' => $purpose];
+            }
+        }
+
+        return [$this->deriveStarSystems($systemUuids), $links];
     }
 
     private function deriveStarSystems(array $systemUuids): array
@@ -361,22 +369,6 @@ class ImportMissionData implements ShouldQueue
         }
 
         return array_values(array_unique($systems));
-    }
-
-    private function locationPivots(array $purposeMap): array
-    {
-        $syncData = [];
-        foreach ($purposeMap as $uuid => $purpose) {
-            $locationDataId = $this->locations[$uuid]->id ?? null;
-
-            if ($locationDataId === null) {
-                continue;
-            }
-
-            $syncData[$locationDataId] = ['purpose' => $purpose];
-        }
-
-        return $syncData;
     }
 
     private function computeMissionKey(array $payload): ?string
