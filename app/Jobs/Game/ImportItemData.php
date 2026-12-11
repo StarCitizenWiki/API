@@ -96,8 +96,7 @@ class ImportItemData implements ShouldQueue
 
                 $this->updateSlug($item, $name);
 
-                self::syncDescriptions($item->id, $this->descriptionValues($itemPayload));
-                $this->syncTranslations($item, $itemPayload, $this->extractDescriptionLabel($payload['Raw'] ?? []));
+                $this->syncDescription($item, $itemPayload, $payload['Raw'] ?? []);
                 ImportPivotSync::syncIdsForLockedParent($itemData->entityTags(), $this->resolveEntityTagIds($itemPayload));
                 ImportPivotSync::syncIdsForLockedParent($itemData->commodities(), $this->resolveItemCommodityIds($itemPayload));
             });
@@ -174,41 +173,29 @@ class ImportItemData implements ShouldQueue
         return 'Unknown Item';
     }
 
-    private function descriptionValues(array $payload): array
+    private function syncDescription(Item $item, array $itemPayload, mixed $raw): void
     {
-        $source = Arr::get($payload, 'stdItem.DescriptionData', []);
-        $values = [];
-        foreach (is_array($source) ? $source : [] as $name => $value) {
-            if (is_string($name) && $name !== '') {
-                $values[$name] = is_scalar($value) ? (string) $value : json_encode($value);
-            }
-        }
-
-        return $values;
-    }
-
-    private static function syncDescriptions(int $itemId, array $values): void
-    {
-        if ($values === []) {
-            return;
-        }
-
-        $stored = ItemDescriptionData::query()->where('item_id', $itemId)->get(['name', 'value'])->keyBy('name');
+        $source = Arr::get($itemPayload, 'stdItem.DescriptionData', []);
+        $stored = null;
         $changed = [];
-        foreach ($values as $name => $value) {
+        foreach (is_array($source) ? $source : [] as $name => $value) {
+            if (! is_string($name) || $name === '') {
+                continue;
+            }
+
+            $value = is_scalar($value) ? (string) $value : json_encode($value);
+            $stored ??= ItemDescriptionData::query()->where('item_id', $item->id)->get(['name', 'value'])->keyBy('name');
             $field = $stored->get($name);
             if ($field === null || $field->value !== $value) {
-                $changed[] = ['item_id' => $itemId, 'name' => $name, 'value' => $value];
+                $changed[] = ['item_id' => $item->id, 'name' => $name, 'value' => $value];
             }
         }
 
         foreach (array_chunk($changed, 1000) as $chunk) {
             ItemDescriptionData::query()->upsert($chunk, ['item_id', 'name'], ['value']);
         }
-    }
 
-    private function syncTranslations(Item $item, array $itemPayload, ?string $descriptionLabel): void
-    {
+        $descriptionLabel = $this->extractDescriptionLabel($raw);
         $updated = $this->syncEnglishTranslation($item, $itemPayload);
 
         if ($descriptionLabel === null) {

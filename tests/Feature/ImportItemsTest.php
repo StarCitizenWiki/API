@@ -147,6 +147,7 @@ it('imports item data, description data, and translations and upserts on re-run'
         ->and($item->getTranslation('translation', Language::FRENCH, false))->toBeEmpty();
 
     $payload['Item']['grade'] = 4;
+    $payload['Item']['stdItem']['DescriptionData'] = ['' => 'Unnamed', 0 => 'Indexed'];
     $payload['Item']['stdItem']['DescriptionText'] = 'Updated English';
     $payload['Item']['stdItem']['Description'] = 'Updated English';
     $payload['Raw']['Entity']['Components']['SAttachableComponentParams']['AttachDef']['Localization']['English']['Description'] = 'Updated English';
@@ -159,7 +160,8 @@ it('imports item data, description data, and translations and upserts on re-run'
     expect($data->grade)->toBe(4);
 
     $item->refresh();
-    expect($item->getTranslation('translation', Language::ENGLISH, false))->toBe('Updated English');
+    expect($item->getTranslation('translation', Language::ENGLISH, false))->toBe('Updated English')
+        ->and(ItemDescriptionData::query()->where('item_id', $item->id)->count())->toBe(2);
 });
 
 it('skips chinese translation when the key is missing and uses stditem manufacturer fallback', function (): void {
