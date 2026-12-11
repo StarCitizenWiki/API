@@ -124,6 +124,30 @@ it('creates vehicle data on first import', function (): void {
         ->and($vehicleData->data)->toBeArray();
 });
 
+it('refreshes PTU vehicle filters without recomputing LIVE vehicle or PTU item filters', function (): void {
+    $ptu = GameVersion::factory()->create(['channel' => 'PTU']);
+    $liveParams = ['version' => $this->version->code];
+    $ptuParams = ['version' => $ptu->code];
+    app()->detectEnvironment(fn () => 'production');
+
+    $this->getJson(route('vehicles.filters', $liveParams))->assertOk()->assertJsonPath('filters.role', []);
+    $this->getJson(route('items.filters', $ptuParams))->assertOk()->assertJsonPath('filters.type', []);
+    $this->getJson(route('vehicles.filters', $ptuParams))->assertOk()->assertJsonPath('filters.role', []);
+
+    dispatchVehicleImport($ptu->id, vehiclePayload($this->manufacturer->uuid));
+
+    $this->getJson(route('vehicles.filters', $ptuParams))->assertOk()->assertJsonPath('filters.role.0.value', 'Fighter');
+
+    DB::enableQueryLog();
+    $this->getJson(route('vehicles.filters', $liveParams))->assertOk()->assertJsonPath('filters.role', []);
+    $this->getJson(route('items.filters', $ptuParams))->assertOk()->assertJsonPath('filters.type', []);
+
+    $facetQueries = collect(DB::getQueryLog())->pluck('query')
+        ->filter(fn (string $sql): bool => str_contains($sql, 'GROUPING SETS'));
+    expect($facetQueries)->toBeEmpty();
+    DB::disableQueryLog();
+});
+
 it('persists the row when source data changes', function (): void {
     $payload = vehiclePayload($this->manufacturer->uuid);
 
@@ -227,7 +251,7 @@ it('rolls back installed-item pivots and drops the uncommitted cached vehicle wh
 function vehiclePayload(string $manufacturerUuid): array
 {
     return [
-        'UUID' => '22222222-2222-2222-2222-222222222222',
+        'UUID' => fake()->uuid(),
         'ClassName' => 'TEST_SHIP',
         'Name' => 'Test Ship',
         'Career' => 'Combat',

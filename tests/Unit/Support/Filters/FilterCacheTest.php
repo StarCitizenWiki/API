@@ -47,6 +47,18 @@ it('does not reuse a fill after its generation is evicted', function (): void {
     expect(FilterCache::rememberForever($namespace, $key, fn () => ['fresh']))->toBe(['fresh']);
 });
 
+it('invalidates unindexed values for all versions when the namespace is busted', function (): void {
+    app()->detectEnvironment(fn () => 'production');
+    $namespace = FilterCache::NAMESPACE_ITEMS;
+    FilterCache::remember($namespace, 'live-count', 600, fn () => 1, versionId: 1);
+    FilterCache::remember($namespace, 'ptu-count', 600, fn () => 2, versionId: 2);
+
+    FilterCache::bust($namespace);
+
+    expect(FilterCache::remember($namespace, 'live-count', 600, fn () => 3, versionId: 1))->toBe(3)
+        ->and(FilterCache::remember($namespace, 'ptu-count', 600, fn () => 4, versionId: 2))->toBe(4);
+});
+
 it('returns false when filters are empty', function (): void {
     expect(FilterCache::hasEffectiveFilters([]))->toBeFalse()
         ->and(FilterCache::hasEffectiveFilters(null))->toBeFalse();

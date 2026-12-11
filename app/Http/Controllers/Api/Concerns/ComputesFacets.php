@@ -38,6 +38,11 @@ trait ComputesFacets
 
     abstract protected function facetCacheKey(Request $request): string;
 
+    protected function facetCacheVersionId(): ?int
+    {
+        return null;
+    }
+
     /**
      * Base query for facet computation.
      *
@@ -99,6 +104,7 @@ trait ComputesFacets
                 $this->facetCacheNamespace(),
                 $this->facetCacheKey($request),
                 $resolver,
+                $this->facetCacheVersionId(),
             );
         }
 

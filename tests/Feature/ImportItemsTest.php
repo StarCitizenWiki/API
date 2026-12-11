@@ -14,7 +14,9 @@ use App\Models\Game\Manufacturer;
 use App\Models\System\Language;
 use App\Services\Parser\SC\Labels;
 use Illuminate\Console\Command;
+use Illuminate\Queue\WorkerOptions;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
@@ -47,6 +49,53 @@ it('dispatches an import job for each item file', function (): void {
         ->expectsOutput('Dispatched 2 item import jobs for version 3.23.0.');
 
     Queue::assertPushed(ImportItemData::class, 2);
+});
+
+it('serves the new default item filters and total before queued imports run', function (): void {
+    $disk = Storage::fake('scunpacked');
+    $disk->put('items/pulse-rifle.json', '{}');
+    Queue::fake([ImportItemData::class]);
+    $oldDefault = GameVersion::factory()->create(['is_default' => true]);
+    ItemData::factory()->for($oldDefault, 'gameVersion')->create([
+        'type' => 'WeaponPersonal',
+        'is_player_relevant' => true,
+    ]);
+    app()->detectEnvironment(fn () => 'production');
+    $this->getJson(route('items.filters'))->assertOk()->assertJsonPath('filters.type.0.value', 'WeaponPersonal');
+    $this->getJson(route('items.index'))->assertOk()->assertJsonPath('meta.total', 1);
+
+    $newVersion = '4.1.0-LIVE.12345678';
+    $this->artisan('game:add-version', ['code' => $newVersion, '--default' => true])->assertSuccessful();
+    $this->artisan('game:import-items', ['version' => $newVersion])->assertSuccessful();
+
+    Queue::assertPushed(ImportItemData::class, 1);
+    $this->getJson(route('items.filters'))->assertOk()->assertJsonPath('filters.type', []);
+    $this->getJson(route('items.index'))->assertOk()->assertJsonPath('meta.total', 0);
+});
+
+it('refreshes item filters after the worker transaction commits', function (): void {
+    Storage::fake('scunpacked');
+    config(['queue.default' => 'database', 'queue.connections.database.queue' => 'item-filters']);
+    $version = GameVersion::factory()->create(['is_default' => true]);
+    $manufacturer = Manufacturer::factory()->create();
+    Storage::disk('scunpacked')->put('items/rifle.json', json_encode(['Item' => [
+        'reference' => fake()->uuid(),
+        'name' => 'Pulse Rifle',
+        'className' => 'PULSE_RIFLE',
+        'type' => 'Weapon',
+        'stdItem' => ['Manufacturer' => ['UUID' => $manufacturer->uuid]],
+    ]], JSON_THROW_ON_ERROR));
+
+    $this->artisan('game:import-items', ['version' => $version->code])->assertSuccessful();
+    app()->detectEnvironment(fn () => 'production');
+    $this->getJson(route('items.filters'))->assertOk()->assertJsonPath('filters.type', []);
+
+    DB::transaction(function (): void {
+        app('queue.worker')->runNextJob('database', 'item-filters', new WorkerOptions);
+        $this->getJson(route('items.filters'))->assertOk()->assertJsonPath('filters.type', []);
+    });
+
+    $this->getJson(route('items.filters'))->assertOk()->assertJsonPath('filters.type.0.value', 'Weapon');
 });
 
 it('imports item data, description data, and translations and upserts on re-run', function (): void {

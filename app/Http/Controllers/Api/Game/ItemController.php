@@ -48,6 +48,8 @@ class ItemController extends Controller
     use FiltersJsonColumns;
     use ResolvesGameVersion;
 
+    private const int PAGINATION_COUNT_TTL_SECONDS = 600;
+
     protected function getJsonTableName(): string
     {
         return 'game_item_data';
@@ -366,30 +368,32 @@ class ItemController extends Controller
     private function cachedPaginationCount(Request $request, QueryBuilder $query): int
     {
         $filters = Arr::sortRecursive((array) $request->input('filter', []));
+        $versionId = $this->gameVersion()->id;
 
         $key = sprintf(
-            'items:count:%s:%s:%s',
-            strtolower((string) ($this->gameVersionCode() ?: 'default')),
+            'items:count:%d:%s:%s',
+            $versionId,
             $request->route()->defaults['category'] ?? 'items',
             md5(json_encode($filters, JSON_THROW_ON_ERROR)),
         );
 
-        return (int) FilterCache::rememberForever(
+        return (int) FilterCache::remember(
             FilterCache::NAMESPACE_ITEMS,
             $key,
+            self::PAGINATION_COUNT_TTL_SECONDS,
             static fn () => $query->toBase()->getCountForPagination(),
+            $versionId,
         );
     }
 
     private function buildBaseQuery(Request $request): QueryBuilder
     {
-        $versionCode = $this->gameVersionCode();
         $category = $request->route()->defaults['category'] ?? 'items';
 
         $withRelations = ['item', 'gameVersion', 'manufacturer', 'descriptionData'];
 
         return QueryBuilder::for(ItemData::class, $request)
-            ->forRequestedOrDefaultVersion($versionCode)
+            ->whereBelongsTo($this->gameVersion(), 'gameVersion')
             ->forCategory($category)
             ->when(
                 ! $request->filled('filter.include_irrelevant'),
@@ -1257,7 +1261,7 @@ class ItemController extends Controller
     protected function facetBaseQuery(Request $request): QueryBuilder
     {
         return QueryBuilder::for(ItemData::class, $request)
-            ->forRequestedOrDefaultVersion($this->gameVersionCode())
+            ->whereBelongsTo($this->gameVersion(), 'gameVersion')
             ->forCategory($this->resolveCategory($request))
             ->playerRelevant()
             ->allowedFilters(...$this->allowedFilters());
@@ -1317,9 +1321,14 @@ class ItemController extends Controller
         return FilterCache::NAMESPACE_ITEMS;
     }
 
+    protected function facetCacheVersionId(): int
+    {
+        return $this->gameVersion()->id;
+    }
+
     protected function facetCacheKey(Request $request): string
     {
-        return FilterCache::itemsKey($this->gameVersionCode(), $this->resolveCategory($request));
+        return FilterCache::itemsKey($this->gameVersion()->id, $this->resolveCategory($request));
     }
 
     /**
