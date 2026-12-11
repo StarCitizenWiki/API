@@ -171,7 +171,7 @@ class ImportMissionData implements ShouldQueue
             ImportPivotSync::syncPlainForLockedParent($missionData->starmapLocations(), $locationLinks);
             $this->syncBlueprints($missionData, $payload);
             $missionData->commodities()->sync($this->commodityIds($payload));
-            $missionData->items()->sync($this->haulingItemIds($this->haulingItemUuids($payload)));
+            $missionData->items()->sync($this->haulingItemIds($payload));
             $this->syncRewardItems($missionData, $payload);
             if ($this->applyMissionTranslations($mission, $payload)) {
                 $mission->save();
@@ -561,8 +561,8 @@ class ImportMissionData implements ShouldQueue
         return $commodityIds;
     }
 
-    /** @return list<string> */
-    private function haulingItemUuids(array $payload): array
+    /** @return list<int> */
+    private function haulingItemIds(array $payload): array
     {
         $haulingOrders = $payload['HaulingOrders'] ?? null;
 
@@ -626,13 +626,8 @@ class ImportMissionData implements ShouldQueue
             }
         }
 
-        return array_values(array_unique($itemUuids));
-    }
-
-    private function haulingItemIds(array $uuids): array
-    {
         $itemDataIds = [];
-        foreach ($uuids as $uuid) {
+        foreach (array_unique($itemUuids) as $uuid) {
             $itemDataId = $this->resolveItemDataId($uuid);
             if ($itemDataId !== null) {
                 $itemDataIds[] = $itemDataId;
