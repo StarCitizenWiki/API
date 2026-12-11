@@ -91,7 +91,7 @@ class ImportItemData implements ShouldQueue
 
                 $key = ['item_id' => $item->id, 'game_version_id' => $this->gameVersionId];
                 $values = $this->mapItemData($itemPayload, $manufacturerId, $name);
-                ItemData::query()->upsert([$key + self::encodeArrayValues($values)], array_keys($key), array_keys($values));
+                ItemData::query()->upsert([$key + $values], array_keys($key), array_keys($values));
                 $itemData = ItemData::query()->where($key)->firstOrFail(['id']);
 
                 $this->updateSlug($item, $name);
@@ -131,7 +131,7 @@ class ImportItemData implements ShouldQueue
             $itemClass = null;
         }
 
-        return [
+        return array_map(static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value, [
             'manufacturer_id' => $manufacturerId,
             'name' => $name,
             'class_name' => $itemPayload['className'] ?? null,
@@ -153,7 +153,7 @@ class ImportItemData implements ShouldQueue
             'has_required_tags' => ! empty($itemPayload['stdItem']['RequiredTags']),
 
             'data' => $itemPayload,
-        ];
+        ]);
     }
 
     private function extractName(array $itemPayload): string

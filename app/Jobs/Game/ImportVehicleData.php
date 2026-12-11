@@ -72,7 +72,7 @@ class ImportVehicleData implements ShouldQueue
 
                 $key = ['vehicle_id' => $vehicle->id, 'game_version_id' => $this->gameVersionId];
                 $values = $this->mapVehicleData($payload, $manufacturerId, $shipmatrixId);
-                VehicleData::query()->upsert([$key + self::encodeArrayValues($values)], array_keys($key), array_keys($values));
+                VehicleData::query()->upsert([$key + $values], array_keys($key), array_keys($values));
                 $vehicleData = VehicleData::query()->where($key)->firstOrFail(['id', 'game_version_id', 'display_name']);
 
                 SyncVehicleInstalledItems::syncLockedLoadout($vehicleData, $payload['Loadout'] ?? []);
@@ -88,7 +88,7 @@ class ImportVehicleData implements ShouldQueue
 
     private function mapVehicleData(array $payload, ?int $manufacturerId, ?int $shipmatrixId): array
     {
-        return [
+        return array_map(static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value, [
             'manufacturer_id' => $manufacturerId,
             'shipmatrix_id' => $shipmatrixId,
             'class_name' => $payload['ClassName'] ?? null,
@@ -132,7 +132,7 @@ class ImportVehicleData implements ShouldQueue
             ),
 
             'data' => $payload,
-        ];
+        ]);
     }
 
     /**

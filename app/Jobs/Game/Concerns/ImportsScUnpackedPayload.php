@@ -53,18 +53,6 @@ trait ImportsScUnpackedPayload
         return $manufacturer->id;
     }
 
-    /**
-     * @param  array<string, mixed>  $values
-     * @return array<string, mixed>
-     */
-    private static function encodeArrayValues(array $values): array
-    {
-        return array_map(
-            static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value,
-            $values,
-        );
-    }
-
     private function getLabels(): Labels
     {
         if (self::$labels === null) {
