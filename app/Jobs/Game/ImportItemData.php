@@ -196,7 +196,11 @@ class ImportItemData implements ShouldQueue
         }
 
         $descriptionLabel = $this->extractDescriptionLabel($raw);
-        $updated = $this->syncEnglishTranslation($item, $itemPayload);
+        $english = $this->extractEnglishDescription($itemPayload);
+        $updated = $english !== null;
+        if ($updated) {
+            $item->setTranslation('translation', Language::ENGLISH, $english);
+        }
 
         if ($descriptionLabel === null) {
             return;
@@ -217,19 +221,6 @@ class ImportItemData implements ShouldQueue
         if ($updated) {
             $item->save();
         }
-    }
-
-    private function syncEnglishTranslation(Item $item, array $itemPayload): bool
-    {
-        $english = $this->extractEnglishDescription($itemPayload);
-
-        if ($english === null || $english === '') {
-            return false;
-        }
-
-        $item->setTranslation('translation', Language::ENGLISH, $english);
-
-        return true;
     }
 
     private function syncLanguageTranslation(Item $item, string $label, string $localeCode): bool
