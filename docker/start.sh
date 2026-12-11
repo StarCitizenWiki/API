@@ -9,6 +9,7 @@ if [ "$env" != "local" ]; then
   php artisan config:cache
 
   if [ "$role" = "app" ]; then
+    php artisan route:cache
     php artisan view:cache
   fi
 fi
