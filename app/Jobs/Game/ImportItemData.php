@@ -14,8 +14,8 @@ use App\Models\System\Language;
 use App\Services\Game\SlugService;
 use App\Services\ItemRelevanceChecker;
 use App\Services\Parser\SC\Labels;
+use App\Support\Filters\FilterCache;
 use App\Support\Game\ImportPivotSync;
-use Exception;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -80,6 +80,11 @@ class ImportItemData implements ShouldQueue
 
         try {
             DB::transaction(function () use ($uuid, $itemPayload, $payload): void {
+                DB::afterRollBack(static function () use ($uuid): void {
+                    unset(self::$itemCache[$uuid]);
+                    self::$entityTagsLookup = null;
+                });
+
                 $item = self::$itemCache[$uuid] ??= Item::query()->firstOrCreate(
                     ['uuid' => $uuid],
                     ['uuid' => $uuid]
@@ -99,6 +104,7 @@ class ImportItemData implements ShouldQueue
                 $this->syncDescription($item, $itemPayload, $payload['Raw'] ?? []);
                 ImportPivotSync::syncIdsForLockedParent($itemData->entityTags(), $this->resolveEntityTagIds($itemPayload));
                 ImportPivotSync::syncIdsForLockedParent($itemData->commodities(), $this->resolveItemCommodityIds($itemPayload));
+                DB::afterCommit(fn () => FilterCache::advanceGeneration(FilterCache::NAMESPACE_ITEMS, $this->gameVersionId));
             });
         } catch (Throwable $e) {
             unset(self::$itemCache[$uuid]);
@@ -207,15 +213,7 @@ class ImportItemData implements ShouldQueue
         }
 
         foreach (config('translations.locales', []) as $language) {
-            try {
-                $updated = $this->syncLanguageTranslation($item, $descriptionLabel, $language) || $updated;
-            } catch (Exception $e) {
-                Log::warning("Failed to sync {$language} translation", [
-                    'item_id' => $item->id,
-                    'label' => $descriptionLabel,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+            $updated = $this->syncLanguageTranslation($item, $descriptionLabel, $language) || $updated;
         }
 
         if ($updated) {
