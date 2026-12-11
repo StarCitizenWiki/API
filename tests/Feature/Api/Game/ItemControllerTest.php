@@ -12,6 +12,7 @@ use App\Models\Game\EntityTag;
 use App\Models\Game\GameVersion;
 use App\Models\Game\Item;
 use App\Models\Game\ItemData;
+use App\Models\Game\ItemDescriptionData;
 use App\Models\Game\Manufacturer;
 use App\Models\Game\VariantGroup;
 use App\Models\Game\VariantGroupItem;
@@ -1125,6 +1126,26 @@ it('includes web urls with version in item index', function (): void {
     expect($response->json('data.0.type_web_url'))->toContain('version=4.0.0-LIVE');
 });
 
+it('returns item descriptions in name order on lists', function (): void {
+    $item = Item::factory()->create();
+    ItemData::factory()->for($item)->for($this->gameVersion, 'gameVersion')->create([
+        'name' => 'Description Test Item',
+        'type' => 'Widget',
+        'classification' => 'Test.Widget',
+        'is_player_relevant' => true,
+        'data' => ['stdItem' => []],
+    ]);
+    ItemDescriptionData::factory()->for($item)->create(['name' => 'Mass', 'value' => '5 kg']);
+    ItemDescriptionData::factory()->for($item)->create(['name' => 'Manufacturer', 'value' => 'Test Brand']);
+
+    $this->getJson('/api/items')->assertOk()
+        ->assertJsonPath('data.0.manufacturer_description', 'Test Brand')
+        ->assertJsonPath('data.0.description_data', [
+            ['name' => 'Manufacturer', 'value' => 'Test Brand', 'type' => 'Test Brand'],
+            ['name' => 'Mass', 'value' => '5 kg', 'type' => '5 kg'],
+        ]);
+});
+
 it('includes craftability in item index results', function (): void {
     $craftableItem = Item::factory()->create();
     $nonCraftableItem = Item::factory()->create();
@@ -1183,6 +1204,22 @@ it('includes craftability in item index results', function (): void {
         ->assertJsonPath('data.1.uuid', $nonCraftableItem->uuid)
         ->assertJsonPath('data.1.is_craftable', false)
         ->assertJsonMissingPath('data.1.blueprint');
+
+    DB::enableQueryLog();
+    try {
+        $response = $this->getJson('/api/items?filter[is_craftable]=false');
+        $queries = DB::getQueryLog();
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $response->assertSuccessful()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.uuid', $nonCraftableItem->uuid)
+        ->assertJsonMissingPath('data.0.blueprint');
+    expect(array_any($queries, static fn (array $query): bool => str_contains($query['query'], 'game_blueprint_data')))
+        ->toBeFalse();
 });
 
 it('includes version in api link when version is requested in item show', function (): void {
