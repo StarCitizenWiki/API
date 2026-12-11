@@ -89,8 +89,10 @@ class ImportItemData implements ShouldQueue
 
                 $name = $this->extractName($itemPayload);
 
+                $key = ['item_id' => $item->id, 'game_version_id' => $this->gameVersionId];
                 $values = $this->mapItemData($itemPayload, $manufacturerId, $name);
-                $itemData = $this->upsertVersionedRow(ItemData::class, 'item_id', $item->id, $values);
+                ItemData::query()->upsert([$key + self::encodeArrayValues($values)], array_keys($key), array_keys($values));
+                $itemData = ItemData::query()->where($key)->firstOrFail(['id']);
 
                 $this->updateSlug($item, $name);
 

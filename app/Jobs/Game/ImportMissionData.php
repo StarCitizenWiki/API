@@ -235,9 +235,11 @@ class ImportMissionData implements ShouldQueue
 
             $factionId = $this->resolveFactionId($payload);
 
+            $key = ['mission_id' => $mission->id, 'game_version_id' => $this->gameVersionId];
             $values = $this->mapMissionData($payload, $factionId);
             $values['mission_key'] = $this->computeMissionKey($payload);
-            $missionData = $this->upsertVersionedRow(MissionData::class, 'mission_id', $mission->id, $values, ['id', 'mission_key']);
+            MissionData::query()->upsert([$key + self::encodeArrayValues($values)], array_keys($key), array_keys($values));
+            $missionData = MissionData::query()->where($key)->firstOrFail(['id', 'mission_key']);
 
             $this->syncStarmapLocations($missionData, $payload);
             $this->syncBlueprints($missionData, $payload);

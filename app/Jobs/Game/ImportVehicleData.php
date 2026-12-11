@@ -70,10 +70,10 @@ class ImportVehicleData implements ShouldQueue
                 $manufacturerId = $this->resolveManufacturerId($payload, 'Manufacturer.UUID', 'vehicle '.$payload['UUID']);
                 $shipmatrixId = $this->resolveShipmatrixVehicleId($payload);
 
+                $key = ['vehicle_id' => $vehicle->id, 'game_version_id' => $this->gameVersionId];
                 $values = $this->mapVehicleData($payload, $manufacturerId, $shipmatrixId);
-                $vehicleData = $this->upsertVersionedRow(
-                    VehicleData::class, 'vehicle_id', $vehicle->id, $values, ['id', 'game_version_id', 'display_name'],
-                );
+                VehicleData::query()->upsert([$key + self::encodeArrayValues($values)], array_keys($key), array_keys($values));
+                $vehicleData = VehicleData::query()->where($key)->firstOrFail(['id', 'game_version_id', 'display_name']);
 
                 SyncVehicleInstalledItems::syncLockedLoadout($vehicleData, $payload['Loadout'] ?? []);
 

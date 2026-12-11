@@ -9,7 +9,6 @@ use App\Models\Game\Mission\Mission;
 use App\Models\Game\Vehicle;
 use App\Models\System\Language;
 use App\Services\Parser\SC\Labels;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
@@ -55,51 +54,15 @@ trait ImportsScUnpackedPayload
     }
 
     /**
-     * @template T of Model
-     *
-     * @param  class-string<T>  $modelClass
-     * @param  list<string>  $columns
-     * @return T
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
      */
-    private function upsertVersionedRow(string $modelClass, string $fkColumn, int $fkId, array $values, array $columns = ['id']): Model
+    private static function encodeArrayValues(array $values): array
     {
-        return $this->upsertVersionedRows($modelClass, $fkColumn, [$fkId => $values], $columns)[$fkId];
-    }
-
-    /**
-     * @template T of Model
-     *
-     * @param  class-string<T>  $modelClass
-     * @param  array<int, array<string, mixed>>  $valuesById
-     * @param  list<string>  $columns
-     * @return array<int, T>
-     */
-    private function upsertVersionedRows(string $modelClass, string $fkColumn, array $valuesById, array $columns = ['id']): array
-    {
-        if ($valuesById === []) {
-            return [];
-        }
-
-        $rows = [];
-        foreach ($valuesById as $fkId => $values) {
-            $rows[] = array_map(
-                static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value,
-                $values,
-            ) + [
-                $fkColumn => $fkId,
-                'game_version_id' => $this->gameVersionId,
-            ];
-        }
-
-        $updateColumns = array_diff(array_keys($rows[0]), [$fkColumn, 'game_version_id']);
-        $modelClass::query()->upsert($rows, [$fkColumn, 'game_version_id'], array_values($updateColumns));
-
-        return $modelClass::query()
-            ->where('game_version_id', $this->gameVersionId)
-            ->whereIn($fkColumn, array_keys($valuesById))
-            ->get([$fkColumn, ...$columns])
-            ->keyBy($fkColumn)
-            ->all();
+        return array_map(
+            static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value,
+            $values,
+        );
     }
 
     private function getLabels(): Labels
