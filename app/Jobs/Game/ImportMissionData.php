@@ -9,16 +9,15 @@ use App\Models\Game\Blueprint;
 use App\Models\Game\BlueprintData;
 use App\Models\Game\Commodity\Commodity;
 use App\Models\Game\Faction;
-use App\Models\Game\Item;
 use App\Models\Game\ItemData;
 use App\Models\Game\Mission\Mission;
 use App\Models\Game\Mission\MissionData;
 use App\Models\Game\Mission\MissionRewardGroup;
-use App\Models\Game\StarmapLocation;
 use App\Models\Game\StarmapLocationData;
 use App\Services\Game\SlugService;
 use App\Support\Filters\MissionScopeMapping;
 use App\Support\Formatting\FormatMissionText;
+use App\Support\Game\ImportPivotSync;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -28,6 +27,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class ImportMissionData implements ShouldQueue
 {
@@ -41,23 +41,11 @@ class ImportMissionData implements ShouldQueue
     /** @var array<string, int>|null */
     private static ?array $factionLookup = null;
 
-    /** @var array<string, int>|null */
-    private static ?array $starmapLocationLookup = null;
+    /** @var array<string, StarmapLocationData|null> */
+    private array $locations = [];
 
-    /** @var array<int, int>|null */
-    private ?array $starmapLocationDataLookup = null;
-
-    /** @var array<string, int>|null */
-    private static ?array $itemLookup = null;
-
-    /** @var array<int, int>|null */
-    private ?array $itemDataLookup = null;
-
-    /** @var array<string, false> */
-    private array $missingItems = [];
-
-    /** @var array<int, false> */
-    private array $missingItemData = [];
+    /** @var array<string, int|null> */
+    private array $itemDataIds = [];
 
     /** @var array<string, int>|null */
     private static ?array $blueprintLookup = null;
@@ -67,12 +55,6 @@ class ImportMissionData implements ShouldQueue
 
     /** @var array<string, int>|null */
     private static ?array $commodityLookup = null;
-
-    /** @var array<int, string>|null */
-    private ?array $systemLookup = null;
-
-    /** @var array<string, Mission>|null */
-    private static ?array $missionCache = null;
 
     public function __construct(
         private readonly int $gameVersionId,
@@ -89,77 +71,39 @@ class ImportMissionData implements ShouldQueue
         return self::$factionLookup;
     }
 
-    private function starmapLocationLookup(): array
+    private function loadVersionedLocations(array $uuids): void
     {
-        if (self::$starmapLocationLookup === null) {
-            self::$starmapLocationLookup = StarmapLocation::query()->pluck('id', 'uuid')->all();
-        }
+        $missing = array_filter($uuids, fn ($uuid): bool => ! array_key_exists($uuid, $this->locations) && Str::isUuid($uuid));
+        $this->locations += array_fill_keys($missing, null);
 
-        return self::$starmapLocationLookup;
+        foreach (array_chunk($missing, 1000) as $chunk) {
+            $rows = StarmapLocationData::query()
+                ->join('game_starmap_locations as l', 'l.id', '=', 'game_starmap_location_data.starmap_location_id')
+                ->where('game_starmap_location_data.game_version_id', $this->gameVersionId)
+                ->whereIn('l.uuid', $chunk)
+                ->get(['l.uuid', 'game_starmap_location_data.id', 'game_starmap_location_data.system']);
+
+            foreach ($rows as $row) {
+                $this->locations[$row->uuid] = $row;
+            }
+        }
     }
 
-    private function starmapLocationDataLookup(): array
+    private function resolveItemDataId(?string $uuid): ?int
     {
-        if ($this->starmapLocationDataLookup === null) {
-            $this->starmapLocationDataLookup = StarmapLocationData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->pluck('id', 'starmap_location_id')
-                ->all();
+        if ($uuid !== null && array_key_exists($uuid, $this->itemDataIds)) {
+            return $this->itemDataIds[$uuid];
         }
 
-        return $this->starmapLocationDataLookup;
-    }
-
-    private function resolveItemId(?string $uuid): ?int
-    {
-        if ($uuid === null) {
+        if (! Str::isUuid($uuid)) {
             return null;
         }
 
-        if (self::$itemLookup === null) {
-            self::$itemLookup = Item::query()->pluck('id', 'uuid')->all();
-        }
-
-        $id = self::$itemLookup[$uuid] ?? null;
-
-        if ($id === null && ! array_key_exists($uuid, $this->missingItems)) {
-            self::$itemLookup = Item::query()->pluck('id', 'uuid')->all();
-            $id = self::$itemLookup[$uuid] ?? null;
-            if ($id === null) {
-                $this->missingItems[$uuid] = false;
-            }
-        }
-
-        return $id;
-    }
-
-    private function resolveItemDataId(?int $itemId): ?int
-    {
-        if ($itemId === null) {
-            return null;
-        }
-
-        if ($this->itemDataLookup === null) {
-            $this->itemDataLookup = ItemData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->pluck('id', 'item_id')
-                ->all();
-        }
-
-        $id = $this->itemDataLookup[$itemId] ?? null;
-
-        if ($id === null && ! array_key_exists($itemId, $this->missingItemData)) {
-            $this->itemDataLookup = ItemData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->pluck('id', 'item_id')
-                ->all();
-            $id = $this->itemDataLookup[$itemId] ?? null;
-            if ($id === null) {
-                $this->missingItemData[$itemId] = false;
-            }
-        }
-
-        return $id;
+        return $this->itemDataIds[$uuid] = ItemData::query()
+            ->join('game_items', 'game_items.id', '=', 'game_item_data.item_id')
+            ->where('game_item_data.game_version_id', $this->gameVersionId)
+            ->where('game_items.uuid', $uuid)
+            ->value('game_item_data.id');
     }
 
     private function blueprintLookup(): array
@@ -195,19 +139,6 @@ class ImportMissionData implements ShouldQueue
         return self::$commodityLookup;
     }
 
-    private function systemLookup(): array
-    {
-        if ($this->systemLookup === null) {
-            $this->systemLookup = StarmapLocationData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->whereNotNull('system')
-                ->pluck('system', 'starmap_location_id')
-                ->all();
-        }
-
-        return $this->systemLookup;
-    }
-
     public function handle(): void
     {
         if ($this->batch()?->cancelled()) {
@@ -216,9 +147,7 @@ class ImportMissionData implements ShouldQueue
 
         $payload = $this->readPayload();
 
-        $uuid = Arr::get($payload, 'UUID');
-        $uuid = is_string($uuid) && trim($uuid) !== '' ? trim($uuid) : null;
-
+        $uuid = $this->trimOrNull(Arr::get($payload, 'UUID'));
         if ($uuid === null) {
             return;
         }
@@ -233,19 +162,21 @@ class ImportMissionData implements ShouldQueue
                 $this->assignSlug($mission, $payload);
             }
 
-            $factionId = $this->resolveFactionId($payload);
-
+            [$systemUuids, $purposeMap] = $this->locationReferences($payload);
+            $this->loadVersionedLocations(array_keys($systemUuids + $purposeMap));
             $key = ['mission_id' => $mission->id, 'game_version_id' => $this->gameVersionId];
-            $values = $this->mapMissionData($payload, $factionId);
+            $values = $this->mapMissionData($payload, $systemUuids);
             MissionData::query()->upsert([$key + $values], array_keys($key), array_keys($values));
             $missionData = MissionData::query()->where($key)->firstOrFail(['id', 'mission_key']);
 
-            $this->syncStarmapLocations($missionData, $payload);
+            ImportPivotSync::syncPlainForLockedParent($missionData->starmapLocations(), $this->locationPivots($purposeMap));
             $this->syncBlueprints($missionData, $payload);
-            $this->syncCommodities($missionData, $payload);
-            $this->syncItems($missionData, $payload);
+            $missionData->commodities()->sync($this->commodityIds($payload));
+            $missionData->items()->sync($this->haulingItemIds($this->haulingItemUuids($payload)));
             $this->syncRewardItems($missionData, $payload);
-            $this->syncTranslations($mission, $payload);
+            if ($this->applyMissionTranslations($mission, $payload)) {
+                $mission->save();
+            }
         });
     }
 
@@ -261,7 +192,7 @@ class ImportMissionData implements ShouldQueue
         return $this->factionLookup()[$factionUuid] ?? null;
     }
 
-    private function mapMissionData(array $payload, ?int $factionId): array
+    private function mapMissionData(array $payload, array $systemUuids): array
     {
         $fixedReward = $payload['FixedReward'] ?? null;
         $calculatedReward = $payload['CalculatedReward'] ?? null;
@@ -330,7 +261,7 @@ class ImportMissionData implements ShouldQueue
             'mission_giver' => $this->trimOrNull(Arr::get($payload, 'MissionGiver')),
             'title' => $this->trimOrNull(Arr::get($payload, 'DisplayTitle')) ?? $this->trimOrNull(Arr::get($payload, 'Title')),
             'description' => $this->trimOrNull(Arr::get($payload, 'DisplayDescription')) ?? $this->trimOrNull(Arr::get($payload, 'Description')),
-            'faction_id' => $factionId,
+            'faction_id' => $this->resolveFactionId($payload),
             'generator_class' => $generatorClass,
             'entry_type' => $this->trimOrNull(Arr::get($payload, 'entry_type')),
             'handler_type' => $this->trimOrNull(Arr::get($payload, 'Type')),
@@ -348,7 +279,7 @@ class ImportMissionData implements ShouldQueue
             'reward_min' => $rewardMin,
             'reward_max' => $rewardMax,
             'reward_currency' => $rewardCurrency,
-            'star_systems' => $this->deriveStarSystems($payload),
+            'star_systems' => $this->deriveStarSystems($systemUuids),
             'reputation_scopes' => $this->deriveReputationScopes($payload),
             'has_combat' => $hasCombat,
             'has_defend_objective' => $hasDefendObjective,
@@ -361,8 +292,8 @@ class ImportMissionData implements ShouldQueue
             ]),
             'max_players_per_instance' => is_numeric($payload['MaxPlayersPerInstance'] ?? null) ? (int) $payload['MaxPlayersPerInstance'] : null,
             'reputation_amount' => $this->extractFirstReputationAmount($payload),
-            'data' => $payload,
             'mission_key' => $this->computeMissionKey($payload),
+            'data' => $payload,
         ]);
     }
 
@@ -385,47 +316,45 @@ class ImportMissionData implements ShouldQueue
         return array_values(array_unique($scopes));
     }
 
-    private function deriveStarSystems(array $payload): array
+    /** @return array{array<string, true>, array<string, string|null>} */
+    private function locationReferences(array $payload): array
     {
-        $locationUuids = [];
+        $systemUuids = $purposeMap = [];
+        foreach (['LocationPools', 'AvailabilityLocations'] as $section) {
+            $availability = $section === 'AvailabilityLocations';
+            foreach ($payload[$section] ?? [] as $pool) {
+                if (! is_array($pool)) {
+                    continue;
+                }
 
-        foreach ($payload['LocationPools'] ?? [] as $pool) {
-            if (! is_array($pool)) {
-                continue;
-            }
+                $purpose = $availability ? 'availability' : $this->trimOrNull($pool['Purpose'] ?? null);
+                foreach ($pool['ResolvedLocations'] ?? [] as $location) {
+                    if (! is_array($location) || ! is_string($location['UUID'] ?? null)) {
+                        continue;
+                    }
 
-            foreach ($pool['ResolvedLocations'] ?? [] as $location) {
-                if (is_array($location) && is_string($location['UUID'] ?? null)) {
-                    $locationUuids[] = $location['UUID'];
+                    $sourceUuid = $location['UUID'];
+                    $systemUuids[$sourceUuid] = true;
+                    $pivotUuid = trim($sourceUuid);
+                    if ($pivotUuid !== '') {
+                        if ($availability) {
+                            $purposeMap[$pivotUuid] ??= $purpose;
+                        } else {
+                            $purposeMap[$pivotUuid] = $purpose;
+                        }
+                    }
                 }
             }
         }
 
-        foreach ($payload['AvailabilityLocations'] ?? [] as $availabilityLocation) {
-            if (! is_array($availabilityLocation)) {
-                continue;
-            }
+        return [$systemUuids, $purposeMap];
+    }
 
-            foreach ($availabilityLocation['ResolvedLocations'] ?? [] as $location) {
-                if (is_array($location) && is_string($location['UUID'] ?? null)) {
-                    $locationUuids[] = $location['UUID'];
-                }
-            }
-        }
-
-        $locationUuids = array_values(array_unique($locationUuids));
-
-        if ($locationUuids === []) {
-            return [];
-        }
-
+    private function deriveStarSystems(array $systemUuids): array
+    {
         $systems = [];
-        foreach ($locationUuids as $uuid) {
-            $locationId = $this->starmapLocationLookup()[$uuid] ?? null;
-            if ($locationId === null) {
-                continue;
-            }
-            $system = $this->systemLookup()[$locationId] ?? null;
+        foreach ($systemUuids as $uuid => $_) {
+            $system = $this->locations[$uuid]->system ?? null;
             if ($system !== null) {
                 $systems[] = str_replace(' System', '', $system);
             }
@@ -434,49 +363,11 @@ class ImportMissionData implements ShouldQueue
         return array_values(array_unique($systems));
     }
 
-    private function syncStarmapLocations(MissionData $missionData, array $payload): void
+    private function locationPivots(array $purposeMap): array
     {
         $syncData = [];
-        $purposeMap = [];
-
-        foreach ($payload['LocationPools'] ?? [] as $pool) {
-            if (! is_array($pool)) {
-                continue;
-            }
-
-            $purpose = $this->trimOrNull($pool['Purpose'] ?? null);
-
-            foreach ($pool['ResolvedLocations'] ?? [] as $location) {
-                $uuid = $this->trimOrNull($location['UUID'] ?? null);
-
-                if ($uuid !== null) {
-                    $purposeMap[$uuid] = $purpose;
-                }
-            }
-        }
-
-        foreach ($payload['AvailabilityLocations'] ?? [] as $availabilityLocation) {
-            if (! is_array($availabilityLocation)) {
-                continue;
-            }
-
-            foreach ($availabilityLocation['ResolvedLocations'] ?? [] as $location) {
-                $uuid = $this->trimOrNull($location['UUID'] ?? null);
-
-                if ($uuid !== null) {
-                    $purposeMap[$uuid] = $purposeMap[$uuid] ?? 'availability';
-                }
-            }
-        }
-
         foreach ($purposeMap as $uuid => $purpose) {
-            $locationId = $this->starmapLocationLookup()[$uuid] ?? null;
-
-            if ($locationId === null) {
-                continue;
-            }
-
-            $locationDataId = $this->starmapLocationDataLookup()[$locationId] ?? null;
+            $locationDataId = $this->locations[$uuid]->id ?? null;
 
             if ($locationDataId === null) {
                 continue;
@@ -485,7 +376,7 @@ class ImportMissionData implements ShouldQueue
             $syncData[$locationDataId] = ['purpose' => $purpose];
         }
 
-        $missionData->starmapLocations()->sync($syncData);
+        return $syncData;
     }
 
     private function computeMissionKey(array $payload): ?string
@@ -522,6 +413,15 @@ class ImportMissionData implements ShouldQueue
 
     private function syncBlueprints(MissionData $missionData, array $payload): void
     {
+        $pivots = $this->blueprintPivots($this->blueprintEntries($payload, $missionData->mission_key));
+        $missionData->blueprints()->detach();
+        foreach ($pivots as $pivot) {
+            $missionData->blueprints()->attach($pivot['blueprint_data_id'], Arr::except($pivot, 'blueprint_data_id'));
+        }
+    }
+
+    private function blueprintEntries(array $payload, ?string $missionKey): array
+    {
         $blueprintPayloads = $payload['Blueprints'] ?? null;
 
         if ($blueprintPayloads === null && isset($payload['Blueprint']) && is_array($payload['Blueprint'])) {
@@ -529,13 +429,10 @@ class ImportMissionData implements ShouldQueue
         }
 
         if (! is_array($blueprintPayloads) || $blueprintPayloads === []) {
-            $missionData->blueprints()->sync([]);
-
-            return;
+            return [];
         }
 
-        $pivots = [];
-
+        $entries = [];
         foreach ($blueprintPayloads as $poolIndex => $pool) {
             if (! is_array($pool)) {
                 continue;
@@ -546,7 +443,7 @@ class ImportMissionData implements ShouldQueue
             if ($poolUuid === null) {
                 Log::warning('Skipping mission blueprint pool without a pool UUID.', [
                     'mission_uuid' => trim($payload['UUID']),
-                    'mission_key' => $missionData->mission_key,
+                    'mission_key' => $missionKey,
                     'pool_index' => $poolIndex,
                 ]);
 
@@ -581,37 +478,42 @@ class ImportMissionData implements ShouldQueue
                 }
 
                 $itemUuid = $this->trimOrNull($content['ItemUUID'] ?? null);
-                $itemId = $this->resolveItemId($itemUuid);
-                $itemDataId = $this->resolveItemDataId($itemId);
-
-                if ($itemDataId === null) {
-                    continue;
+                if ($itemUuid !== null) {
+                    $entries[] = [
+                        'blueprint_data_id' => $blueprintDataId,
+                        'pool_uuid' => $poolUuid,
+                        'item_uuid' => $itemUuid,
+                        'chance' => $poolChance,
+                    ];
                 }
-
-                $pivots[$blueprintDataId.':'.$itemDataId.':'.$poolUuid] = [
-                    'blueprint_data_id' => $blueprintDataId,
-                    'pool_uuid' => $poolUuid,
-                    'item_data_id' => $itemDataId,
-                    'chance' => $poolChance,
-                ];
             }
         }
 
-        $missionData->blueprints()->detach();
-
-        foreach ($pivots as $pivot) {
-            $missionData->blueprints()->attach($pivot['blueprint_data_id'], Arr::except($pivot, 'blueprint_data_id'));
-        }
+        return $entries;
     }
 
-    private function syncCommodities(MissionData $missionData, array $payload): void
+    private function blueprintPivots(array $entries): array
+    {
+        $pivots = [];
+        foreach ($entries as $entry) {
+            $itemId = $this->resolveItemDataId($entry['item_uuid']);
+            if ($itemId === null) {
+                continue;
+            }
+
+            unset($entry['item_uuid']);
+            $pivots[$entry['blueprint_data_id'].':'.$itemId.':'.$entry['pool_uuid']] = $entry + ['item_data_id' => $itemId];
+        }
+
+        return array_values($pivots);
+    }
+
+    private function commodityIds(array $payload): array
     {
         $haulingOrders = $payload['HaulingOrders'] ?? null;
 
         if (! is_array($haulingOrders)) {
-            $missionData->commodities()->sync([]);
-
-            return;
+            return [];
         }
 
         $commodityUuids = [];
@@ -656,12 +558,6 @@ class ImportMissionData implements ShouldQueue
 
         $commodityUuids = array_values(array_unique($commodityUuids));
 
-        if ($commodityUuids === []) {
-            $missionData->commodities()->sync([]);
-
-            return;
-        }
-
         $commodityIds = [];
         foreach ($commodityUuids as $uuid) {
             $id = $this->commodityLookup()[$uuid] ?? null;
@@ -670,17 +566,16 @@ class ImportMissionData implements ShouldQueue
             }
         }
 
-        $missionData->commodities()->sync($commodityIds);
+        return $commodityIds;
     }
 
-    private function syncItems(MissionData $missionData, array $payload): void
+    /** @return list<string> */
+    private function haulingItemUuids(array $payload): array
     {
         $haulingOrders = $payload['HaulingOrders'] ?? null;
 
         if (! is_array($haulingOrders)) {
-            $missionData->items()->sync([]);
-
-            return;
+            return [];
         }
 
         $itemUuids = [];
@@ -739,94 +634,102 @@ class ImportMissionData implements ShouldQueue
             }
         }
 
-        $itemUuids = array_values(array_unique($itemUuids));
+        return array_values(array_unique($itemUuids));
+    }
 
-        if ($itemUuids === []) {
-            $missionData->items()->sync([]);
-
-            return;
-        }
-
+    private function haulingItemIds(array $uuids): array
+    {
         $itemDataIds = [];
-        foreach ($itemUuids as $uuid) {
-            $itemDataId = $this->resolveItemDataId($this->resolveItemId($uuid));
+        foreach ($uuids as $uuid) {
+            $itemDataId = $this->resolveItemDataId($uuid);
             if ($itemDataId !== null) {
                 $itemDataIds[] = $itemDataId;
             }
         }
 
-        $missionData->items()->sync($itemDataIds);
+        return $itemDataIds;
     }
 
     private function syncRewardItems(MissionData $missionData, array $payload): void
     {
-        DB::transaction(function () use ($missionData, $payload): void {
-            // Grouped format: RewardItems = [{ Weight?, AwardOnlyToMissionOwner?, Items: [...] }]
-            $groups = $payload['RewardItems'] ?? null;
+        $missionData->rewardGroups()->delete();
+        foreach ($this->resolveRewardGroups($this->rewardGroupEntries($payload)) as $group) {
+            /** @var MissionRewardGroup $rewardGroup */
+            $rewardGroup = $missionData->rewardGroups()->create($group['attributes']);
+            $rewardGroup->items()->createMany($group['items']);
+        }
+    }
 
-            $missionData->rewardGroups()->delete();
+    private function rewardGroupEntries(array $payload): array
+    {
+        $groups = $payload['RewardItems'] ?? null;
+        if (! is_array($groups)) {
+            return [];
+        }
 
-            if (! is_array($groups)) {
-                return;
+        $result = [];
+        foreach (array_values($groups) as $index => $group) {
+            if (! is_array($group) || ! is_array($group['Items'] ?? null)) {
+                continue;
             }
 
-            foreach (array_values($groups) as $index => $group) {
-                if (! is_array($group) || ! is_array($group['Items'] ?? null)) {
+            $itemRows = [];
+            foreach ($group['Items'] as $item) {
+                if (! is_array($item)) {
                     continue;
                 }
 
-                $itemRows = [];
-
-                foreach ($group['Items'] as $item) {
-                    if (! is_array($item)) {
-                        continue;
-                    }
-
-                    $uuid = $this->trimOrNull($item['UUID'] ?? null);
-
-                    if ($uuid === null) {
-                        continue;
-                    }
-
-                    $itemId = $this->resolveItemId($uuid);
-
-                    if ($itemId === null) {
-                        continue;
-                    }
-
-                    $itemDataId = $this->resolveItemDataId($itemId);
-
-                    if ($itemDataId === null) {
-                        continue;
-                    }
-
-                    $amount = $item['Amount'] ?? null;
-                    $sendToHome = $item['SendToHome'] ?? null;
-
-                    $itemRows[] = [
-                        'item_data_id' => $itemDataId,
-                        'amount' => is_numeric($amount) ? (int) $amount : null,
-                        'send_to_home' => $sendToHome !== null ? filter_var($sendToHome, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null,
-                    ];
-                }
-
-                if ($itemRows === []) {
+                $itemUuid = $this->trimOrNull($item['UUID'] ?? null);
+                if ($itemUuid === null) {
                     continue;
                 }
 
-                $weight = $group['Weight'] ?? null;
-                $awardOwner = $group['AwardOnlyToMissionOwner'] ?? null;
+                $amount = $item['Amount'] ?? null;
+                $sendToHome = $item['SendToHome'] ?? null;
+                $itemRows[] = [
+                    'item_uuid' => $itemUuid,
+                    'amount' => is_numeric($amount) ? (int) $amount : null,
+                    'send_to_home' => $sendToHome !== null ? filter_var($sendToHome, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null,
+                ];
+            }
 
-                /** @var MissionRewardGroup $rewardGroup */
-                $rewardGroup = $missionData->rewardGroups()->create([
+            if ($itemRows === []) {
+                continue;
+            }
+
+            $weight = $group['Weight'] ?? null;
+            $awardOwner = $group['AwardOnlyToMissionOwner'] ?? null;
+            $result[] = [
+                'attributes' => [
                     'group_index' => $index,
                     'weight' => is_numeric($weight) ? (float) $weight : null,
                     'award_only_to_mission_owner' => $awardOwner !== null ? filter_var($awardOwner, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) : null,
-                ]);
+                ],
+                'items' => $itemRows,
+            ];
+        }
 
-                $rewardGroup->items()->createMany($itemRows);
+        return $result;
+    }
+
+    private function resolveRewardGroups(array $groups): array
+    {
+        $result = [];
+        foreach ($groups as $group) {
+            $items = [];
+            foreach ($group['items'] as $item) {
+                $id = $this->resolveItemDataId($item['item_uuid']);
+                if ($id !== null) {
+                    unset($item['item_uuid']);
+                    $items[] = $item + ['item_data_id' => $id];
+                }
             }
-        });
+            if ($items !== []) {
+                $result[] = ['attributes' => $group['attributes'], 'items' => $items];
+            }
+        }
+
+        return $result;
     }
 
     private function extractFirstReputationAmount(array $payload): ?int
@@ -857,26 +760,25 @@ class ImportMissionData implements ShouldQueue
         return $value === '' ? null : $value;
     }
 
-    private function syncTranslations(Mission $mission, array $payload): void
+    private function applyMissionTranslations(Mission $mission, array $payload): bool
     {
         $key = $this->trimOrNull(Arr::get($payload, 'description_key'));
         $english = $this->trimOrNull(Arr::get($payload, 'DisplayDescription'))
             ?? $this->trimOrNull(Arr::get($payload, 'Description'));
-        if ($this->applyDescriptionTranslations($mission, $english, $key)) {
-            $mission->save();
-        }
+
+        return $this->applyDescriptionTranslations($mission, $english, $key);
     }
 
     private function assignSlug(Mission $mission, array $payload): void
     {
+        app(SlugService::class)->assignUniqueSlug($mission, $this->slugName($payload), $mission->uuid);
+    }
+
+    private function slugName(array $payload): string
+    {
         $title = $this->trimOrNull(Arr::get($payload, 'Title'));
         $debugName = $this->trimOrNull(Arr::get($payload, 'DebugName'));
-        $formatted = FormatMissionText::format($title, $debugName);
 
-        app(SlugService::class)->assignUniqueSlug(
-            $mission,
-            $formatted ?? '',
-            $mission->uuid,
-        );
+        return FormatMissionText::format($title, $debugName) ?? '';
     }
 }
