@@ -21,6 +21,7 @@ use App\Http\Resources\Game\Concerns\ResolvesGameVersion;
 use App\Http\Resources\Game\Item\ItemResource;
 use App\Models\Game\Item;
 use App\Models\Game\ItemData;
+use App\Models\Game\ItemDescriptionData;
 use App\Support\Filters\FilterCache;
 use App\Support\Filters\ItemFilterLabel;
 use App\Support\QueryLike;
@@ -386,8 +387,6 @@ class ItemController extends Controller
         $versionCode = $this->gameVersionCode();
         $category = $request->route()->defaults['category'] ?? 'items';
 
-        $withRelations = ['item', 'gameVersion', 'manufacturer', 'descriptionData'];
-
         return QueryBuilder::for(ItemData::class, $request)
             ->forRequestedOrDefaultVersion($versionCode)
             ->forCategory($category)
@@ -423,7 +422,33 @@ class ItemController extends Controller
             ))
             ->defaultSort('name')
             ->allowedIncludes(...$this->allowedIncludes())
-            ->with($withRelations);
+            ->with([
+                'item' => fn ($query) => $query->select($this->fullItemColumns()),
+                'gameVersion',
+                'manufacturer' => fn ($query) => $query->select($this->manufacturerColumns()),
+            ]);
+    }
+
+    /** @param Collection<int, ItemData> $items */
+    private function loadListRelations(Collection $items): void
+    {
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        ItemData::loadCraftingBlueprints($items->filter(static fn (ItemData $item): bool => $item->is_craftable));
+
+        $descriptions = ItemDescriptionData::query()
+            ->whereIn('item_id', $items->pluck('item_id')->unique()->values()->all())
+            ->orderBy('name')
+            ->toBase()
+            ->get(['item_id', 'name', 'value'])
+            ->groupBy('item_id');
+
+        $empty = collect();
+        foreach ($items as $item) {
+            $item->setRelation('descriptionData', $descriptions->get($item->item_id, $empty));
+        }
     }
 
     /**
@@ -819,7 +844,7 @@ class ItemController extends Controller
 
         $items = $query->jsonPaginate(null, null, $this->cachedPaginationCount($request, $query));
 
-        ItemData::loadCraftingBlueprints($items->getCollection());
+        $this->loadListRelations($items->getCollection());
 
         ItemResource::preloadLocationData(
             $items->getCollection()
@@ -1173,7 +1198,7 @@ class ItemController extends Controller
 
         $items = $query->jsonPaginate();
 
-        ItemData::loadCraftingBlueprints($items->getCollection());
+        $this->loadListRelations($items->getCollection());
 
         return $this->deprecatedSearchResponse(ItemResource::collection($items));
     }
