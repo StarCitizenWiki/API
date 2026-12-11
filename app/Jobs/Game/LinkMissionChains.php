@@ -52,6 +52,7 @@ class LinkMissionChains implements ShouldQueue
 
         MissionData::query()
             ->where('game_version_id', $this->gameVersionId)
+            ->select(['id', 'data'])
             ->chunkById(500, function (Collection $missionDataRecords) use ($uuidToDataId, &$prerequisiteGroupRows, &$prerequisiteGroupMissionRows, &$prerequisiteGroupTagRows, &$unlockGroupRows, &$unlockGroupMissionRows): void {
                 foreach ($missionDataRecords as $missionData) {
                     $data = $missionData->data;

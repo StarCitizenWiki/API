@@ -6,11 +6,14 @@ namespace App\Console\Commands\Game;
 
 use App\Jobs\Game\ImportMissionData;
 use App\Jobs\Game\LinkMissionChains;
+use App\Models\Game\BlueprintData;
 use App\Models\Game\StarmapLocationData;
 use App\Traits\PromptsForGameVersion;
 use Illuminate\Bus\Batch;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -45,13 +48,12 @@ class ImportMissions extends Command implements PromptsForMissingInput
             return self::SUCCESS;
         }
 
-        $this->info(sprintf('Dispatching %d mission import jobs for version %s...', $missionFiles->count(), $gameVersion->code));
-
         $versionId = $gameVersion->id;
+        $versionCode = $gameVersion->code;
         $diskName = $gameVersion->getStorageDiskName();
 
         $jobs = $missionFiles->map(
-            static fn (string $path): ImportMissionData => new ImportMissionData($versionId, $path, $diskName)
+            static fn (string $path): ImportMissionData => new ImportMissionData($versionId, $path, $diskName),
         )->all();
 
         Bus::batch($jobs)
@@ -59,50 +61,26 @@ class ImportMissions extends Command implements PromptsForMissingInput
                 LinkMissionChains::dispatchSync($versionId);
             })
             ->then(static function () use ($versionId): void {
-                StarmapLocationData::where('game_version_id', $versionId)
-                    ->withCount('missions')
-                    ->chunk(200, static function ($locations): void {
-                        foreach ($locations as $location) {
-                            $location->forceFill(['mission_count' => $location->missions_count])->save();
-                        }
-                    });
-
-                StarmapLocationData::where('game_version_id', $versionId)
-                    ->where('mission_count', '>', 0)
-                    ->whereDoesntHave('missions')
-                    ->update(['mission_count' => 0]);
+                self::syncCounts(
+                    StarmapLocationData::query()->where('game_version_id', $versionId)
+                        ->select(['id', 'mission_count'])->withCount('missions'),
+                    'mission_count',
+                );
             })
             ->then(static function () use ($versionId): void {
-                DB::statement('
-                    UPDATE game_blueprint_data bd
-                    SET unlocking_missions_count = aggregated.cnt
-                    FROM (
-                        SELECT blueprint_data_id, COUNT(*) AS cnt
-                        FROM game_mission_data_blueprint mdb
-                        INNER JOIN game_mission_data md ON mdb.mission_data_id = md.id
-                        WHERE md.game_version_id = ?
-                        GROUP BY blueprint_data_id
-                    ) aggregated
-                    WHERE bd.id = aggregated.blueprint_data_id
-                      AND bd.game_version_id = ?
-                ', [$versionId, $versionId]);
-
-                DB::statement('
-                    UPDATE game_blueprint_data
-                    SET unlocking_missions_count = 0
-                    WHERE game_version_id = ?
-                      AND unlocking_missions_count != 0
-                      AND id NOT IN (
-                        SELECT DISTINCT blueprint_data_id FROM game_mission_data_blueprint mdb
-                        INNER JOIN game_mission_data md ON mdb.mission_data_id = md.id
-                        WHERE md.game_version_id = ?
-                      )
-                ', [$versionId, $versionId]);
+                BlueprintData::withoutTimestamps(static function () use ($versionId): void {
+                    self::syncCounts(
+                        BlueprintData::query()->where('game_version_id', $versionId)
+                            ->select(['id', 'unlocking_missions_count'])
+                            ->withCount(['missions' => static fn ($query) => $query->where('game_mission_data.game_version_id', $versionId)]),
+                        'unlocking_missions_count',
+                    );
+                });
             })
-            ->catch(static function (Batch $batch, Throwable $exception) use ($gameVersion): void {
+            ->catch(static function (Batch $batch, Throwable $exception) use ($versionCode): void {
                 Log::error('Failed mission import batch; linking and counters skipped.', [
                     'batch_id' => $batch->id,
-                    'game_version' => $gameVersion->code,
+                    'game_version' => $versionCode,
                     'exception' => $exception,
                 ]);
             })
@@ -110,10 +88,30 @@ class ImportMissions extends Command implements PromptsForMissingInput
 
         $this->info(sprintf(
             'Dispatched batch with %d jobs for version %s.',
-            $missionFiles->count(),
-            $gameVersion->code
+            count($jobs),
+            $versionCode,
         ));
 
         return self::SUCCESS;
+    }
+
+    private static function syncCounts(Builder $rows, string $column): void
+    {
+        $model = $rows->getModel();
+        DB::transaction(static function () use ($rows, $column, $model): void {
+            $rows->chunkById(1000, static function (Collection $page) use ($column, $model): void {
+                $changed = [];
+                foreach ($page as $row) {
+                    $count = (int) $row->missions_count;
+                    if ($count !== $row->$column) {
+                        $changed[$count][] = $row->id;
+                    }
+                }
+
+                foreach ($changed as $count => $ids) {
+                    $model->newQuery()->whereKey($ids)->update([$column => $count]);
+                }
+            });
+        });
     }
 }

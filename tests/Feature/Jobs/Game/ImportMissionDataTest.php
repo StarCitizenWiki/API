@@ -84,6 +84,35 @@ it('runs the import writes inside a transaction', function (): void {
     }
 });
 
+it('does not import a mission when its batch is cancelled', function (): void {
+    $payload = missionPayload();
+    Storage::disk('scunpacked')->put('contracts/contract.json', json_encode($payload, JSON_THROW_ON_ERROR));
+    [$job] = (new ImportMissionData($this->version->id, 'contracts/contract.json'))->withFakeBatch(cancelledAt: now()->toImmutable());
+
+    $job->handle();
+
+    expect(Mission::query()->where('uuid', $payload['UUID'])->exists())->toBeFalse();
+});
+
+it('clears hauling links and reward groups on reimport', function (): void {
+    $item = createMissionRewardItem(fake()->uuid(), 'Hauling reward', $this->version);
+    $payload = missionPayload();
+    $payload['HaulingOrders'] = [['Kind' => 'MissionItem', 'UUID' => $item->uuid]];
+    $payload['RewardItems'] = [['Items' => [['UUID' => $item->uuid, 'Amount' => 2]]]];
+
+    dispatchMissionImport($this->version->id, $payload);
+
+    $data = MissionData::query()->where('game_version_id', $this->version->id)->sole();
+    expect($data->items()->sole()->item_id)->toBe($item->id)
+        ->and($data->rewardGroups()->sole()->items()->sole()->amount)->toBe(2);
+
+    unset($payload['HaulingOrders'], $payload['RewardItems']);
+    dispatchMissionImport($this->version->id, $payload);
+
+    expect($data->items()->exists())->toBeFalse()
+        ->and($data->rewardGroups()->exists())->toBeFalse();
+});
+
 it('creates mission data on first import', function (): void {
     $payload = missionPayload();
 
@@ -392,6 +421,40 @@ describe('cross-version lookup isolation', function (): void {
     });
 });
 
+it('writes location links together and changes the purpose on reimport', function (): void {
+    $a = StarmapLocation::factory()->create();
+    $b = StarmapLocation::factory()->create();
+    foreach ([$a, $b] as $location) {
+        StarmapLocationData::factory()->create([
+            'starmap_location_id' => $location->id,
+            'game_version_id' => $this->version->id,
+            'system' => 'Stanton System',
+        ]);
+    }
+
+    $payload = missionPayload();
+    $payload['LocationPools'] = [
+        ['Purpose' => 'origin', 'ResolvedLocations' => [['UUID' => $a->uuid]]],
+        ['Purpose' => 'target', 'ResolvedLocations' => [['UUID' => $b->uuid]]],
+    ];
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        dispatchMissionImport($this->version->id, $payload);
+        $inserts = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with($query['query'], 'insert into "game_mission_data_starmap_location"'));
+    } finally {
+        DB::disableQueryLog();
+    }
+    expect($inserts)->toHaveCount(1);
+
+    unset($payload['LocationPools'][0]);
+    $payload['LocationPools'][1]['Purpose'] = null;
+    dispatchMissionImport($this->version->id, $payload);
+    $linked = MissionData::query()->sole()->starmapLocations()->get()->sole();
+    expect($linked->starmap_location_id)->toBe($b->id)
+        ->and($linked->pivot->purpose)->toBeNull();
+});
+
 it('keeps the previous reward groups when reward replacement fails mid-chain', function (): void {
     $first = createMissionRewardItem('20202020-2020-2020-2020-202020202020', 'First Reward', $this->version);
     $second = createMissionRewardItem('21212121-2121-2121-2121-212121212121', 'Second Reward', $this->version);
@@ -473,45 +536,28 @@ function missionPayload(bool $blueprints = false): array
     return $payload;
 }
 
-it('caches missing item UUIDs within a mission import', function (): void {
-    $item = createMissionRewardItem('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Known Item', $this->version);
-    $job = new ImportMissionData($this->version->id, 'unused');
-    $lookup = new ReflectionProperty(ImportMissionData::class, 'itemLookup');
-    $lookup->setValue(null, null);
-    $resolve = new ReflectionMethod(ImportMissionData::class, 'resolveItemId');
-    expect($resolve->invoke($job, $item->uuid))->toBe($item->id);
+it('queries a missing reward by UUID only once per mission', function (bool $identityOnly): void {
+    $known = createMissionRewardItem(fake()->uuid(), 'MedPen', $this->version);
+    $missing = fake()->uuid();
+    if ($identityOnly) {
+        Item::factory()->create(['uuid' => $missing]);
+    }
+    $payload = missionPayload();
+    $payload['RewardItems'] = [['Items' => [
+        ['UUID' => $missing], ['UUID' => $known->uuid], ['UUID' => $missing], ['UUID' => 'invalid'],
+    ]]];
 
     DB::flushQueryLog();
     DB::enableQueryLog();
     try {
-        expect($resolve->invoke($job, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'))->toBeNull()
-            ->and($resolve->invoke($job, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'))->toBeNull();
-        $queries = DB::getQueryLog();
+        dispatchMissionImport($this->version->id, $payload);
+        $reads = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with($query['query'], 'select')
+            && in_array($missing, $query['bindings'], true));
     } finally {
         DB::disableQueryLog();
     }
 
-    expect($queries)->toHaveCount(1)
-        ->and($resolve->invoke($job, $item->uuid))->toBe($item->id);
-});
-
-it('caches missing item data within a mission import', function (): void {
-    $item = createMissionRewardItem('cccccccc-cccc-cccc-cccc-cccccccccccc', 'Known Data', $this->version);
-    $itemData = ItemData::query()->where('item_id', $item->id)->firstOrFail();
-    $job = new ImportMissionData($this->version->id, 'unused');
-    $resolve = new ReflectionMethod(ImportMissionData::class, 'resolveItemDataId');
-    expect($resolve->invoke($job, $item->id))->toBe($itemData->id);
-
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    try {
-        expect($resolve->invoke($job, -1))->toBeNull()
-            ->and($resolve->invoke($job, -1))->toBeNull();
-        $queries = DB::getQueryLog();
-    } finally {
-        DB::disableQueryLog();
-    }
-
-    expect($queries)->toHaveCount(1)
-        ->and($resolve->invoke($job, $item->id))->toBe($itemData->id);
-});
+    expect($reads)->toHaveCount(1)
+        ->and(MissionRewardGroup::query()->sole()->items()->pluck('item_data_id')->all())
+        ->toBe([ItemData::query()->where('item_id', $known->id)->value('id')]);
+})->with(['unknown identity' => false, 'missing version' => true]);
