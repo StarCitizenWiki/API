@@ -74,6 +74,43 @@ class SlugService
 
     /**
      * @param  class-string<Model>  $modelClass
+     * @param  array<int, array{base: string, fallback: string}>  $claims
+     * @return array<int, string>|null
+     */
+    public function planClaimsInOrder(string $modelClass, array $claims): ?array
+    {
+        if ($claims === []) {
+            return [];
+        }
+
+        $candidates = [];
+        foreach ($claims as $id => ['base' => $base, 'fallback' => $fallback]) {
+            $candidates[$id] = [$base];
+            for ($suffix = 2; $suffix <= self::MAX_RETRIES + 1; $suffix++) {
+                $candidates[$id][] = $base.'-'.$suffix;
+            }
+            $candidates[$id][] = $fallback;
+        }
+
+        $possibleSlugs = array_unique(array_merge(...array_values($candidates)));
+        $taken = array_fill_keys($modelClass::query()->whereIn('slug', $possibleSlugs)->pluck('slug')->all(), true);
+
+        $planned = [];
+        foreach ($candidates as $id => $slugs) {
+            $slug = array_find($slugs, static fn (string $slug): bool => ! isset($taken[$slug]));
+            if ($slug === null) {
+                return null;
+            }
+
+            $planned[$id] = $slug;
+            $taken[$slug] = true;
+        }
+
+        return $planned;
+    }
+
+    /**
+     * @param  class-string<Model>  $modelClass
      * @param  list<string>  $localMap  Slugs already claimed in this batch (passed by reference)
      * @param  array<string, list<string>>  $ignoredValuesByColumn  Existing rows to ignore while checking database conflicts
      */

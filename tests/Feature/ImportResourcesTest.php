@@ -8,7 +8,9 @@ use App\Models\Game\GameVersion;
 use App\Models\Game\Resource\Resource;
 use App\Models\Game\Resource\ResourceData;
 use Illuminate\Console\Command;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Storage;
 
 it('fails when the game version does not exist', function (): void {
@@ -23,6 +25,20 @@ it('fails when the resources file is missing', function (): void {
     $this->artisan('game:import-resources', ['version' => '4.0.0-LIVE'])
         ->assertExitCode(Command::FAILURE)
         ->expectsOutput('resources/resources.json not found in scunpacked storage.');
+});
+
+it('retains the resources written before the first failed resource', function (): void {
+    Storage::fake('scunpacked');
+    $version = GameVersion::factory()->create();
+    $payloads = [];
+    foreach (['First', str_repeat('x', 256), 'Last'] as $name) {
+        $payloads[] = ['UUID' => fake()->uuid(), 'Key' => 'RES_KEY', 'Name' => $name, 'Kind' => 'mineable'];
+    }
+    Storage::disk('scunpacked')->put('resources/resources.json', json_encode($payloads, JSON_THROW_ON_ERROR));
+
+    expect(fn () => Artisan::call('game:import-resources', ['version' => $version->code]))->toThrow(QueryException::class)
+        ->and(ResourceData::query()->where('game_version_id', $version->id)->pluck('name')->all())->toBe(['First'])
+        ->and(Resource::query()->where('uuid', $payloads[2]['UUID'])->exists())->toBeFalse();
 });
 
 it('imports mineable resources with composition commodity links', function (): void {

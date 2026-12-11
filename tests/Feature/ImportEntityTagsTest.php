@@ -212,6 +212,24 @@ it('links parent tags even when a child precedes its parent in the file', functi
         ->and(EntityTag::where('uuid', $parent)->value('parent_uuid'))->toBeNull();
 });
 
+it('keeps links to existing parents and clears links removed by the import', function (): void {
+    Storage::fake('scunpacked');
+    $parent = EntityTag::factory()->create();
+    $child = fake()->uuid();
+    $disk = Storage::disk('scunpacked');
+    $disk->put('tags.json', json_encode([$child => ['name' => 'Child', 'parent_uuid' => $parent->uuid]], JSON_THROW_ON_ERROR));
+
+    $this->artisan('game:import-tags')->assertSuccessful();
+    $tag = EntityTag::query()->where('uuid', $child)->sole();
+    expect($tag->parent_uuid)->toBe($parent->uuid);
+
+    $disk->put('tags.json', json_encode([$child => 'Child'], JSON_THROW_ON_ERROR));
+    $this->artisan('game:import-tags')->assertSuccessful();
+
+    expect($tag->refresh()->parent_uuid)->toBeNull()
+        ->and(EntityTag::query()->whereKey($parent->id)->exists())->toBeTrue();
+});
+
 it('leaves parent_uuid null when the referenced parent is not in the file', function (): void {
     Storage::fake('scunpacked');
 
