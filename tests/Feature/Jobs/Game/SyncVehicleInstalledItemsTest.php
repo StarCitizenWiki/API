@@ -30,6 +30,23 @@ it('repairs an early vehicle import after its items arrive without touching othe
         ->and($vehicle->installedItems()->where('game_item_data.id', $otherItem->id)->exists())->toBeFalse();
 });
 
+it('sets distinct installed items for multiple vehicles and removes stale links', function (): void {
+    $version = GameVersion::factory()->create();
+    $item = Item::factory()->create();
+    $installed = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id]);
+    $withLoadout = VehicleData::factory()->create([
+        'game_version_id' => $version->id,
+        'data' => ['Loadout' => [['UUID' => $item->uuid], ['Loadout' => [['UUID' => $item->uuid]]]]],
+    ]);
+    $withoutLoadout = VehicleData::factory()->create(['game_version_id' => $version->id, 'data' => []]);
+    $withoutLoadout->installedItems()->attach($installed->id);
+
+    (new SyncVehicleInstalledItems($version->id))->handle();
+
+    expect($withLoadout->installedItems()->pluck('game_item_data.id')->all())->toBe([$installed->id])
+        ->and($withoutLoadout->installedItems()->count())->toBe(0);
+});
+
 it('keeps immediate standalone sync and clears stale pivots on reimport', function (): void {
     Storage::fake('scunpacked');
     $version = GameVersion::factory()->create();

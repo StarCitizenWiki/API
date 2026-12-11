@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Jobs\Game\ImportVehicleData;
+use App\Models\Game\GameLabel;
 use App\Models\Game\GameVersion;
 use App\Models\Game\Item;
 use App\Models\Game\ItemData;
@@ -42,6 +43,32 @@ it('does not create vehicle data when its batch is cancelled', function (): void
     $job->handle();
 
     expect(VehicleData::query()->count())->toBe(0);
+});
+
+it('loads the description label once for a vehicle in a batch', function (): void {
+    config(['translations.locales' => ['de', 'fr']]);
+    GameLabel::factory()->create(['key' => 'batched_ship', 'translation' => ['de' => 'Schiff', 'fr' => 'Vaisseau']]);
+    $payload = vehiclePayload($this->manufacturer->uuid);
+    $payload['UUID'] = fake()->uuid();
+    $payload['DescriptionKey'] = '@batched_ship';
+    $payload['DescriptionText'] = 'Ship';
+    Storage::disk('scunpacked')->put('ships/test.json', json_encode($payload, JSON_THROW_ON_ERROR));
+    [$job] = (new ImportVehicleData($this->version->id, 'ships/test.json'))->withFakeBatch();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $job->handle();
+        $reads = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_contains($query['query'], 'from "game_labels"'));
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    $vehicle = Vehicle::query()->where('uuid', $payload['UUID'])->sole();
+    expect($reads)->toHaveCount(1)
+        ->and($vehicle->getTranslation('translation', 'en', false))->toBe('Ship')
+        ->and($vehicle->getTranslation('translation', 'de', false))->toBe('Schiff')
+        ->and($vehicle->getTranslation('translation', 'fr', false))->toBe('Vaisseau');
 });
 
 it('runs the import writes inside a transaction', function (): void {

@@ -10,6 +10,7 @@ use App\Models\Game\VehicleData;
 use App\Services\Game\SlugService;
 use App\Services\Game\VehicleMatchingService;
 use App\Services\ItemRelevanceChecker;
+use App\Services\Parser\SC\Labels;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -46,7 +47,8 @@ class ImportVehicleData implements ShouldQueue
      */
     public function handle(): void
     {
-        if ($this->batch()?->cancelled()) {
+        $batch = $this->batch();
+        if ($batch?->cancelled()) {
             return;
         }
 
@@ -59,7 +61,7 @@ class ImportVehicleData implements ShouldQueue
         }
 
         try {
-            DB::transaction(function () use ($payload): void {
+            DB::transaction(function () use ($payload, $batch): void {
                 $vehicle = self::$vehicleCache[$payload['UUID']] ??= Vehicle::query()->firstOrCreate(
                     ['uuid' => $payload['UUID']],
                     ['uuid' => $payload['UUID']]
@@ -68,21 +70,14 @@ class ImportVehicleData implements ShouldQueue
                 $manufacturerId = $this->resolveManufacturerId($payload, 'Manufacturer.UUID', 'vehicle '.$payload['UUID']);
                 $shipmatrixId = $this->resolveShipmatrixVehicleId($payload);
 
+                $key = ['vehicle_id' => $vehicle->id, 'game_version_id' => $this->gameVersionId];
                 $values = $this->mapVehicleData($payload, $manufacturerId, $shipmatrixId);
-                $this->upsertVersionedRow('game_vehicle_data', 'vehicle_id', $vehicle->id, $values);
+                VehicleData::query()->upsert([$key + $values], array_keys($key), array_keys($values));
+                $vehicleData = VehicleData::query()->where($key)->firstOrFail(['id', 'game_version_id', 'display_name']);
 
-                $vehicleData = VehicleData::query()
-                    ->where('vehicle_id', $vehicle->id)
-                    ->where('game_version_id', $this->gameVersionId)
-                    ->firstOrFail();
+                SyncVehicleInstalledItems::syncLockedLoadout($vehicleData, $payload['Loadout'] ?? []);
 
-                SyncVehicleInstalledItems::syncVehicle($vehicleData);
-
-                $this->syncTranslations($vehicle, $payload);
-
-                $this->updateSlug($vehicle, $payload);
-
-                $this->updateDisplayNameSlug($vehicle, $vehicleData);
+                $this->saveIdentity($vehicle, $vehicleData, $payload, $batch !== null);
             });
         } catch (Throwable $e) {
             unset(self::$vehicleCache[$payload['UUID']]);
@@ -93,7 +88,7 @@ class ImportVehicleData implements ShouldQueue
 
     private function mapVehicleData(array $payload, ?int $manufacturerId, ?int $shipmatrixId): array
     {
-        return [
+        return array_map(static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value, [
             'manufacturer_id' => $manufacturerId,
             'shipmatrix_id' => $shipmatrixId,
             'class_name' => $payload['ClassName'] ?? null,
@@ -137,7 +132,7 @@ class ImportVehicleData implements ShouldQueue
             ),
 
             'data' => $payload,
-        ];
+        ]);
     }
 
     /**
@@ -248,42 +243,24 @@ class ImportVehicleData implements ShouldQueue
         return $normalized;
     }
 
-    private function syncTranslations(Vehicle $vehicle, array $payload): void
+    private function saveIdentity(Vehicle $vehicle, VehicleData $vehicleData, array $payload, bool $isBatched): void
     {
         $key = Arr::get($payload, 'DescriptionKey');
+        $key = is_string($key) ? $key : null;
         $english = $payload['DescriptionText'] ?? $payload['Description'] ?? null;
-        $this->syncDescriptionTranslations($vehicle, is_string($english) ? $english : null, is_string($key) ? $key : null);
-    }
+        $labels = $isBatched && $key !== null && trim($key) !== '' ? Labels::forKeys([$key]) : null;
+        $translated = $this->applyDescriptionTranslations($vehicle, is_string($english) ? $english : null, $key, $labels);
 
-    private function updateSlug(Vehicle $vehicle, array $payload): void
-    {
-        if ($vehicle->slug !== null && $vehicle->slug !== '') {
-            return;
+        $displayName = $vehicleData->display_name;
+        if ($displayName !== null && $displayName !== '') {
+            $vehicle->display_name_slug = Str::slug($displayName);
         }
 
         $className = $payload['ClassName'] ?? null;
-
-        if ($className === null || $className === '') {
-            return;
+        if (($vehicle->slug === null || $vehicle->slug === '') && $className !== null && $className !== '') {
+            app(SlugService::class)->assignUniqueSlug($vehicle, $className, "vehicle-{$vehicle->id}");
+        } elseif ($translated || $vehicle->isDirty('display_name_slug')) {
+            $vehicle->save();
         }
-
-        app(SlugService::class)->assignUniqueSlug($vehicle, $className, "vehicle-{$vehicle->id}");
-    }
-
-    private function updateDisplayNameSlug(Vehicle $vehicle, VehicleData $vehicleData): void
-    {
-        $displayName = $vehicleData->display_name;
-
-        if ($displayName === null || $displayName === '') {
-            return;
-        }
-
-        $slug = Str::slug($displayName);
-
-        if ($vehicle->display_name_slug === $slug) {
-            return;
-        }
-
-        $vehicle->forceFill(['display_name_slug' => $slug])->save();
     }
 }

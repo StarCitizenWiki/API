@@ -20,16 +20,17 @@ class AddBatchJobs implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    public function __construct(
-        private readonly Collection $jobs
-    ) {}
+    /** @param Collection<int, ShouldQueue> $jobs */
+    public function __construct(private readonly Collection $jobs) {}
 
     public function handle(): void
     {
-        if ($this->batch()->cancelled()) {
+        $batch = $this->batch();
+
+        if ($batch->cancelled()) {
             return;
         }
 
-        $this->batch()->add($this->jobs->values());
+        $batch->add($this->jobs->values());
     }
 }

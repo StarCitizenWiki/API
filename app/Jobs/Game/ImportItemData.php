@@ -14,6 +14,7 @@ use App\Models\System\Language;
 use App\Services\Game\SlugService;
 use App\Services\ItemRelevanceChecker;
 use App\Services\Parser\SC\Labels;
+use App\Support\Game\ImportPivotSync;
 use Exception;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
@@ -22,7 +23,6 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -38,7 +38,8 @@ class ImportItemData implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    private static ?Collection $entityTagsLookup = null;
+    /** @var array<string, int>|null */
+    private static ?array $entityTagsLookup = null;
 
     private static array $itemCache = [];
 
@@ -88,22 +89,16 @@ class ImportItemData implements ShouldQueue
 
                 $name = $this->extractName($itemPayload);
 
+                $key = ['item_id' => $item->id, 'game_version_id' => $this->gameVersionId];
                 $values = $this->mapItemData($itemPayload, $manufacturerId, $name);
-                $this->upsertVersionedRow('game_item_data', 'item_id', $item->id, $values);
-
-                $itemData = ItemData::query()
-                    ->where('item_id', $item->id)
-                    ->where('game_version_id', $this->gameVersionId)
-                    ->first();
+                ItemData::query()->upsert([$key + $values], array_keys($key), array_keys($values));
+                $itemData = ItemData::query()->where($key)->firstOrFail(['id']);
 
                 $this->updateSlug($item, $name);
 
-                $raw = $payload['Raw'] ?? [];
-
-                $this->syncDescriptionData($item, $itemPayload, $raw);
-                $this->syncTranslations($item, $itemPayload, $raw);
-                $this->syncEntityTags($itemData, $itemPayload);
-                $this->syncCommodities($itemData, $itemPayload);
+                $this->syncDescription($item, $itemPayload, $payload['Raw'] ?? []);
+                ImportPivotSync::syncIdsForLockedParent($itemData->entityTags(), $this->resolveEntityTagIds($itemPayload));
+                ImportPivotSync::syncIdsForLockedParent($itemData->commodities(), $this->resolveItemCommodityIds($itemPayload));
             });
         } catch (Throwable $e) {
             unset(self::$itemCache[$uuid]);
@@ -136,7 +131,7 @@ class ImportItemData implements ShouldQueue
             $itemClass = null;
         }
 
-        return [
+        return array_map(static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value, [
             'manufacturer_id' => $manufacturerId,
             'name' => $name,
             'class_name' => $itemPayload['className'] ?? null,
@@ -158,7 +153,7 @@ class ImportItemData implements ShouldQueue
             'has_required_tags' => ! empty($itemPayload['stdItem']['RequiredTags']),
 
             'data' => $itemPayload,
-        ];
+        ]);
     }
 
     private function extractName(array $itemPayload): string
@@ -178,36 +173,34 @@ class ImportItemData implements ShouldQueue
         return 'Unknown Item';
     }
 
-    private function syncDescriptionData(Item $item, array $itemPayload, array $raw): void
+    private function syncDescription(Item $item, array $itemPayload, mixed $raw): void
     {
-        $descriptionData = Arr::get($itemPayload, 'stdItem.DescriptionData', []);
-
-        if (! is_array($descriptionData) || $descriptionData === []) {
-            return;
-        }
-
-        foreach ($descriptionData as $name => $value) {
+        $source = Arr::get($itemPayload, 'stdItem.DescriptionData', []);
+        $stored = null;
+        $changed = [];
+        foreach (is_array($source) ? $source : [] as $name => $value) {
             if (! is_string($name) || $name === '') {
                 continue;
             }
 
-            ItemDescriptionData::query()->updateOrCreate(
-                [
-                    'item_id' => $item->id,
-                    'name' => $name,
-                ],
-                [
-                    'value' => is_scalar($value) ? (string) $value : json_encode($value),
-                ]
-            );
+            $value = is_scalar($value) ? (string) $value : json_encode($value);
+            $stored ??= ItemDescriptionData::query()->where('item_id', $item->id)->get(['name', 'value'])->keyBy('name');
+            $field = $stored->get($name);
+            if ($field === null || $field->value !== $value) {
+                $changed[] = ['item_id' => $item->id, 'name' => $name, 'value' => $value];
+            }
         }
-    }
 
-    private function syncTranslations(Item $item, array $itemPayload, array $raw): void
-    {
-        $updated = $this->syncEnglishTranslation($item, $raw, $itemPayload);
+        foreach (array_chunk($changed, 1000) as $chunk) {
+            ItemDescriptionData::query()->upsert($chunk, ['item_id', 'name'], ['value']);
+        }
 
         $descriptionLabel = $this->extractDescriptionLabel($raw);
+        $english = $this->extractEnglishDescription($itemPayload);
+        $updated = $english !== null;
+        if ($updated) {
+            $item->setTranslation('translation', Language::ENGLISH, $english);
+        }
 
         if ($descriptionLabel === null) {
             return;
@@ -228,19 +221,6 @@ class ImportItemData implements ShouldQueue
         if ($updated) {
             $item->save();
         }
-    }
-
-    private function syncEnglishTranslation(Item $item, array $raw, array $itemPayload): bool
-    {
-        $english = $this->extractEnglishDescription($itemPayload);
-
-        if ($english === null || $english === '') {
-            return false;
-        }
-
-        $item->setTranslation('translation', Language::ENGLISH, $english);
-
-        return true;
     }
 
     private function syncLanguageTranslation(Item $item, string $label, string $localeCode): bool
@@ -277,15 +257,10 @@ class ImportItemData implements ShouldQueue
         return array_find($candidates, fn ($candidate) => is_string($candidate) && trim($candidate) !== '');
     }
 
-    private function getEntityTagsLookup(): Collection
+    /** @return array<string, int> */
+    private function getEntityTagsLookup(): array
     {
-        if (self::$entityTagsLookup === null) {
-            self::$entityTagsLookup = EntityTag::query()
-                ->get(['id', 'uuid', 'name'])
-                ->keyBy('uuid');
-        }
-
-        return self::$entityTagsLookup;
+        return self::$entityTagsLookup ??= EntityTag::query()->pluck('id', 'uuid')->all();
     }
 
     private function nullableInt(mixed $value): ?int
@@ -397,69 +372,58 @@ class ImportItemData implements ShouldQueue
         return true;
     }
 
-    private function syncEntityTags(ItemData $itemData, array $itemPayload): void
+    private function resolveEntityTagIds(array $itemPayload): array
     {
         $entityTagMap = $itemPayload['entity_tag_map'] ?? [];
 
         if (! is_array($entityTagMap) || $entityTagMap === []) {
-            $itemData->entityTags()->sync([]);
-
-            return;
+            return [];
         }
 
-        $validTags = collect($entityTagMap)
-            ->filter(function ($tagData) {
-                return isset($tagData['tag'], $tagData['name']) && is_array($tagData) && is_string($tagData['tag']) && is_string($tagData['name']);
-            });
+        $lookup = null;
+        $uuids = $missingTags = [];
+        foreach ($entityTagMap as $tag) {
+            if (! is_array($tag) || ! is_string($tag['tag'] ?? null) || ! is_string($tag['name'] ?? null)) {
+                continue;
+            }
 
-        if ($validTags->isEmpty()) {
-            $itemData->entityTags()->sync([]);
-
-            return;
+            $lookup ??= $this->getEntityTagsLookup();
+            $uuid = $tag['tag'];
+            $uuids[] = $uuid;
+            if (! isset($lookup[$uuid])) {
+                $missingTags[$uuid] = ['uuid' => $uuid, 'name' => $tag['name']];
+            }
         }
 
-        $lookup = $this->getEntityTagsLookup();
-
-        $missingTags = $validTags->filter(function ($tagData) use ($lookup) {
-            return ! $lookup->has($tagData['tag']);
-        });
-
-        if ($missingTags->isNotEmpty()) {
-            $tagsToCreate = $missingTags->map(function ($tagData) {
-                return [
-                    'uuid' => $tagData['tag'],
-                    'name' => $tagData['name'],
-                ];
-            })->values();
-
-            foreach ($tagsToCreate->chunk(500) as $chunk) {
-                EntityTag::query()->upsert(
-                    $chunk->all(),
-                    ['uuid'],
-                    ['name', 'updated_at']
-                );
+        if ($missingTags !== []) {
+            foreach (array_chunk($missingTags, 500) as $chunk) {
+                EntityTag::query()->upsert($chunk, ['uuid'], ['name', 'updated_at']);
             }
 
             self::$entityTagsLookup = null;
         }
 
-        $tagIds = $validTags
-            ->map(fn ($tagData) => $this->getEntityTagsLookup()->get($tagData['tag']))
-            ->filter()
-            ->pluck('id')
-            ->all();
+        if ($uuids === []) {
+            return [];
+        }
 
-        $itemData->entityTags()->sync($tagIds);
+        $lookup = $this->getEntityTagsLookup();
+        $ids = [];
+        foreach ($uuids as $uuid) {
+            if (isset($lookup[$uuid])) {
+                $ids[] = $lookup[$uuid];
+            }
+        }
+
+        return $ids;
     }
 
-    private function syncCommodities(ItemData $itemData, array $itemPayload): void
+    private function resolveItemCommodityIds(array $itemPayload): array
     {
         $defaultComposition = Arr::get($itemPayload, 'stdItem.ResourceContainer.DefaultComposition', []);
 
         if (! is_array($defaultComposition) || $defaultComposition === []) {
-            $itemData->commodities()->sync([]);
-
-            return;
+            return [];
         }
 
         $commodityUuids = collect($defaultComposition)
@@ -469,15 +433,7 @@ class ImportItemData implements ShouldQueue
             ->values()
             ->all();
 
-        if ($commodityUuids === []) {
-            $itemData->commodities()->sync([]);
-
-            return;
-        }
-
-        $commodityIds = $this->resolveCommodityIds($commodityUuids);
-
-        $itemData->commodities()->sync($commodityIds);
+        return $commodityUuids === [] ? [] : $this->resolveCommodityIds($commodityUuids);
     }
 
     private function resolveCommodityIds(array $uuids): array
@@ -554,12 +510,13 @@ class ImportItemData implements ShouldQueue
             return;
         }
 
-        $slugified = Str::slug($name);
+        app(SlugService::class)->assignUniqueSlug($item, $this->baseSlug($item, $name), "item-{$item->id}");
+    }
 
-        if ($slugified === '' || $slugified === 'placeholder') {
-            $name = "item-{$item->id}";
-        }
+    private function baseSlug(Item $item, string $name): string
+    {
+        $slug = Str::slug($name);
 
-        app(SlugService::class)->assignUniqueSlug($item, $name, "item-{$item->id}");
+        return $slug === '' || $slug === 'placeholder' ? "item-{$item->id}" : $slug;
     }
 }

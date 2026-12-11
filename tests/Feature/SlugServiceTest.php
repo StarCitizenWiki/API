@@ -59,15 +59,34 @@ describe('assignUniqueSlug', function (): void {
             ->and($item->fresh()->slug)->toBe('existing-name-2');
     });
 
-    it('increments suffix for multiple collisions', function (): void {
-        Item::factory()->create(['slug' => 'taken']);
-        Item::factory()->create(['slug' => 'taken-2']);
-        Item::factory()->create(['slug' => 'taken-3']);
+    it('uses the first free suffix without trying to save the occupied suffixes', function (): void {
+        foreach (['taken', 'taken-2', 'taken-3', 'taken-5'] as $slug) {
+            Item::factory()->create(['slug' => $slug]);
+        }
         $item = Item::factory()->create(['slug' => null]);
+        $attempts = [];
+        Item::saving(static function (Item $candidate) use ($item, &$attempts): void {
+            if ($candidate->is($item)) {
+                $attempts[] = $candidate->slug;
+            }
+        });
 
         $slug = $this->service->assignUniqueSlug($item, 'Taken', 'fallback-1');
 
-        expect($slug)->toBe('taken-4');
+        expect($slug)->toBe('taken-4')
+            ->and($attempts)->toBe(['taken', 'taken-4']);
+    });
+
+    it('falls back after the same suffix limit and keeps a suffix the model already owns', function (): void {
+        Item::factory()->create(['slug' => 'full']);
+        foreach (range(2, 11) as $suffix) {
+            Item::factory()->create(['slug' => 'full-'.$suffix]);
+        }
+        $owner = Item::query()->where('slug', 'full-8')->sole();
+        $new = Item::factory()->create(['slug' => null]);
+
+        expect($this->service->assignUniqueSlug($owner, 'Full', 'fallback-owner'))->toBe('full-8')
+            ->and($this->service->assignUniqueSlug($new, 'Full', 'fallback-new'))->toBe('fallback-new');
     });
 
     it('preserves slug that model already owns', function (): void {

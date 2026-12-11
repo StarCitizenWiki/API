@@ -235,14 +235,10 @@ class ImportMissionData implements ShouldQueue
 
             $factionId = $this->resolveFactionId($payload);
 
+            $key = ['mission_id' => $mission->id, 'game_version_id' => $this->gameVersionId];
             $values = $this->mapMissionData($payload, $factionId);
-            $values['mission_key'] = $this->computeMissionKey($payload);
-            $this->upsertVersionedRow('game_mission_data', 'mission_id', $mission->id, $values);
-
-            $missionData = MissionData::query()
-                ->where('mission_id', $mission->id)
-                ->where('game_version_id', $this->gameVersionId)
-                ->first();
+            MissionData::query()->upsert([$key + $values], array_keys($key), array_keys($values));
+            $missionData = MissionData::query()->where($key)->firstOrFail(['id', 'mission_key']);
 
             $this->syncStarmapLocations($missionData, $payload);
             $this->syncBlueprints($missionData, $payload);
@@ -327,7 +323,7 @@ class ImportMissionData implements ShouldQueue
             }
         }
 
-        return [
+        return array_map(static fn (mixed $value): mixed => is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value, [
             'debug_name' => $debugName,
             'mission_type' => $missionType,
             'mission_type_uuid' => $this->trimOrNull(Arr::get($payload, 'MissionType.UUID')),
@@ -366,7 +362,8 @@ class ImportMissionData implements ShouldQueue
             'max_players_per_instance' => is_numeric($payload['MaxPlayersPerInstance'] ?? null) ? (int) $payload['MaxPlayersPerInstance'] : null,
             'reputation_amount' => $this->extractFirstReputationAmount($payload),
             'data' => $payload,
-        ];
+            'mission_key' => $this->computeMissionKey($payload),
+        ]);
     }
 
     private function deriveReputationScopes(array $payload): array
@@ -865,7 +862,9 @@ class ImportMissionData implements ShouldQueue
         $key = $this->trimOrNull(Arr::get($payload, 'description_key'));
         $english = $this->trimOrNull(Arr::get($payload, 'DisplayDescription'))
             ?? $this->trimOrNull(Arr::get($payload, 'Description'));
-        $this->syncDescriptionTranslations($mission, $english, $key);
+        if ($this->applyDescriptionTranslations($mission, $english, $key)) {
+            $mission->save();
+        }
     }
 
     private function assignSlug(Mission $mission, array $payload): void
