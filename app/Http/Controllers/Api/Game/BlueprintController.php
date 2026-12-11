@@ -101,7 +101,7 @@ class BlueprintController extends Controller
         FilterInput::validate($request, $this->filterInputRules());
 
         $blueprints = $this->buildIndexQuery($request)
-            ->with(['blueprint', 'gameVersion', 'dismantleReturns', 'ingredients.rawVersions'])
+            ->with(['blueprint', 'gameVersion', 'dismantleReturns', 'ingredients.rawVersions:id,uuid,refined_version_uuid'])
             ->defaultSort('key')
             ->jsonPaginate()
             ->appends($request->query());
