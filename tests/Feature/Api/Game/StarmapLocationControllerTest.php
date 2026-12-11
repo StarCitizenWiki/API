@@ -16,6 +16,7 @@ use App\Models\Game\Resource\ResourceProvider;
 use App\Models\Game\StarmapAmenity;
 use App\Models\Game\StarmapLocation;
 use App\Models\Game\StarmapLocationData;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\Fluent\AssertableJson;
 
 function createStarmapLocationData(
@@ -45,6 +46,30 @@ beforeEach(function (): void {
         'is_default' => false,
         'released_at' => now()->subMonth(),
     ]);
+});
+
+it('loads the default game version once for a location page', function (): void {
+    foreach (['Location A', 'Location B', 'Location C'] as $name) {
+        createStarmapLocationData($this->defaultVersion, ['name' => $name, 'system' => 'Stanton']);
+    }
+
+    DB::enableQueryLog();
+    try {
+        $response = $this->getJson('/api/locations');
+        $versionQueries = array_filter(
+            DB::getQueryLog(),
+            static fn (array $query): bool => str_contains($query['query'], 'from "game_versions"'),
+        );
+    } finally {
+        DB::disableQueryLog();
+        DB::flushQueryLog();
+    }
+
+    $response->assertOk()
+        ->assertJsonCount(3, 'data')
+        ->assertJsonPath('data.2.version', $this->defaultVersion->code);
+
+    expect($versionQueries)->toHaveCount(1);
 });
 
 it('lists versioned starmap locations with filters and sorting', function (): void {
