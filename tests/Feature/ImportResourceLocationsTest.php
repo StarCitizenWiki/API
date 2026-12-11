@@ -496,6 +496,56 @@ describe('basic import', function (): void {
 });
 
 describe('starmap placements', function (): void {
+    it('writes multiple placements in one query per pivot', function (): void {
+        Storage::fake('scunpacked');
+        $state = setupVersionWithResources();
+        $payload = buildPayload($state);
+        $payload[0]['Locations'][] = ['Object' => $state['uuid2']];
+        $payload[0]['Locations'][] = ['Object' => $state['uuid2']];
+        Storage::disk('scunpacked')->put('resources/locations.json', json_encode($payload, JSON_THROW_ON_ERROR));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $this->artisan('game:import-resource-locations', ['version' => $state['version']->code])->assertSuccessful();
+            $inserts = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with($query['query'], 'insert into "game_resource_location_placements"')
+                || str_starts_with($query['query'], 'insert into "game_resource_provider_starmap"'));
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        expect($inserts)->toHaveCount(2)
+            ->and(DB::table('game_resource_location_placements')->count())->toBe(2)
+            ->and(DB::table('game_resource_provider_starmap')->count())->toBe(2);
+    });
+
+    it('applies repeated decimal and nullable placement keys in input order', function (): void {
+        Storage::fake('scunpacked');
+        $payload = buildPayload(setupVersionWithResources());
+        $lastGroup = $payload[0]['Groups'][0];
+        $lastGroup['GroupProbability'] = 0.25;
+        $lastGroup['Deposits'][0]['RelativeProbability'] = 0.50000000001;
+        $payload[0]['Groups'][] = $lastGroup;
+        $payload[0]['Groups'][0]['Deposits'][] = array_replace($lastGroup['Deposits'][0], ['RelativeProbability' => 0.75]);
+        Storage::disk('scunpacked')->put('resources/locations.json', json_encode($payload, JSON_THROW_ON_ERROR));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $this->artisan('game:import-resource-locations', ['version' => '4.0.0-LIVE'])->assertSuccessful();
+            $inserts = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with($query['query'], 'insert into "game_resource_locations"'));
+        } finally {
+            DB::disableQueryLog();
+        }
+
+        $location = ResourceLocation::query()->where('relative_probability', 0.5)->sole();
+        expect($inserts)->toHaveCount(2)
+            ->and(ResourceLocation::query()->count())->toBe(2)
+            ->and($location->group_probability)->toBe('0.250000')
+            ->and($location->commodity_id)->toBeNull()
+            ->and($location->starmapLocationData()->count())->toBe(1);
+    });
+
     it('re-importing same data does not duplicate placements', function (): void {
         Storage::fake('scunpacked');
         $s = setupVersionWithResources();

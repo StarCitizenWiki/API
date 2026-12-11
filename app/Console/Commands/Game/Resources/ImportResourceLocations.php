@@ -15,12 +15,19 @@ use App\Support\Game\MiningGroups;
 use App\Traits\PromptsForGameVersion;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ImportResourceLocations extends Command implements PromptsForMissingInput
 {
     use PromptsForGameVersion;
+
+    private const array LOCATION_MATCH_COLUMNS = [
+        'resource_data_id', 'resource_provider_id', 'group_name', 'relative_probability',
+        'commodity_id', 'quality_min', 'quality_max', 'min_percentage', 'max_percentage',
+    ];
 
     protected $signature = 'game:import-resource-locations {version : Game version code to import} {--path=resources/locations.json : Relative path to the locations JSON file on the scunpacked disk}';
 
@@ -41,8 +48,6 @@ class ImportResourceLocations extends Command implements PromptsForMissingInput
         if ($payload === null) {
             return self::FAILURE;
         }
-
-        $this->cleanPivotTables($gameVersion->id);
 
         $resourceDataLookup = $this->buildResourceDataLookup($gameVersion->id);
         $starmapLookup = $this->buildStarmapLookup($gameVersion->id);
@@ -121,98 +126,24 @@ class ImportResourceLocations extends Command implements PromptsForMissingInput
                 )));
             }
 
-            foreach ($groups as $group) {
-                if (! is_array($group)) {
-                    continue;
-                }
-
-                $groupName = $this->normalizeGroupName($group['GroupName'] ?? 'Unknown');
-                $groupProbability = round((float) ($group['GroupProbability'] ?? 0), 6);
-                $deposits = $group['Deposits'] ?? [];
-
-                if (! is_array($deposits)) {
-                    continue;
-                }
-
-                foreach ($deposits as $deposit) {
-                    if (! is_array($deposit)) {
-                        continue;
-                    }
-
-                    $resourceDataId = $this->resolveResourceDataId($deposit, $resourceDataLookup);
-
-                    if ($resourceDataId === null) {
-                        $skippedResources++;
-
-                        continue;
-                    }
-
-                    $rows = $this->buildLocationRows(
-                        $resourceDataId,
-                        $resourceProvider->id,
-                        $groupName,
-                        $groupProbability,
-                        $deposit,
-                        $locations,
-                        $commodityLookup,
-                    );
-
-                    foreach ($rows as $row) {
-                        $resourceLocation = ResourceLocation::query()->updateOrCreate(
-                            [
-                                'resource_data_id' => $row['resource_data_id'],
-                                'resource_provider_id' => $row['resource_provider_id'],
-                                'group_name' => $row['group_name'],
-                                'relative_probability' => $row['relative_probability'],
-                                'commodity_id' => $row['commodity_id'],
-                                'quality_min' => $row['quality_min'],
-                                'quality_max' => $row['quality_max'],
-                                'min_percentage' => $row['min_percentage'],
-                                'max_percentage' => $row['max_percentage'],
-                            ],
-                            $row,
-                        );
-
-                        if ($starmapLocationDataIds !== []) {
-                            $locationPlacements[$resourceLocation->id] = array_values(array_unique(array_merge(
-                                $locationPlacements[$resourceLocation->id] ?? [],
-                                $starmapLocationDataIds,
-                            )));
-                        }
-
-                        $imported++;
-                    }
+            [$locationIds, $unresolved] = $this->importProviderLocations($resourceProvider->id, $groups, $locations, $resourceDataLookup, $commodityLookup);
+            $imported += count($locationIds);
+            $skippedResources += $unresolved;
+            if ($starmapLocationDataIds !== []) {
+                foreach (array_unique($locationIds) as $id) {
+                    $locationPlacements[$id] = array_values(array_unique(array_merge(
+                        $locationPlacements[$id] ?? [],
+                        $starmapLocationDataIds,
+                    )));
                 }
             }
         }
 
-        $syncedProviders = 0;
-        $providerIds = array_keys($providerPlacements);
-        if ($providerIds !== []) {
-            $providers = ResourceProvider::query()
-                ->whereIn('id', $providerIds)
-                ->get()
-                ->keyBy('id');
-
-            foreach ($providerPlacements as $providerId => $starmapIds) {
-                $providers[$providerId]?->starmapLocationData()->sync($starmapIds);
-                $syncedProviders++;
-            }
-        }
-
-        $syncedLocations = 0;
-        $locationIds = array_keys($locationPlacements);
-        if ($locationIds !== []) {
-            $locations = ResourceLocation::query()
-                ->whereIn('id', $locationIds)
-                ->get()
-                ->keyBy('id');
-
-            foreach ($locationPlacements as $locationId => $starmapIds) {
-                $locations[$locationId]?->starmapLocationData()->sync($starmapIds);
-                $syncedLocations++;
-            }
-        }
+        DB::transaction(function () use ($gameVersion, $providerPlacements, $locationPlacements): void {
+            $this->cleanPivotTables($gameVersion->id);
+            $this->insertPlacements(new ResourceProvider()->starmapLocationData(), $providerPlacements);
+            $this->insertPlacements(new ResourceLocation()->starmapLocationData(), $locationPlacements);
+        });
 
         FilterCache::bust(FilterCache::NAMESPACE_COMMODITIES);
 
@@ -220,13 +151,74 @@ class ImportResourceLocations extends Command implements PromptsForMissingInput
             'Imported %d resource locations for version %s. Synced %d provider placements, %d location placements. Skipped %d invalid providers, %d unresolved resource UUIDs.',
             $imported,
             $gameVersion->code,
-            $syncedProviders,
-            $syncedLocations,
+            count($providerPlacements),
+            count($locationPlacements),
             $skipped,
             $skippedResources,
         ));
 
         return self::SUCCESS;
+    }
+
+    /** @return array{list<int>, int} */
+    private function importProviderLocations(int $providerId, array $groups, array $locations, Collection $resourceDataLookup, Collection $commodityLookup): array
+    {
+        $skipped = 0;
+        $ids = [];
+        foreach ($groups as $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+
+            $groupName = $this->normalizeGroupName($group['GroupName'] ?? 'Unknown');
+            $groupProbability = round((float) ($group['GroupProbability'] ?? 0), 6);
+            $deposits = $group['Deposits'] ?? [];
+            if (! is_array($deposits)) {
+                continue;
+            }
+
+            foreach ($deposits as $deposit) {
+                if (! is_array($deposit)) {
+                    continue;
+                }
+
+                $resourceDataId = $this->resolveResourceDataId($deposit, $resourceDataLookup);
+                if ($resourceDataId === null) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $rows = $this->buildLocationRows($resourceDataId, $providerId, $groupName, $groupProbability, $deposit, $locations, $commodityLookup);
+                foreach ($rows as $row) {
+                    $ids[] = ResourceLocation::query()->updateOrCreate(Arr::only($row, self::LOCATION_MATCH_COLUMNS), $row)->id;
+                }
+            }
+        }
+
+        return [$ids, $skipped];
+    }
+
+    /** @param array<int, list<int>> $placements */
+    private function insertPlacements(BelongsToMany $relation, array $placements): void
+    {
+        $pivot = $relation->newPivot();
+        $ownerColumn = $relation->getForeignPivotKeyName();
+        $rows = [];
+        foreach ($placements as $ownerId => $starmapIds) {
+            foreach ($starmapIds as $starmapId) {
+                $rows[] = [$ownerColumn => $ownerId, 'starmap_location_data_id' => $starmapId];
+
+                if (count($rows) === 1000) {
+                    $pivot->newQuery()->insert($rows);
+                    $rows = [];
+                }
+            }
+        }
+
+        if ($rows !== []) {
+            $pivot->newQuery()->insert($rows);
+        }
     }
 
     private function cleanPivotTables(int $gameVersionId): void
@@ -239,7 +231,7 @@ class ImportResourceLocations extends Command implements PromptsForMissingInput
             return;
         }
 
-        DB::table('game_resource_provider_starmap')
+        new ResourceProvider()->starmapLocationData()->newPivot()->newQuery()
             ->whereIn('resource_provider_id', $providerIds)
             ->delete();
 
@@ -248,7 +240,7 @@ class ImportResourceLocations extends Command implements PromptsForMissingInput
             ->pluck('id');
 
         if ($locationIds->isNotEmpty()) {
-            DB::table('game_resource_location_placements')
+            new ResourceLocation()->starmapLocationData()->newPivot()->newQuery()
                 ->whereIn('resource_location_id', $locationIds)
                 ->delete();
         }
@@ -260,10 +252,9 @@ class ImportResourceLocations extends Command implements PromptsForMissingInput
     private function buildResourceDataLookup(int $gameVersionId): Collection
     {
         return ResourceData::query()
-            ->with('resource:id,uuid')
-            ->where('game_version_id', $gameVersionId)
-            ->get()
-            ->mapWithKeys(fn (ResourceData $data): array => [$data->resource->uuid => $data->id]);
+            ->join('game_resources', 'game_resources.id', '=', 'game_resource_data.resource_id')
+            ->where('game_resource_data.game_version_id', $gameVersionId)
+            ->pluck('game_resource_data.id', 'game_resources.uuid');
     }
 
     /**
@@ -272,10 +263,9 @@ class ImportResourceLocations extends Command implements PromptsForMissingInput
     private function buildStarmapLookup(int $gameVersionId): Collection
     {
         return StarmapLocationData::query()
-            ->with('location:id,uuid')
-            ->where('game_version_id', $gameVersionId)
-            ->get()
-            ->mapWithKeys(fn (StarmapLocationData $data): array => [$data->location->uuid => $data->id]);
+            ->join('game_starmap_locations', 'game_starmap_locations.id', '=', 'game_starmap_location_data.starmap_location_id')
+            ->where('game_starmap_location_data.game_version_id', $gameVersionId)
+            ->pluck('game_starmap_location_data.id', 'game_starmap_locations.uuid');
     }
 
     private function resolveResourceDataId(array $deposit, Collection $lookup): ?int

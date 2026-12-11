@@ -7,6 +7,7 @@ use App\Models\Game\BlueprintData;
 use App\Models\Game\Commodity\Commodity;
 use App\Models\Game\GameVersion;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 it('busts the blueprint facet cache when importing new ingredients', function (): void {
@@ -261,6 +262,48 @@ it('imports blueprints, keeps full payloads, and syncs ingredient resource types
         ->and((float) $dismantleReturns->get($ironUuid)->pivot->quantity_scu)->toBe(0.015);
 });
 
+it('writes ingredient links in bulk and replaces only the imported versions links', function (): void {
+    Storage::fake('scunpacked');
+    $version = GameVersion::factory()->create();
+    $previous = GameVersion::factory()->create();
+    $blueprint = Blueprint::factory()->create();
+    $copper = Commodity::factory()->create();
+    $tin = Commodity::factory()->create();
+    $oldData = BlueprintData::factory()->create(['blueprint_id' => $blueprint->id, 'game_version_id' => $previous->id]);
+    $oldData->ingredients()->attach($tin->id);
+
+    $payload = [
+        'UUID' => $blueprint->uuid,
+        'Key' => 'BP_BULK',
+        'CategoryUUID' => fake()->uuid(),
+        'Output' => ['UUID' => fake()->uuid()],
+        'Tiers' => [['Requirements' => ['Kind' => 'root', 'Children' => [
+            ['Kind' => 'resource', 'UUID' => $tin->uuid],
+            ['Kind' => 'resource', 'UUID' => $copper->uuid],
+        ]]]],
+    ];
+    $run = function (array $payload) use ($version): void {
+        Storage::disk('scunpacked')->put('blueprints.json', json_encode([$payload], JSON_THROW_ON_ERROR));
+        $this->artisan('game:import-blueprints', ['version' => $version->code])->assertSuccessful();
+    };
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $run($payload);
+        $inserts = array_filter(DB::getQueryLog(), static fn (array $query): bool => str_starts_with($query['query'], 'insert into "game_blueprint_data_ingredients"'));
+    } finally {
+        DB::disableQueryLog();
+    }
+    expect($inserts)->toHaveCount(1);
+
+    unset($payload['Tiers'][0]['Requirements']['Children'][0]);
+    $run($payload);
+    $current = $blueprint->data()->where('game_version_id', $version->id)->sole();
+    expect($current->ingredients()->pluck('game_commodities.id')->all())->toBe([$copper->id])
+        ->and($oldData->ingredients()->pluck('game_commodities.id')->all())->toBe([$tin->id]);
+});
+
 it('upserts the versioned blueprint row on re-import', function (): void {
     Storage::fake('scunpacked');
 
@@ -420,6 +463,34 @@ it('skips unknown ingredient resource type uuids and logs a warning', function (
     $blueprintData = BlueprintData::query()->where('key', 'BP_CRAFT_UNKNOWN_INGREDIENT')->first();
 
     expect($blueprintData->ingredients->pluck('uuid')->all())->toBe([$knownUuid]);
+});
+
+it('claims blueprint slugs from the first payload and keeps the last version data', function (): void {
+    Storage::fake('scunpacked');
+    $version = GameVersion::factory()->create();
+    $first = fake()->uuid();
+    $second = fake()->uuid();
+    $category = fake()->uuid();
+    $item = fake()->uuid();
+
+    $payloads = [];
+    foreach ([[$first, 'Shared Name'], [$second, 'Shared Name'], [$first, 'New Name']] as [$uuid, $name]) {
+        $payloads[] = [
+            'UUID' => $uuid,
+            'Key' => 'BP_KEY',
+            'CategoryUUID' => $category,
+            'Output' => ['UUID' => $item, 'Name' => $name],
+        ];
+    }
+    Storage::disk('scunpacked')->put('blueprints.json', json_encode($payloads, JSON_THROW_ON_ERROR));
+
+    $this->artisan('game:import-blueprints', ['version' => $version->code])->assertSuccessful()
+        ->expectsOutput('Imported 3 blueprints for version '.$version->code.' (2 new identities, 1 existing identities). Skipped 0 invalid.');
+
+    $blueprints = Blueprint::query()->whereIn('uuid', [$first, $second])->get()->keyBy('uuid');
+    expect($blueprints[$first]->slug)->toBe('shared-name')
+        ->and($blueprints[$second]->slug)->toBe('shared-name-2')
+        ->and($blueprints[$first]->data()->sole()->output_name)->toBe('New Name');
 });
 
 it('generates slugs from output_name during import', function (): void {
