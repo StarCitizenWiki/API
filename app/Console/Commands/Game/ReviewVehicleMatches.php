@@ -24,7 +24,7 @@ class ReviewVehicleMatches extends Command
             ->whereNull('shipmatrix_id')
             ->with('manufacturer')
             ->limit($this->option('limit'))
-            ->get();
+            ->get(['id', 'manufacturer_id', 'name', 'class_name']);
 
         if ($unmatched->isEmpty()) {
             $this->info('No unmatched vehicles found!');

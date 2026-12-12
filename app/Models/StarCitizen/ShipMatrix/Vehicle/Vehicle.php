@@ -163,6 +163,7 @@ class Vehicle extends Model
             'id',
         )
             ->withoutGlobalScopes()
+            ->select(['id', 'shipmatrix_id', 'vehicle_id'])
             ->withDefault();
     }
 

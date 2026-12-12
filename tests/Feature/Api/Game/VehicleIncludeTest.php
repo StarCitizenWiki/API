@@ -132,3 +132,17 @@ it('returns filtered index ports as a JSON list', function (): void {
 
     expect(array_is_list($response->json('data.0.ports')))->toBeTrue();
 });
+
+it('uses the full snapshot for vehicles that have not been reimported', function (): void {
+    $vehicle = bindVehicle($this->defaultVersion, overrides: ['data' => [
+        'Loadout' => [[
+            'HardpointName' => 'hardpoint_weapon_nose',
+            'Type' => 'WeaponGun.Gun',
+        ]],
+    ]]);
+
+    expect(VehicleData::query()->where('vehicle_id', $vehicle->id)->value('index_payload'))->toBeNull();
+
+    $this->getJson('/api/v2/vehicles')->assertOk()
+        ->assertJsonPath('data.0.hardpoints.0.name', 'hardpoint_weapon_nose');
+});

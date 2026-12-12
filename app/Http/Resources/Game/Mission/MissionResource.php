@@ -628,6 +628,7 @@ class MissionResource extends AbstractBaseResource
         }
 
         $vehicles = VehicleData::query()
+            ->selectLink()
             ->where('game_version_id', $versionId)
             ->whereHas('vehicle', fn (Builder $q) => $q->whereIn('uuid', $guids))
             ->with(['vehicle', 'manufacturer', 'gameVersion'])

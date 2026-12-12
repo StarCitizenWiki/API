@@ -97,20 +97,68 @@ it('creates vehicle data on first import', function (): void {
         ->and($vehicleData->data)->toBeArray();
 });
 
-it('persists the row when source data changes', function (): void {
-    $payload = vehiclePayload($this->manufacturer->uuid);
+it('stores and refreshes the compact payload with the full snapshot', function (): void {
+    $payload = vehiclePayload($this->manufacturer->uuid) + [
+        'Systems' => [],
+        'MountingPositions' => [],
+        'Loadout' => [
+            [
+                'HardpointName' => 'hardpoint_weapon_nose',
+                'Type' => 'WeaponGun.Gun',
+                'Loadout' => [['HardpointName' => 'hardpoint_weapon_child', 'Type' => 'WeaponGun.Gun']],
+            ],
+            [
+                'HardpointName' => 'hardpoint_docking',
+                'Type' => 'DockingCollar.UNDEFINED',
+                'Loadout' => [['HardpointName' => 'hardpoint_snub', 'Type' => 'NOITEM_Vehicle.UNDEFINED', 'UUID' => fake()->uuid()]],
+            ],
+        ],
+    ];
 
     dispatchVehicleImport($this->version->id, $payload);
+
+    $snapshots = VehicleData::query()->where('game_version_id', $this->version->id);
+    $original = $snapshots->firstOrFail();
+    $compact = (clone $snapshots)->selectSnapshot(compact: true)->firstOrFail()->data;
+
+    expect($original->data)->toEqual($payload)
+        ->and($compact)->not->toHaveKeys(['Systems', 'MountingPositions'])
+        ->and($compact['Loadout'][0])->not->toHaveKey('Loadout')
+        ->and($compact['Loadout'][1]['Loadout'])->toEqual($payload['Loadout'][1]['Loadout']);
 
     $payload['Name'] = 'Updated Ship Name';
+    $payload['Loadout'][0]['HardpointName'] = 'hardpoint_weapon_wing';
     dispatchVehicleImport($this->version->id, $payload);
 
-    $vehicleData = VehicleData::query()
-        ->where('game_version_id', $this->version->id)
-        ->first();
-
-    expect($vehicleData->name)->toBe('Updated Ship Name');
+    $updated = $snapshots->sole();
+    $compact = (clone $snapshots)->selectSnapshot(compact: true)->firstOrFail()->data;
+    expect($updated->id)->toBe($original->id)
+        ->and($updated->name)->toBe('Updated Ship Name')
+        ->and($updated->data)->toEqual($payload)
+        ->and($compact['Loadout'][0]['HardpointName'])->toBe('hardpoint_weapon_wing');
 });
+
+it('keeps tied vehicles on the same pages when reimported in reverse order', function (string $sort): void {
+    $payloads = [];
+    foreach (range(1, 4) as $number) {
+        $payload = vehiclePayload($this->manufacturer->uuid);
+        $payload['UUID'] = fake()->uuid();
+        $payload['ClassName'] = "TEST_SHIP_{$number}";
+        $payloads[] = $payload;
+        dispatchVehicleImport($this->version->id, $payload);
+    }
+
+    $uuids = array_column($payloads, 'UUID');
+    $url = "/api/vehicles?version={$this->version->code}&page[size]=2{$sort}";
+    $this->getJson($url)->assertOk()->assertJsonPath('data.*.uuid', array_slice($uuids, 0, 2));
+
+    foreach (array_reverse($payloads) as $payload) {
+        dispatchVehicleImport($this->version->id, $payload);
+    }
+
+    $this->getJson($url)->assertOk()->assertJsonPath('data.*.uuid', array_slice($uuids, 0, 2));
+    $this->getJson($url.'&page[number]=2')->assertOk()->assertJsonPath('data.*.uuid', array_slice($uuids, 2));
+})->with(['', '&sort=size', '&sort=-cargo_capacity', '&sort=manufacturer.name,-role']);
 
 function vehicleImportCacheHas(string $uuid): bool
 {
