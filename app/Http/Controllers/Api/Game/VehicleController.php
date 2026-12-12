@@ -355,6 +355,7 @@ class VehicleController extends Controller
 
         try {
             $vehicleData = QueryBuilder::for(VehicleData::class, $request)
+                ->selectSnapshot()
                 ->forRequestedOrDefaultVersion($versionCode)
                 ->forVehicleType($vehicleType)
                 ->when(
@@ -707,6 +708,7 @@ class VehicleController extends Controller
         $vehicleType = $request->route()->defaults['vehicle_type'] ?? 'vehicles';
 
         return QueryBuilder::for(VehicleData::class, $request)
+            ->selectSnapshot(compact: true)
             ->forRequestedOrDefaultVersion($versionCode)
             ->forVehicleType($vehicleType)
             ->when(
@@ -716,6 +718,8 @@ class VehicleController extends Controller
             ->allowedFilters(...$this->allowedFilters())
             ->allowedSorts(...$this->allowedSorts())
             ->defaultSort('name')
+            // An upsert can move a row. Break ties only after all requested sorts.
+            ->orderBy('game_vehicle_data.id')
             ->allowedIncludes(...$this->allowedIncludes())
             ->with([
                 'vehicle',
@@ -763,7 +767,7 @@ class VehicleController extends Controller
             $relation => static function ($query) use ($versionId): void {
                 $query
                     ->where('game_vehicle_data.game_version_id', $versionId)
-                    ->with('vehicle');
+                    ->with('vehicle:id,uuid,slug');
             },
         ];
     }

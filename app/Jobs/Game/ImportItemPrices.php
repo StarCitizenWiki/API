@@ -270,7 +270,7 @@ class ImportItemPrices implements ShouldQueue
         $vehicleDataCollection = VehicleData::query()
             ->where('game_version_id', $this->gameVersionId)
             ->whereIn('vehicle_id', $vehicleIds->values())
-            ->get()
+            ->get(['id', 'vehicle_id', 'uex_purchase_prices', 'uex_rental_prices'])
             ->keyBy('vehicle_id');
 
         $vehicleIdToVehicleDataId = collect();

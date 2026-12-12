@@ -18,7 +18,7 @@ class SyncVehicleInstalledItems implements ShouldQueue
 
     public function handle(): void
     {
-        VehicleData::query()->where('game_version_id', $this->gameVersionId)
+        VehicleData::query()->select('id')->where('game_version_id', $this->gameVersionId)
             ->chunkById(500, function ($vehicles): void {
                 foreach ($vehicles as $vehicle) {
                     self::syncVehicle($vehicle);
@@ -29,7 +29,9 @@ class SyncVehicleInstalledItems implements ShouldQueue
     public static function syncVehicle(VehicleData $vehicle): void
     {
         DB::transaction(function () use ($vehicle): void {
-            $vehicle = VehicleData::query()->lockForUpdate()->findOrFail($vehicle->id);
+            $vehicle = VehicleData::query()
+                ->lockForUpdate()
+                ->findOrFail($vehicle->id, ['id', 'game_version_id', 'data']);
             $uuids = self::extractPortUuids($vehicle->data['Loadout'] ?? []);
             $ids = ItemData::query()
                 ->where('game_version_id', $vehicle->game_version_id)

@@ -71,7 +71,7 @@ class EnrichVehiclePrices implements ShouldQueue
             ->where('game_version_id', $this->gameVersionId)
             ->whereIn('vehicle_id', $vehicles->values())
             ->where(fn ($q) => $q->whereNotNull('uex_purchase_prices')->orWhereNotNull('uex_rental_prices'))
-            ->get()
+            ->get(['id', 'vehicle_id', 'uex_purchase_prices', 'uex_rental_prices'])
             ->keyBy('vehicle_id');
 
         $mapper = new TerminalLocationMapper($this->gameVersionId);

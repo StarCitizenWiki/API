@@ -74,7 +74,7 @@ class ImportVehicleData implements ShouldQueue
                 $vehicleData = VehicleData::query()
                     ->where('vehicle_id', $vehicle->id)
                     ->where('game_version_id', $this->gameVersionId)
-                    ->firstOrFail();
+                    ->firstOrFail(['id', 'display_name']);
 
                 SyncVehicleInstalledItems::syncVehicle($vehicleData);
 
@@ -137,7 +137,29 @@ class ImportVehicleData implements ShouldQueue
             ),
 
             'data' => $payload,
+            'index_payload' => self::compactIndexPayload($payload),
         ];
+    }
+
+    private static function compactIndexPayload(array $payload): array
+    {
+        unset($payload['Systems'], $payload['MountingPositions']);
+
+        $loadout = $payload['Loadout'] ?? null;
+        if (! is_array($loadout) || ! array_is_list($loadout)) {
+            return $payload;
+        }
+
+        foreach ($loadout as $key => $port) {
+            if (is_array($port)
+                && is_string($type = $port['Type'] ?? '')
+                && ! in_array(explode('.', $type, 2)[0], ['DockingAnimator', 'DockingCollar'], true)
+            ) {
+                unset($payload['Loadout'][$key]['Loadout']);
+            }
+        }
+
+        return $payload;
     }
 
     /**

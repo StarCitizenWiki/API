@@ -26,8 +26,9 @@ class BackfillShipmatrixIds extends Command
     public function handle(): int
     {
         $query = VehicleData::query()
+            ->select(['id', 'vehicle_id', 'manufacturer_id', 'name', 'class_name'])
             ->whereNull('shipmatrix_id')
-            ->with(['manufacturer', 'gameVersion', 'vehicle']);
+            ->with(['manufacturer', 'vehicle:id,uuid']);
 
         if ($version = $this->option('game-version')) {
             $query->whereHas('gameVersion', fn ($q) => $q->where('code', $version));

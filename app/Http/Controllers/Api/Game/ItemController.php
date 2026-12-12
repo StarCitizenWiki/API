@@ -156,7 +156,7 @@ class ItemController extends Controller
     private function vehicleIncludes(): array
     {
         return [
-            'installedOnVehicles' => fn ($query) => $query->select($this->vehicleDataLinkColumns()),
+            'installedOnVehicles' => fn ($query) => $query->selectLink(),
             'installedOnVehicles.vehicle' => fn ($query) => $query->select($this->vehicleIdentityColumns()),
             'installedOnVehicles.manufacturer' => fn ($query) => $query->select($this->manufacturerColumns()),
             'installedOnVehicles.gameVersion' => fn ($query) => $query->select($this->gameVersionColumns()),
@@ -201,29 +201,6 @@ class ItemController extends Controller
             'game_item_data.sub_type',
             'game_item_data.classification',
             'game_item_data.size',
-        ];
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function vehicleDataLinkColumns(): array
-    {
-        return [
-            'game_vehicle_data.id',
-            'game_vehicle_data.vehicle_id',
-            'game_vehicle_data.manufacturer_id',
-            'game_vehicle_data.game_version_id',
-            'game_vehicle_data.class_name',
-            'game_vehicle_data.name',
-            'game_vehicle_data.display_name',
-            'game_vehicle_data.career',
-            'game_vehicle_data.role',
-            'game_vehicle_data.size',
-            'game_vehicle_data.is_vehicle',
-            'game_vehicle_data.is_gravlev',
-            'game_vehicle_data.is_spaceship',
-            'game_vehicle_data.is_power_suit',
         ];
     }
 

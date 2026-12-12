@@ -15,6 +15,12 @@ class VehicleData extends Model
     use HasFactory;
     use HasGameVersion;
 
+    private const array LINK_COLUMNS = [
+        'id', 'vehicle_id', 'manufacturer_id', 'game_version_id',
+        'class_name', 'name', 'display_name', 'career', 'role', 'size',
+        'is_vehicle', 'is_gravlev', 'is_spaceship', 'is_power_suit',
+    ];
+
     private mixed $dataMemo = null;
 
     protected $table = 'game_vehicle_data';
@@ -74,6 +80,8 @@ class VehicleData extends Model
         'uex_rental_prices' => 'array',
     ];
 
+    protected $hidden = ['index_payload'];
+
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class);
@@ -116,6 +124,25 @@ class VehicleData extends Model
             'shipmatrix_id',
             'id',
         )->withDefault();
+    }
+
+    public function scopeSelectLink(Builder $query): Builder
+    {
+        return $query->select($query->qualifyColumns(self::LINK_COLUMNS));
+    }
+
+    public function scopeSelectSnapshot(Builder $query, bool $compact = false): Builder
+    {
+        $query->select($query->qualifyColumns([
+            ...self::LINK_COLUMNS,
+            'shipmatrix_id', 'updated_at', 'length', 'width', 'height', 'mass_total',
+            'cargo_capacity', 'vehicle_inventory', 'crew_min', 'crew_max', 'health',
+            'max_medical_tier', 'uex_purchase_prices', 'uex_rental_prices',
+        ]));
+
+        return $compact
+            ? $query->selectRaw('coalesce(game_vehicle_data.index_payload, game_vehicle_data.data) as data')
+            : $query->addSelect($query->qualifyColumn('data'));
     }
 
     public function scopeForVehicleType(Builder $query, string $vehicleType): Builder

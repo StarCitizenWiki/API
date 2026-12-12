@@ -54,13 +54,20 @@ it('backfills unmatched vehicles successfully', function (): void {
         'data' => [],
     ]);
 
+    $reads = [];
+    VehicleData::retrieved(static function (VehicleData $row) use (&$reads): void {
+        $reads[] = array_keys($row->getAttributes());
+    });
+
     $this->artisan('game:backfill-shipmatrix-ids')
         ->assertExitCode(Command::SUCCESS)
         ->expectsOutput('Found 1 unmatched vehicles')
         ->expectsOutput('Matched: Hornet')
         ->expectsOutput('Summary: 1 matched, 0 failed');
 
-    expect($gameVehicleData->fresh()->shipmatrix_id)->toBe($shipMatrix->id);
+    expect($reads)->toHaveCount(1)
+        ->and(array_intersect(['data', 'index_payload'], $reads[0]))->toBeEmpty()
+        ->and($gameVehicleData->fresh()->shipmatrix_id)->toBe($shipMatrix->id);
 });
 
 it('handles dry-run mode without modifying data', function (): void {

@@ -116,9 +116,9 @@ trait ResolvesGameVersion
         return Vehicle::query()
             ->where('uuid', $uuid)
             ->with([
-                'data' => fn ($query) => $query->where('game_version_id', $this->gameVersion()->id),
+                'data' => fn ($query) => $query->selectLink()->where('game_version_id', $this->gameVersion()->id),
             ])
-            ->first();
+            ->first(['id', 'uuid', 'slug']);
     }
 
     protected function scopeItemForVersion(Builder $query): Builder

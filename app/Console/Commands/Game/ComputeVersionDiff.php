@@ -177,15 +177,16 @@ class ComputeVersionDiff extends Command
         $count = 0;
         $batch = [];
 
+        $diffColumns = [$foreignKey, 'data', ...$columns];
         foreach ($entityIds->chunk(1000) as $chunk) {
             $oldEntities = $dataModel::where('game_version_id', $fromVersionId)
                 ->whereIn($foreignKey, $chunk)
-                ->get()
+                ->get($diffColumns)
                 ->keyBy($foreignKey);
 
             $newEntities = $dataModel::where('game_version_id', $toVersionId)
                 ->whereIn($foreignKey, $chunk)
-                ->get()
+                ->get($diffColumns)
                 ->keyBy($foreignKey);
 
             foreach ($chunk as $entityId) {
