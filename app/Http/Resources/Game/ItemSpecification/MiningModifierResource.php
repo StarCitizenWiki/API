@@ -63,9 +63,8 @@ use OpenApi\Attributes as OA;
             property: 'power_modifier',
             description: 'Power modifier value from Modifiers.DamageMultiplierChange. Returned as-is from the source data.',
             example: 1.1,
-            nullable: true,
             oneOf: [
-                new OA\Schema(type: 'number', format: 'double'),
+                new OA\Schema(type: 'number', format: 'double', nullable: true),
                 new OA\Schema(type: 'string'),
             ]
         ),

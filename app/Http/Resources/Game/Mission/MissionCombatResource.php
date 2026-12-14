@@ -94,7 +94,8 @@ use OpenApi\Attributes as OA;
             )
         ),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 class MissionCombatResource extends AbstractBaseResource
 {

@@ -725,8 +725,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(
             property: 'curated_data',
             ref: '#/components/schemas/vehicle_curated_data',
-            description: 'Curated vehicle data synced from the starcitizen.tools wiki; null when no wiki page exists',
-            nullable: true
+            description: 'Curated vehicle data synced from the starcitizen.tools wiki; null when no wiki page exists'
         ),
         new OA\Property(
             property: 'loaner',

@@ -18,7 +18,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'multiplier', description: 'Damage multiplier. Incoming damage is scaled by this value (1.0 = no resistance, <1.0 = reduced damage).', type: 'double', example: 0.7, nullable: true),
         new OA\Property(property: 'threshold', description: 'Damage threshold before resistance applies.', type: 'double', example: 0, nullable: true),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 #[OA\Schema(
     schema: 'suit_armor_damage_resistance',
@@ -27,12 +28,12 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(property: 'impact', type: 'double', example: 0.6925, nullable: true),
 
-        new OA\Property(property: 'physical', ref: '#/components/schemas/suit_armor_type_resistance', nullable: true),
-        new OA\Property(property: 'energy', ref: '#/components/schemas/suit_armor_type_resistance', nullable: true),
-        new OA\Property(property: 'distortion', ref: '#/components/schemas/suit_armor_type_resistance', nullable: true),
-        new OA\Property(property: 'thermal', ref: '#/components/schemas/suit_armor_type_resistance', nullable: true),
-        new OA\Property(property: 'biochemical', ref: '#/components/schemas/suit_armor_type_resistance', nullable: true),
-        new OA\Property(property: 'stun', ref: '#/components/schemas/suit_armor_type_resistance', nullable: true),
+        new OA\Property(property: 'physical', ref: '#/components/schemas/suit_armor_type_resistance'),
+        new OA\Property(property: 'energy', ref: '#/components/schemas/suit_armor_type_resistance'),
+        new OA\Property(property: 'distortion', ref: '#/components/schemas/suit_armor_type_resistance'),
+        new OA\Property(property: 'thermal', ref: '#/components/schemas/suit_armor_type_resistance'),
+        new OA\Property(property: 'biochemical', ref: '#/components/schemas/suit_armor_type_resistance'),
+        new OA\Property(property: 'stun', ref: '#/components/schemas/suit_armor_type_resistance'),
     ],
     type: 'object',
     deprecated: true

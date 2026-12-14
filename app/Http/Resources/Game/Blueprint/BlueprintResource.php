@@ -290,7 +290,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'required_count', description: 'Number of options that must be selected', type: 'integer'),
         new OA\Property(property: 'option_count', description: 'Total number of available options', type: 'integer'),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 #[OA\Schema(
     schema: 'blueprint_aspect',
@@ -300,7 +301,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'key', description: 'Internal key of the aspect', type: 'string'),
         new OA\Property(property: 'name', description: 'Display name of the aspect', type: 'string'),
         new OA\Property(property: 'required_count', description: 'Required count from parent group', type: 'integer', nullable: true),
-        new OA\Property(property: 'selection_group', ref: '#/components/schemas/blueprint_aspect_selection_group', nullable: true),
+        new OA\Property(property: 'selection_group', ref: '#/components/schemas/blueprint_aspect_selection_group'),
         new OA\Property(property: 'input', ref: '#/components/schemas/blueprint_aspect_input'),
         new OA\Property(
             property: 'modifiers',

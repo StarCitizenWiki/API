@@ -51,7 +51,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'max_stolen_goods_possession_scu', description: 'Maximum stolen goods possession allowed in SCU before penalties apply.', type: 'integer', nullable: true),
         new OA\Property(property: 'is_prison', description: 'Whether this location is a prison facility.', type: 'boolean', nullable: true),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 #[OA\Schema(
     schema: 'game_starmap_location_affiliation',
@@ -61,7 +62,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'uuid', description: 'UUID of the affiliated faction or organization.', type: 'string', format: 'uuid', nullable: true),
         new OA\Property(property: 'name', description: 'Display name of the affiliated faction or organization (e.g. UEE, Private Security).', type: 'string', nullable: true),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 #[OA\Schema(
     schema: 'game_starmap_location_amenity',
@@ -82,7 +84,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'uuid', description: 'Unique identifier of the hierarchy entity tag.', type: 'string', format: 'uuid'),
         new OA\Property(property: 'name', description: 'Tag name, typically an orbital or navigational marker code (e.g. HUR_L1, ARC_L2).', type: 'string'),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 #[OA\Schema(
     schema: 'game_starmap_location_radar_contact_type',
@@ -112,7 +115,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'adoption_radius_formatted', description: 'Adoption radius formatted as human-readable distance (GM/km/m).', type: 'string', nullable: true),
         new OA\Property(property: 'sub_point_radius_multiplier', description: 'Multiplier applied to the sub-point radius for quantum travel calculations.', type: 'number'),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 #[OA\Schema(
     schema: 'game_starmap_location_asteroid_ring',
@@ -125,7 +129,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'outer_radius', description: 'Outer boundary radius of the asteroid ring.', type: 'number'),
         new OA\Property(property: 'depth', description: 'Vertical depth or thickness of the asteroid ring.', type: 'number'),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 #[OA\Schema(
     schema: 'game_starmap_location_child_summary',
@@ -228,8 +233,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'hide_in_starmap', description: 'Whether this location is hidden from the in-game starmap.', type: 'boolean'),
         new OA\Property(property: 'hide_in_world', description: 'Whether this location is hidden in the game world.', type: 'boolean'),
         new OA\Property(property: 'block_travel', description: 'Whether quantum travel to this location is blocked.', type: 'boolean'),
-        new OA\Property(property: 'quantum_travel', ref: '#/components/schemas/game_starmap_location_quantum_travel', description: 'Quantum travel parameters for this location.', nullable: true),
-        new OA\Property(property: 'asteroid_ring', ref: '#/components/schemas/game_starmap_location_asteroid_ring', description: 'Asteroid ring parameters, only present on locations with asteroid rings.', nullable: true),
+        new OA\Property(property: 'quantum_travel', ref: '#/components/schemas/game_starmap_location_quantum_travel', description: 'Quantum travel parameters for this location.'),
+        new OA\Property(property: 'asteroid_ring', ref: '#/components/schemas/game_starmap_location_asteroid_ring', description: 'Asteroid ring parameters, only present on locations with asteroid rings.'),
         new OA\Property(property: 'system', description: 'Name of the star system this location belongs to (e.g. Stanton System).', type: 'string', nullable: true),
         new OA\Property(property: 'parent', ref: '#/components/schemas/game_starmap_location_linked_summary', description: 'Parent location in the hierarchy.', nullable: true),
         new OA\Property(property: 'star', ref: '#/components/schemas/game_starmap_location_linked_summary', description: 'Nearest star or celestial body.', nullable: true),
@@ -241,15 +246,15 @@ use OpenApi\Attributes as OA;
             nullable: true
         ),
         new OA\Property(property: 'type', ref: '#/components/schemas/game_starmap_location_type', description: 'Location type classification and properties.'),
-        new OA\Property(property: 'jurisdiction', ref: '#/components/schemas/game_starmap_location_jurisdiction', description: 'Legal jurisdiction governing this location.', nullable: true),
-        new OA\Property(property: 'affiliation', ref: '#/components/schemas/game_starmap_location_affiliation', description: 'Faction or organization controlling this location.', nullable: true),
+        new OA\Property(property: 'jurisdiction', ref: '#/components/schemas/game_starmap_location_jurisdiction', description: 'Legal jurisdiction governing this location.'),
+        new OA\Property(property: 'affiliation', ref: '#/components/schemas/game_starmap_location_affiliation', description: 'Faction or organization controlling this location.'),
         new OA\Property(
             property: 'amenities',
             description: 'Available amenities at this location.',
             type: 'array',
             items: new OA\Items(ref: '#/components/schemas/game_starmap_location_amenity')
         ),
-        new OA\Property(property: 'tag', ref: '#/components/schemas/game_starmap_location_tag', description: 'Hierarchy entity tag for grouping and filtering.', nullable: true),
+        new OA\Property(property: 'tag', ref: '#/components/schemas/game_starmap_location_tag', description: 'Hierarchy entity tag for grouping and filtering.'),
         new OA\Property(property: 'designation', description: 'Official designation code for this location.', type: 'string', nullable: true),
         new OA\Property(property: 'radar_contact_type', ref: '#/components/schemas/game_starmap_location_radar_contact_type', description: 'Radar contact classification for navigation.', nullable: true),
         new OA\Property(property: 'link', description: 'API URL for this location\'s detail endpoint.', type: 'string', format: 'uri'),

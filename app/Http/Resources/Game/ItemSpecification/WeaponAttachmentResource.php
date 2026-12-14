@@ -18,7 +18,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'g', description: 'Green component.', type: 'double', example: 0.0, nullable: true),
         new OA\Property(property: 'b', description: 'Blue component.', type: 'double', example: 0.0, nullable: true),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 #[OA\Schema(
     schema: 'weapon_attachment_iron_sight',
@@ -54,7 +55,7 @@ use OpenApi\Attributes as OA;
     title: 'Weapon Attachment Laser Pointer',
     properties: [
         new OA\Property(property: 'range', description: 'Laser range in meters.', type: 'double', nullable: true),
-        new OA\Property(property: 'color', ref: '#/components/schemas/weapon_attachment_rgb_color', nullable: true),
+        new OA\Property(property: 'color', ref: '#/components/schemas/weapon_attachment_rgb_color'),
         new OA\Property(property: 'color_css', description: 'CSS color string.', type: 'string', nullable: true),
     ],
     type: 'object'
@@ -69,7 +70,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'light_type', description: 'Light type.', type: 'string', nullable: true),
         new OA\Property(property: 'light_radius', description: 'Light radius in meters.', type: 'double', nullable: true),
         new OA\Property(property: 'intensity', description: 'Light intensity.', type: 'double', nullable: true),
-        new OA\Property(property: 'color', ref: '#/components/schemas/weapon_attachment_rgb_color', nullable: true),
+        new OA\Property(property: 'color', ref: '#/components/schemas/weapon_attachment_rgb_color'),
         new OA\Property(property: 'color_css', type: 'string', nullable: true),
     ],
     type: 'object'

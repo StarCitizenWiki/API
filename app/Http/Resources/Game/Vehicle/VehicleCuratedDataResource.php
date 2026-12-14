@@ -30,7 +30,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'galactapedia_url', description: 'Galactapedia article URL', type: 'string', nullable: true),
         new OA\Property(property: 'qa_urls', description: 'QA forum thread URLs covering the vehicle', type: 'array', items: new OA\Items(type: 'string'), example: ['https://robertsspaceindustries.com/spectrum/community/SC/forum/50272/thread/origin-300-series-qa']),
     ],
-    type: 'object'
+    type: 'object',
+    nullable: true
 )]
 /**
  * @mixin VehicleCuratedData

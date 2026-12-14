@@ -6206,6 +6206,7 @@ components:
           description: 'Total number of available options'
           type: integer
       type: object
+      nullable: true
     blueprint_aspect:
       title: 'Blueprint Aspect'
       description: 'A single interactive aspect with quality-dependent modifiers.'
@@ -6221,10 +6222,7 @@ components:
           type: integer
           nullable: true
         selection_group:
-          oneOf:
-            -
-              $ref: '#/components/schemas/blueprint_aspect_selection_group'
-          nullable: true
+          $ref: '#/components/schemas/blueprint_aspect_selection_group'
         input:
           $ref: '#/components/schemas/blueprint_aspect_input'
         modifiers:
@@ -11813,11 +11811,11 @@ components:
         power_modifier:
           description: 'Power modifier value from Modifiers.DamageMultiplierChange. Returned as-is from the source data.'
           example: 1.1
-          nullable: true
           oneOf:
             -
               type: number
               format: double
+              nullable: true
             -
               type: string
         modifier_map:
@@ -13872,6 +13870,7 @@ components:
           example: 0
           nullable: true
       type: object
+      nullable: true
     suit_armor_damage_resistance:
       title: 'Suit Armor Damage Resistance'
       description: 'Deprecated: Use damage_resistance_map. Damage resistance values for the armor piece.'
@@ -13882,35 +13881,17 @@ components:
           example: 0.6925
           nullable: true
         physical:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         energy:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         distortion:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         thermal:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         biochemical:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         stun:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
       type: object
       deprecated: true
     suit_armor_damage_resistance_map:
@@ -15374,6 +15355,7 @@ components:
           example: 0
           nullable: true
       type: object
+      nullable: true
     weapon_attachment_iron_sight:
       title: 'Weapon Attachment Iron Sight'
       properties:
@@ -15438,10 +15420,7 @@ components:
           format: double
           nullable: true
         color:
-          oneOf:
-            -
-              $ref: '#/components/schemas/weapon_attachment_rgb_color'
-          nullable: true
+          $ref: '#/components/schemas/weapon_attachment_rgb_color'
         color_css:
           description: 'CSS color string.'
           type: string
@@ -15474,10 +15453,7 @@ components:
           format: double
           nullable: true
         color:
-          oneOf:
-            -
-              $ref: '#/components/schemas/weapon_attachment_rgb_color'
-          nullable: true
+          $ref: '#/components/schemas/weapon_attachment_rgb_color'
         color_css:
           type: string
           nullable: true
@@ -16242,6 +16218,7 @@ components:
                   type: object
             type: object
       type: object
+      nullable: true
     mission_cooldown:
       title: 'Mission Cooldown'
       properties:
@@ -16769,10 +16746,7 @@ components:
           type: boolean
           nullable: true
         blueprints:
-          oneOf:
-            -
-              $ref: '#/components/schemas/mission_blueprints'
-          nullable: true
+          $ref: '#/components/schemas/mission_blueprints'
         reward_items:
           type: array
           items:
@@ -16785,10 +16759,7 @@ components:
             $ref: '#/components/schemas/mission_reward_group'
           nullable: true
         combat:
-          oneOf:
-            -
-              $ref: '#/components/schemas/mission_combat'
-          nullable: true
+          $ref: '#/components/schemas/mission_combat'
         completion_tags:
           type: array
           items:
@@ -17017,6 +16988,7 @@ components:
       type: array
       items:
         $ref: '#/components/schemas/mission_blueprint_pool'
+      nullable: true
     mission_blueprint_pool:
       title: 'Mission Blueprint Pool'
       properties:
@@ -17292,6 +17264,7 @@ components:
           type: boolean
           nullable: true
       type: object
+      nullable: true
     game_starmap_location_affiliation:
       title: 'Game Starmap Location Affiliation'
       description: 'Faction or organization affiliation of a starmap location.'
@@ -17306,6 +17279,7 @@ components:
           type: string
           nullable: true
       type: object
+      nullable: true
     game_starmap_location_amenity:
       title: 'Game Starmap Location Amenity'
       description: 'An amenity available at a starmap location (e.g. hospital, commodity trading, garage).'
@@ -17334,6 +17308,7 @@ components:
           description: 'Tag name, typically an orbital or navigational marker code (e.g. HUR_L1, ARC_L2).'
           type: string
       type: object
+      nullable: true
     game_starmap_location_radar_contact_type:
       title: 'Game Starmap Location Radar Contact Type'
       description: 'Radar contact classification for a starmap location, used for navigation and object-of-interest detection.'
@@ -17397,6 +17372,7 @@ components:
           description: 'Multiplier applied to the sub-point radius for quantum travel calculations.'
           type: number
       type: object
+      nullable: true
     game_starmap_location_asteroid_ring:
       title: 'Game Starmap Location Asteroid Ring'
       description: 'Asteroid ring configuration for locations that have an asteroid belt, defining density, size, and dimensional parameters.'
@@ -17417,6 +17393,7 @@ components:
           description: 'Vertical depth or thickness of the asteroid ring.'
           type: number
       type: object
+      nullable: true
     game_starmap_location_child_summary:
       title: 'Game Starmap Location Child Summary'
       description: 'Summary of a child location within a starmap hierarchy, including amenities and resource availability.'
@@ -17595,17 +17572,9 @@ components:
           description: 'Whether quantum travel to this location is blocked.'
           type: boolean
         quantum_travel:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_quantum_travel'
-          nullable: true
-          description: 'Quantum travel parameters for this location.'
+          $ref: '#/components/schemas/game_starmap_location_quantum_travel'
         asteroid_ring:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_asteroid_ring'
-          nullable: true
-          description: 'Asteroid ring parameters, only present on locations with asteroid rings.'
+          $ref: '#/components/schemas/game_starmap_location_asteroid_ring'
         system:
           description: 'Name of the star system this location belongs to (e.g. Stanton System).'
           type: string
@@ -17631,28 +17600,16 @@ components:
         type:
           $ref: '#/components/schemas/game_starmap_location_type'
         jurisdiction:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_jurisdiction'
-          nullable: true
-          description: 'Legal jurisdiction governing this location.'
+          $ref: '#/components/schemas/game_starmap_location_jurisdiction'
         affiliation:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_affiliation'
-          nullable: true
-          description: 'Faction or organization controlling this location.'
+          $ref: '#/components/schemas/game_starmap_location_affiliation'
         amenities:
           description: 'Available amenities at this location.'
           type: array
           items:
             $ref: '#/components/schemas/game_starmap_location_amenity'
         tag:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_tag'
-          nullable: true
-          description: 'Hierarchy entity tag for grouping and filtering.'
+          $ref: '#/components/schemas/game_starmap_location_tag'
         designation:
           description: 'Official designation code for this location.'
           type: string
@@ -18179,12 +18136,16 @@ components:
           nullable: true
         equipped_item:
           description: 'Equipped item details. On show routes: fully resolved from database (game_port_item). On index routes: lightweight summary from raw loadout JSON (game_port_item_summary).'
-          nullable: true
           anyOf:
             -
               $ref: '#/components/schemas/game_port_item'
             -
               $ref: '#/components/schemas/game_port_item_summary'
+            -
+              type: object
+              enum:
+                - null
+              nullable: true
         ports:
           description: 'Nested child ports (hardpoints).'
           type: array
@@ -18673,6 +18634,7 @@ components:
           example:
             - 'https://robertsspaceindustries.com/spectrum/community/SC/forum/50272/thread/origin-300-series-qa'
       type: object
+      nullable: true
     vehicle_link:
       title: 'Vehicle Link'
       type: object
@@ -19993,11 +19955,7 @@ components:
           type: string
           nullable: true
         curated_data:
-          oneOf:
-            -
-              $ref: '#/components/schemas/vehicle_curated_data'
-          nullable: true
-          description: 'Curated vehicle data synced from the starcitizen.tools wiki; null when no wiki page exists'
+          $ref: '#/components/schemas/vehicle_curated_data'
         loaner:
           description: 'Ship-Matrix loaner vehicles'
           type: array
