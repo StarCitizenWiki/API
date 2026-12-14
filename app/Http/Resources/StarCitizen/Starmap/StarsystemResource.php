@@ -29,10 +29,10 @@ use OpenApi\Attributes as OA;
             ],
             type: 'object'
         ),
-        new OA\Property(property: 'frost_line', type: 'float'),
-        new OA\Property(property: 'habitable_zone_inner', type: 'float'),
-        new OA\Property(property: 'habitable_zone_outer', type: 'float'),
-        new OA\Property(property: 'info_url', type: 'string'),
+        new OA\Property(property: 'frost_line', type: 'float', nullable: true),
+        new OA\Property(property: 'habitable_zone_inner', type: 'float', nullable: true),
+        new OA\Property(property: 'habitable_zone_outer', type: 'float', nullable: true),
+        new OA\Property(property: 'info_url', type: 'string', nullable: true),
         new OA\Property(property: 'description', type: 'object'),
 
         new OA\Property(

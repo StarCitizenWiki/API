@@ -18,20 +18,30 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'system_id', type: 'integer'),
         new OA\Property(property: 'celestial_object_api_url', type: 'string'),
         new OA\Property(property: 'web_url', type: 'string'),
-        new OA\Property(property: 'name', type: 'string'),
+        new OA\Property(property: 'name', type: 'string', nullable: true),
         new OA\Property(property: 'type', type: 'string'),
-        new OA\Property(property: 'age', type: 'integer'),
-        new OA\Property(property: 'habitable', type: 'boolean'),
-        new OA\Property(property: 'fairchanceact', type: 'boolean'),
+        new OA\Property(property: 'age', type: 'number', nullable: true),
+        new OA\Property(property: 'habitable', type: 'boolean', nullable: true),
+        new OA\Property(property: 'fairchanceact', type: 'boolean', nullable: true),
         new OA\Property(property: 'appearance', type: 'string'),
         new OA\Property(property: 'designation', type: 'string'),
         new OA\Property(property: 'distance', type: 'float'),
         new OA\Property(property: 'latitude', type: 'float'),
         new OA\Property(property: 'longitude', type: 'float'),
-        new OA\Property(property: 'axial_tilt', type: 'float'),
-        new OA\Property(property: 'orbit_period', type: 'float'),
-        new OA\Property(property: 'info_url', type: 'string'),
-        new OA\Property(property: 'description', type: 'object'),
+        new OA\Property(property: 'axial_tilt', type: 'float', nullable: true),
+        new OA\Property(property: 'orbit_period', type: 'float', nullable: true),
+        new OA\Property(property: 'info_url', type: 'string', nullable: true),
+        new OA\Property(
+            property: 'description',
+            oneOf: [
+                new OA\Schema(type: 'string'),
+                new OA\Schema(
+                    type: 'object',
+                    nullable: true,
+                    additionalProperties: new OA\AdditionalProperties(type: 'string'),
+                ),
+            ],
+        ),
         new OA\Property(
             property: 'sensor',
             properties: [
@@ -42,7 +52,7 @@ use OpenApi\Attributes as OA;
             type: 'object'
         ),
         new OA\Property(property: 'size', type: 'float'),
-        new OA\Property(property: 'parent_id', type: 'integer'),
+        new OA\Property(property: 'parent_id', type: 'integer', nullable: true),
         new OA\Property(
             property: 'starsystem',
             properties: [

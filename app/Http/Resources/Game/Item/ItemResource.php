@@ -39,13 +39,13 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'classification_label', description: 'Human-readable label for the item classification', type: 'string', nullable: true),
         new OA\Property(
             property: 'description',
-            description: 'Item description text, or a translation object with localized strings.',
-            nullable: true,
+            description: 'One localized description, a map of locale codes to descriptions, or null.',
             oneOf: [
                 new OA\Schema(type: 'string'),
                 new OA\Schema(
-                    type: 'array',
-                    items: new OA\Items(ref: '#/components/schemas/translation'),
+                    type: 'object',
+                    nullable: true,
+                    additionalProperties: new OA\AdditionalProperties(type: 'string'),
                 ),
             ],
         ),
@@ -95,7 +95,7 @@ use OpenApi\Attributes as OA;
             description: 'Crafting blueprints that produce this item. Only returned when the item is craftable. Use include=blueprints to get full blueprint data instead of links.',
             type: 'array',
             items: new OA\Items(
-                oneOf: [
+                anyOf: [
                     new OA\Schema(ref: '#/components/schemas/item_blueprint_link'),
                     new OA\Schema(ref: '#/components/schemas/blueprint'),
                 ]
@@ -240,7 +240,7 @@ use OpenApi\Attributes as OA;
             property: 'clothing',
             description: 'Note: FPS armor currently also populates this key due to resource logic. Prefer returning suit_armor instead.',
             nullable: true,
-            oneOf: [
+            anyOf: [
                 new OA\Schema(ref: '#/components/schemas/clothing'),
                 new OA\Schema(ref: '#/components/schemas/suit_armor'),
             ],

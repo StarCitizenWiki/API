@@ -55,10 +55,11 @@ use OpenApi\Attributes as OA;
             ], type: 'object'),
             nullable: true
         ),
-        new OA\Property(property: 'equipped_item', description: 'Equipped item details. On show routes: fully resolved from database (game_port_item). On index routes: lightweight summary from raw loadout JSON (game_port_item_summary).', oneOf: [
+        new OA\Property(property: 'equipped_item', description: 'Equipped item details. On show routes: fully resolved from database (game_port_item). On index routes: lightweight summary from raw loadout JSON (game_port_item_summary).', anyOf: [
             new OA\Schema(ref: '#/components/schemas/game_port_item'),
             new OA\Schema(ref: '#/components/schemas/game_port_item_summary'),
-        ], nullable: true),
+            new OA\Schema(type: 'object', nullable: true, enum: [null]),
+        ]),
         new OA\Property(
             property: 'ports',
             description: 'Nested child ports (hardpoints).',

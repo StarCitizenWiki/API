@@ -47,7 +47,7 @@ final class VehicleFlightBuilder
             'yaw_boosted' => $ratesBoosted['Yaw'] ?? null,
             'roll_boosted' => $ratesBoosted['Roll'] ?? null,
 
-            'acceleration' => array_filter([
+            'acceleration' => (object) array_filter([
                 'main' => $accRaw['Forward'] ?? null,
                 'retro' => $accRaw['Backward'] ?? null,
                 'vtol' => $accRaw['Vtol'] ?? null,

@@ -16,7 +16,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'lockers', description: 'Number of weapon lockers.', type: 'integer', example: 2),
         new OA\Property(property: 'slots_total', description: 'Total weapon slots across all lockers.', type: 'integer', example: 40),
         new OA\Property(property: 'slots_rifle', description: 'Total rifle slots across all lockers.', type: 'integer', example: 16),
-        new OA\Property(property: 'slots_pistol', description: 'Total pistol slots across all lockers.', type: 'integer', example: 24),
+        new OA\Property(property: 'slots_pistol', description: 'Total pistol slots across all lockers.', type: 'integer', example: 24, nullable: true),
         new OA\Property(
             property: 'by_locker',
             description: 'Per-locker breakdown, grouped by identical configuration.',

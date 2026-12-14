@@ -65,15 +65,15 @@ use OpenApi\Attributes as OA;
         new OA\Property(
             property: 'agility',
             properties: [
-                new OA\Property(property: 'pitch', type: 'float'),
-                new OA\Property(property: 'yaw', type: 'float'),
-                new OA\Property(property: 'roll', type: 'float'),
+                new OA\Property(property: 'pitch', type: 'float', nullable: true),
+                new OA\Property(property: 'yaw', type: 'float', nullable: true),
+                new OA\Property(property: 'roll', type: 'float', nullable: true),
                 new OA\Property(
                     property: 'acceleration',
                     properties: [
-                        new OA\Property(property: 'x_axis', type: 'float'),
-                        new OA\Property(property: 'y_axis', type: 'float'),
-                        new OA\Property(property: 'z_axis', type: 'float'),
+                        new OA\Property(property: 'x_axis', type: 'float', nullable: true),
+                        new OA\Property(property: 'y_axis', type: 'float', nullable: true),
+                        new OA\Property(property: 'z_axis', type: 'float', nullable: true),
                     ],
                     type: 'object'
                 ),

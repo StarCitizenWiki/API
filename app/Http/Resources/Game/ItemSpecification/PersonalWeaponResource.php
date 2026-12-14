@@ -281,7 +281,7 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
         ], static fn (array $entry) => $entry !== [] && ! empty($entry['damage']));
 
         $modes = collect(Arr::get($weapon, 'Modes', []))
-            ->map(static fn (mixed $mode): array => [
+            ->map(fn (mixed $mode): array => [
                 'mode' => Arr::get($mode, 'Name'),
                 'localised' => Arr::get($mode, 'LocalisedName'),
                 'type' => Arr::get($mode, 'FireType'),
@@ -296,7 +296,7 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                 'heat_per_second' => Arr::get($mode, 'HeatPerSecond'),
                 'wear_per_second' => Arr::get($mode, 'WearPerSecond'),
 
-                'fire_during_spin_up' => Arr::get($mode, 'FireDuringSpinUp'),
+                'fire_during_spin_up' => $this->nullableBool(Arr::get($mode, 'FireDuringSpinUp')),
 
                 'shot_count' => Arr::get($mode, 'ShotCount'),
                 'cooldown_time' => Arr::get($mode, 'CooldownTime'),
@@ -423,10 +423,10 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
                     'overcharge_time' => Arr::get($mode, 'Charge.OverchargeTime'),
                     'overcharged_time' => Arr::get($mode, 'Charge.OverchargedTime'),
                     'cooldown_time' => Arr::get($mode, 'Charge.CooldownTime'),
-                    'auto_fire' => Arr::get($mode, 'Charge.AutoFire'),
-                    'require_full_charge' => Arr::get($mode, 'Charge.RequireFullCharge'),
-                    'auto_charge' => Arr::get($mode, 'Charge.AutoCharge'),
-                    'interpolate_bonus' => Arr::get($mode, 'Charge.InterpolateBonus'),
+                    'auto_fire' => $this->nullableBool(Arr::get($mode, 'Charge.AutoFire')),
+                    'require_full_charge' => $this->nullableBool(Arr::get($mode, 'Charge.RequireFullCharge')),
+                    'auto_charge' => $this->nullableBool(Arr::get($mode, 'Charge.AutoCharge')),
+                    'interpolate_bonus' => $this->nullableBool(Arr::get($mode, 'Charge.InterpolateBonus')),
                 ],
                 'charge_modifier' => [
                     'damage' => Arr::get($mode, 'ChargeModifier.Damage'),

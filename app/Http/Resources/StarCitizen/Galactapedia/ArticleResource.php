@@ -54,8 +54,9 @@ use OpenApi\Attributes as OA;
             oneOf: [
                 new OA\Schema(type: 'string'),
                 new OA\Schema(
-                    type: 'array',
-                    items: new OA\Items(ref: '#/components/schemas/translation'),
+                    type: 'object',
+                    nullable: true,
+                    additionalProperties: new OA\AdditionalProperties(type: 'string'),
                 ),
             ],
         ),

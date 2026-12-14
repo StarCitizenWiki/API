@@ -3852,7 +3852,7 @@ paths:
             application/json:
               schema:
                 properties:
-                  data: { oneOf: [{ $ref: '#/components/schemas/game_vehicle' }, { $ref: '#/components/schemas/ship_matrix_vehicle' }] }
+                  data: { anyOf: [{ $ref: '#/components/schemas/game_vehicle' }, { $ref: '#/components/schemas/ship_matrix_vehicle' }] }
                   meta: { $ref: '#/components/schemas/metadata' }
                 type: object
         '404':
@@ -3894,7 +3894,7 @@ paths:
             application/json:
               schema:
                 properties:
-                  data: { oneOf: [{ $ref: '#/components/schemas/game_vehicle' }, { $ref: '#/components/schemas/ship_matrix_vehicle' }] }
+                  data: { anyOf: [{ $ref: '#/components/schemas/game_vehicle' }, { $ref: '#/components/schemas/ship_matrix_vehicle' }] }
                   meta: { $ref: '#/components/schemas/metadata' }
                 type: object
         '404':
@@ -3936,7 +3936,7 @@ paths:
             application/json:
               schema:
                 properties:
-                  data: { oneOf: [{ $ref: '#/components/schemas/game_vehicle' }, { $ref: '#/components/schemas/ship_matrix_vehicle' }] }
+                  data: { anyOf: [{ $ref: '#/components/schemas/game_vehicle' }, { $ref: '#/components/schemas/ship_matrix_vehicle' }] }
                   meta: { $ref: '#/components/schemas/metadata' }
                 type: object
         '404':
@@ -5668,12 +5668,12 @@ components:
       description: 'A value available for filtering with a human label and optional result count.'
       properties:
         value:
-          nullable: true
           oneOf:
             -
               type: string
             -
-              type: integer
+              type: number
+              nullable: true
             -
               type: boolean
         label:
@@ -6206,6 +6206,7 @@ components:
           description: 'Total number of available options'
           type: integer
       type: object
+      nullable: true
     blueprint_aspect:
       title: 'Blueprint Aspect'
       description: 'A single interactive aspect with quality-dependent modifiers.'
@@ -6221,10 +6222,7 @@ components:
           type: integer
           nullable: true
         selection_group:
-          oneOf:
-            -
-              $ref: '#/components/schemas/blueprint_aspect_selection_group'
-          nullable: true
+          $ref: '#/components/schemas/blueprint_aspect_selection_group'
         input:
           $ref: '#/components/schemas/blueprint_aspect_input'
         modifiers:
@@ -7423,43 +7421,42 @@ components:
     faction_standing:
       title: 'Faction Standing'
       description: "A single reputation tier within a faction's reputation ladder."
+      properties:
+        uuid:
+          description: 'Unique standing identifier.'
+          type: string
+          format: uuid
+          example: bcd1f776-9a6e-4ffd-85c4-6df64f4cf2ed
+          nullable: true
+        name:
+          description: 'Internal standing name.'
+          type: string
+          example: Affinity_Good_100_Exalted
+        display_name:
+          description: 'Human-readable standing name.'
+          type: string
+          example: Exalted
+          nullable: true
+        min_reputation:
+          description: 'Minimum reputation required for this standing.'
+          type: integer
+          example: 10000
+        drift_reputation:
+          description: 'Reputation change applied per drift cycle.'
+          type: integer
+          example: 0
+          nullable: true
+        drift_time_hours:
+          description: 'Hours between drift cycles.'
+          type: integer
+          example: 0
+          nullable: true
+        gated:
+          description: 'Whether this standing is gated and cannot be reached through normal progression.'
+          type: boolean
+          example: false
+          nullable: true
       type: object
-      allOf:
-        -
-          $ref: '#/components/schemas/faction_index'
-        -
-          properties:
-            uuid:
-              description: 'Unique standing identifier.'
-              type: string
-              format: uuid
-              example: bcd1f776-9a6e-4ffd-85c4-6df64f4cf2ed
-            name:
-              description: 'Internal standing name.'
-              type: string
-              example: Affinity_Good_100_Exalted
-            display_name:
-              description: 'Human-readable standing name.'
-              type: string
-              example: Exalted
-              nullable: true
-            min_reputation:
-              description: 'Minimum reputation required for this standing.'
-              type: integer
-              example: 10000
-            drift_reputation:
-              description: 'Reputation change applied per drift cycle.'
-              type: integer
-              example: 0
-            drift_time_hours:
-              description: 'Hours between drift cycles.'
-              type: integer
-              example: 0
-            gated:
-              description: 'Whether this standing is gated and cannot be reached through normal progression.'
-              type: boolean
-              example: false
-          type: object
     game_version:
       title: 'Game Version'
       properties:
@@ -8255,15 +8252,15 @@ components:
           type: string
           nullable: true
         description:
-          description: 'Item description text, or a translation object with localized strings.'
-          nullable: true
+          description: 'One localized description, a map of locale codes to descriptions, or null.'
           oneOf:
             -
               type: string
             -
-              type: array
-              items:
-                $ref: '#/components/schemas/translation'
+              type: object
+              nullable: true
+              additionalProperties:
+                type: string
         size:
           description: 'Item size from AttachDef. Vehicle items range 1-12, FPS items are smaller.'
           type: integer
@@ -8314,7 +8311,7 @@ components:
           description: 'Crafting blueprints that produce this item. Only returned when the item is craftable. Use include=blueprints to get full blueprint data instead of links.'
           type: array
           items:
-            oneOf:
+            anyOf:
               -
                 $ref: '#/components/schemas/item_blueprint_link'
               -
@@ -8608,7 +8605,7 @@ components:
         clothing:
           description: 'Note: FPS armor currently also populates this key due to resource logic. Prefer returning suit_armor instead.'
           nullable: true
-          oneOf:
+          anyOf:
             -
               $ref: '#/components/schemas/clothing'
             -
@@ -9078,8 +9075,12 @@ components:
               x-suffix: ' kg'
             grade:
               description: 'Derived formatting for ship grades (A, B, C, D) or extracted from DescriptionData.Grade'
-              type: string
-              nullable: true
+              oneOf:
+                -
+                  type: string
+                  nullable: true
+                -
+                  type: integer
             class:
               description: 'From DescriptionData.Class if not set directly'
               type: string
@@ -11810,11 +11811,11 @@ components:
         power_modifier:
           description: 'Power modifier value from Modifiers.DamageMultiplierChange. Returned as-is from the source data.'
           example: 1.1
-          nullable: true
           oneOf:
             -
               type: number
               format: double
+              nullable: true
             -
               type: string
         modifier_map:
@@ -11880,11 +11881,15 @@ components:
           nullable: true
           deprecated: true
         uses:
-          description: 'Deprecated: use usage.uses.'
-          type: integer
-          example: 5
-          nullable: true
+          description: 'Deprecated: use usage.uses. Legacy values may be formatted strings.'
+          example: '5'
           deprecated: true
+          oneOf:
+            -
+              type: integer
+              nullable: true
+            -
+              type: string
         duration_seconds:
           description: 'Deprecated: use usage.duration_seconds.'
           type: number
@@ -11893,94 +11898,19 @@ components:
           nullable: true
           deprecated: true
         modifiers:
-          description: 'Gameplay-impacting modifiers applied while the module is active or installed.'
-          properties:
-            mining_laser_power_percent:
-              description: 'Multiplicative change to mining laser power. 150 boosts power by 50%; 85 lowers by 15%.'
-              type: number
-              format: double
-              example: 135
-              nullable: true
-              deprecated: true
-            extraction_laser_power_percent:
-              description: 'Multiplier on extraction beam power. Lower values mean slower extraction but often reduce inert material.'
-              type: number
-              format: double
-              example: 95
-              nullable: true
-              deprecated: true
-            optimal_charge_window_percent:
-              description: 'Change to the size of the optimal (green) window. Positive widens, negative shrinks. Range seen: -10 to +40.'
-              type: number
-              format: double
-              example: 40
-              nullable: true
-              deprecated: true
-            optimal_charge_rate_percent:
-              description: 'Change to the ideal charge rate speed. Higher values speed charging; negatives slow it. Range seen: -20 to +60.'
-              type: number
-              format: double
-              example: 60
-              nullable: true
-              deprecated: true
-            all_charge_rates_percent:
-              description: 'Flat multiplier to all charge-rate bands when present. Range seen: +5 to +24.'
-              type: number
-              format: double
-              example: 24
-              nullable: true
-              deprecated: true
-            inert_material_modifier_percent:
-              description: 'Reduction to inert material collected. Positive values in data mean less inert material (e.g., 6, 24).'
-              type: number
-              format: double
-              example: 24
-              nullable: true
-              deprecated: true
-            resistance_percent:
-              description: 'Change to deposit resistance (hardness). Positive makes rock more resistant; negative softens. Range seen: -24.8 to +15.5.'
-              type: number
-              format: double
-              example: -15
-              nullable: true
-              deprecated: true
-            instability_percent:
-              description: 'Change to laser instability. Negative stabilizes, positive increases jitter. Range seen: -20 to +10.'
-              type: number
-              format: double
-              example: -10
-              nullable: true
-              deprecated: true
-            shatter_damage_percent:
-              description: 'Change to damage taken when the rock shatters. Negative reduces hazard; positive increases. Range seen: -30 to +40.'
-              type: number
-              format: double
-              example: -30
-              nullable: true
-              deprecated: true
-            overcharge_rate_percent:
-              description: 'Change to catastrophic/overcharge rate. Negative lowers risk, positive increases. Range seen: -80 to +60.'
-              type: number
-              format: double
-              example: -60
-              nullable: true
-              deprecated: true
-            cluster_factor:
-              description: 'Scaling applied to cluster-related calculations for fracture/extraction when present.'
-              type: number
-              format: double
-              example: 1.35
-              nullable: true
-              deprecated: true
-            damage_multiplier:
-              description: 'General damage multiplier used by modules. Observed range: 0.85-1.50.'
-              type: number
-              format: double
-              example: 1.35
-              nullable: true
-              deprecated: true
-          type: object
-          nullable: true
+          description: 'Legacy display rows with raw numeric or formatted game values.'
+          type: array
+          items:
+            properties:
+              name:
+                type: string
+                deprecated: true
+              display_name:
+                type: string
+                deprecated: true
+              value:
+                $ref: '#/components/schemas/mining_modifier_value'
+            type: object
           deprecated: true
       type: object
       deprecated: true
@@ -13940,6 +13870,7 @@ components:
           example: 0
           nullable: true
       type: object
+      nullable: true
     suit_armor_damage_resistance:
       title: 'Suit Armor Damage Resistance'
       description: 'Deprecated: Use damage_resistance_map. Damage resistance values for the armor piece.'
@@ -13950,35 +13881,17 @@ components:
           example: 0.6925
           nullable: true
         physical:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         energy:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         distortion:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         thermal:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         biochemical:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
         stun:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_type_resistance'
-          nullable: true
+          $ref: '#/components/schemas/suit_armor_type_resistance'
       type: object
       deprecated: true
     suit_armor_damage_resistance_map:
@@ -14081,6 +13994,7 @@ components:
       title: 'Suit Armor Signature'
       description: 'Map of signature emission types (snake_case) to emission values.'
       type: object
+      nullable: true
       additionalProperties:
         type: number
     suit_armor:
@@ -14130,14 +14044,7 @@ components:
             - b6d0be4f-bbdd-4a47-a168-8c9c9293c63a
             - e9c7c16d-d408-41c1-8d13-eec69cd2a013
         signature:
-          oneOf:
-            -
-              $ref: '#/components/schemas/suit_armor_signature'
-          nullable: true
-          description: 'Signature emissions produced by the armor (map form).'
-          example:
-            electromagnetic: 5
-            infrared: 2
+          $ref: '#/components/schemas/suit_armor_signature'
         temp_resistance_min:
           description: 'Deprecated: Use temperature_resistance from root.'
           type: number
@@ -15072,16 +14979,28 @@ components:
           format: double
           nullable: true
         max:
-          description: 'Maximum damage per magazine.'
-          type: number
-          format: double
-          nullable: true
+          description: 'Maximum damage value from the game data. May be the literal string "Infinite".'
+          oneOf:
+            -
+              type: number
+              format: double
+              nullable: true
+            -
+              type: string
+              enum:
+                - Infinite
         maximum:
-          description: 'Deprecated: Use max.'
-          type: number
-          format: double
-          nullable: true
+          description: 'Deprecated alias for max.'
           deprecated: true
+          oneOf:
+            -
+              type: number
+              format: double
+              nullable: true
+            -
+              type: string
+              enum:
+                - Infinite
         alpha:
           oneOf:
             -
@@ -15436,6 +15355,7 @@ components:
           example: 0
           nullable: true
       type: object
+      nullable: true
     weapon_attachment_iron_sight:
       title: 'Weapon Attachment Iron Sight'
       properties:
@@ -15500,10 +15420,7 @@ components:
           format: double
           nullable: true
         color:
-          oneOf:
-            -
-              $ref: '#/components/schemas/weapon_attachment_rgb_color'
-          nullable: true
+          $ref: '#/components/schemas/weapon_attachment_rgb_color'
         color_css:
           description: 'CSS color string.'
           type: string
@@ -15536,10 +15453,7 @@ components:
           format: double
           nullable: true
         color:
-          oneOf:
-            -
-              $ref: '#/components/schemas/weapon_attachment_rgb_color'
-          nullable: true
+          $ref: '#/components/schemas/weapon_attachment_rgb_color'
         color_css:
           type: string
           nullable: true
@@ -16304,6 +16218,7 @@ components:
                   type: object
             type: object
       type: object
+      nullable: true
     mission_cooldown:
       title: 'Mission Cooldown'
       properties:
@@ -16603,6 +16518,7 @@ components:
           nullable: true
         reputation_amount:
           type: integer
+          nullable: true
         version:
           type: string
           nullable: true
@@ -16830,10 +16746,7 @@ components:
           type: boolean
           nullable: true
         blueprints:
-          oneOf:
-            -
-              $ref: '#/components/schemas/mission_blueprints'
-          nullable: true
+          $ref: '#/components/schemas/mission_blueprints'
         reward_items:
           type: array
           items:
@@ -16846,10 +16759,7 @@ components:
             $ref: '#/components/schemas/mission_reward_group'
           nullable: true
         combat:
-          oneOf:
-            -
-              $ref: '#/components/schemas/mission_combat'
-          nullable: true
+          $ref: '#/components/schemas/mission_combat'
         completion_tags:
           type: array
           items:
@@ -17078,6 +16988,7 @@ components:
       type: array
       items:
         $ref: '#/components/schemas/mission_blueprint_pool'
+      nullable: true
     mission_blueprint_pool:
       title: 'Mission Blueprint Pool'
       properties:
@@ -17353,6 +17264,7 @@ components:
           type: boolean
           nullable: true
       type: object
+      nullable: true
     game_starmap_location_affiliation:
       title: 'Game Starmap Location Affiliation'
       description: 'Faction or organization affiliation of a starmap location.'
@@ -17367,6 +17279,7 @@ components:
           type: string
           nullable: true
       type: object
+      nullable: true
     game_starmap_location_amenity:
       title: 'Game Starmap Location Amenity'
       description: 'An amenity available at a starmap location (e.g. hospital, commodity trading, garage).'
@@ -17395,6 +17308,7 @@ components:
           description: 'Tag name, typically an orbital or navigational marker code (e.g. HUR_L1, ARC_L2).'
           type: string
       type: object
+      nullable: true
     game_starmap_location_radar_contact_type:
       title: 'Game Starmap Location Radar Contact Type'
       description: 'Radar contact classification for a starmap location, used for navigation and object-of-interest detection.'
@@ -17458,6 +17372,7 @@ components:
           description: 'Multiplier applied to the sub-point radius for quantum travel calculations.'
           type: number
       type: object
+      nullable: true
     game_starmap_location_asteroid_ring:
       title: 'Game Starmap Location Asteroid Ring'
       description: 'Asteroid ring configuration for locations that have an asteroid belt, defining density, size, and dimensional parameters.'
@@ -17478,6 +17393,7 @@ components:
           description: 'Vertical depth or thickness of the asteroid ring.'
           type: number
       type: object
+      nullable: true
     game_starmap_location_child_summary:
       title: 'Game Starmap Location Child Summary'
       description: 'Summary of a child location within a starmap hierarchy, including amenities and resource availability.'
@@ -17656,17 +17572,9 @@ components:
           description: 'Whether quantum travel to this location is blocked.'
           type: boolean
         quantum_travel:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_quantum_travel'
-          nullable: true
-          description: 'Quantum travel parameters for this location.'
+          $ref: '#/components/schemas/game_starmap_location_quantum_travel'
         asteroid_ring:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_asteroid_ring'
-          nullable: true
-          description: 'Asteroid ring parameters, only present on locations with asteroid rings.'
+          $ref: '#/components/schemas/game_starmap_location_asteroid_ring'
         system:
           description: 'Name of the star system this location belongs to (e.g. Stanton System).'
           type: string
@@ -17692,28 +17600,16 @@ components:
         type:
           $ref: '#/components/schemas/game_starmap_location_type'
         jurisdiction:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_jurisdiction'
-          nullable: true
-          description: 'Legal jurisdiction governing this location.'
+          $ref: '#/components/schemas/game_starmap_location_jurisdiction'
         affiliation:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_affiliation'
-          nullable: true
-          description: 'Faction or organization controlling this location.'
+          $ref: '#/components/schemas/game_starmap_location_affiliation'
         amenities:
           description: 'Available amenities at this location.'
           type: array
           items:
             $ref: '#/components/schemas/game_starmap_location_amenity'
         tag:
-          oneOf:
-            -
-              $ref: '#/components/schemas/game_starmap_location_tag'
-          nullable: true
-          description: 'Hierarchy entity tag for grouping and filtering.'
+          $ref: '#/components/schemas/game_starmap_location_tag'
         designation:
           description: 'Official designation code for this location.'
           type: string
@@ -18240,12 +18136,16 @@ components:
           nullable: true
         equipped_item:
           description: 'Equipped item details. On show routes: fully resolved from database (game_port_item). On index routes: lightweight summary from raw loadout JSON (game_port_item_summary).'
-          nullable: true
-          oneOf:
+          anyOf:
             -
               $ref: '#/components/schemas/game_port_item'
             -
               $ref: '#/components/schemas/game_port_item_summary'
+            -
+              type: object
+              enum:
+                - null
+              nullable: true
         ports:
           description: 'Nested child ports (hardpoints).'
           type: array
@@ -18734,6 +18634,7 @@ components:
           example:
             - 'https://robertsspaceindustries.com/spectrum/community/SC/forum/50272/thread/origin-300-series-qa'
       type: object
+      nullable: true
     vehicle_link:
       title: 'Vehicle Link'
       type: object
@@ -19230,10 +19131,12 @@ components:
               description: 'Space Combat Maneuvering speed in m/s.'
               type: number
               example: 260
+              nullable: true
             max:
               description: 'Maximum speed in m/s.'
               type: number
               example: 1425
+              nullable: true
             boost_forward:
               description: 'Forward boost speed in m/s.'
               type: number
@@ -19712,18 +19615,24 @@ components:
         damage_limits:
           properties:
             before_destruction:
-              description: 'Map of part name => damage capacity before destruction.'
-              type: object
-              example:
-                Nose: 2500
-                Body: 2500
+              description: 'Damage thresholds by vehicle part before destruction.'
+              type: array
+              items:
+                properties:
+                  Name: { type: string }
+                  HP: { type: number }
+                  DestructionDamage: { type: number }
+                type: object
               nullable: true
             before_detach:
-              description: 'Map of part name => damage before detachment.'
-              type: object
-              example:
-                WingTipLeft: 1000
-                WingTipRight: 1000
+              description: 'Damage thresholds by vehicle part before detach.'
+              type: array
+              items:
+                properties:
+                  Name: { type: string }
+                  HP: { type: number }
+                  DetachDamage: { type: number }
+                type: object
               nullable: true
           type: object
           nullable: true
@@ -19825,28 +19734,28 @@ components:
               nullable: true
             em_groups_quantum:
               description: 'EM signature groups with quantum drive active.'
-              type: array
-              items:
-                type: number
+              type: object
               nullable: true
+              additionalProperties:
+                type: number
             em_groups_shields:
               description: 'EM signature groups with shields active.'
-              type: array
-              items:
-                type: number
+              type: object
               nullable: true
+              additionalProperties:
+                type: number
             em_segment_groups_quantum:
               description: 'EM segment groups with quantum drive active.'
-              type: array
-              items:
-                type: number
+              type: object
               nullable: true
+              additionalProperties:
+                type: number
             em_segment_groups_shields:
               description: 'EM segment groups with shields active.'
-              type: array
-              items:
-                type: number
+              type: object
               nullable: true
+              additionalProperties:
+                type: number
             em_per_segment:
               description: 'EM signature per segment.'
               type: number
@@ -19878,16 +19787,16 @@ components:
               nullable: true
             used_segments_shields_grouped:
               description: 'Grouped cooling segments for shields.'
-              type: array
-              items:
-                type: number
+              type: object
               nullable: true
+              additionalProperties:
+                type: number
             used_segments_quantum_grouped:
               description: 'Grouped cooling segments for quantum drive.'
-              type: array
-              items:
-                type: number
+              type: object
               nullable: true
+              additionalProperties:
+                type: number
           type: object
           nullable: true
         power:
@@ -19907,10 +19816,10 @@ components:
               nullable: true
             used_segments_grouped:
               description: 'Grouped power segments consumed.'
-              type: array
-              items:
-                type: number
+              type: object
               nullable: true
+              additionalProperties:
+                type: number
           type: object
           nullable: true
         power_pools:
@@ -19935,6 +19844,7 @@ components:
               type:
                 type: string
                 example: FixedPowerPool
+                nullable: true
               item_type:
                 type: string
                 example: WeaponGun
@@ -20045,11 +19955,7 @@ components:
           type: string
           nullable: true
         curated_data:
-          oneOf:
-            -
-              $ref: '#/components/schemas/vehicle_curated_data'
-          nullable: true
-          description: 'Curated vehicle data synced from the starcitizen.tools wiki; null when no wiki page exists'
+          $ref: '#/components/schemas/vehicle_curated_data'
         loaner:
           description: 'Ship-Matrix loaner vehicles'
           type: array
@@ -20139,6 +20045,7 @@ components:
           description: 'Total pistol slots across all lockers.'
           type: integer
           example: 24
+          nullable: true
         by_locker:
           description: 'Per-locker breakdown, grouped by identical configuration.'
           type: array
@@ -20212,9 +20119,11 @@ components:
         column_changes:
           type: object
           example: '{"name": {"old": "Old Name", "new": "New Name"}}'
+          nullable: true
         data_changes:
           type: object
           example: '{"stdItem.Mass": {"old": 5, "new": 7}}'
+          nullable: true
       type: object
     weapon_damage:
       title: 'Weapon Damage'
@@ -20681,9 +20590,10 @@ components:
             -
               type: string
             -
-              type: array
-              items:
-                $ref: '#/components/schemas/translation'
+              type: object
+              nullable: true
+              additionalProperties:
+                type: string
         created_at_human:
           type: string
           example: '1 hour ago'
@@ -20694,6 +20604,7 @@ components:
       properties:
         id:
           type: string
+          nullable: true
         name:
           type: string
       type: object
@@ -20725,6 +20636,7 @@ components:
       properties:
         id:
           type: string
+          nullable: true
         name:
           type: string
       type: object
@@ -20765,14 +20677,18 @@ components:
           type: string
         name:
           type: string
+          nullable: true
         type:
           type: string
         age:
-          type: integer
+          type: number
+          nullable: true
         habitable:
           type: boolean
+          nullable: true
         fairchanceact:
           type: boolean
+          nullable: true
         appearance:
           type: string
         designation:
@@ -20789,13 +20705,23 @@ components:
         axial_tilt:
           type: number
           format: float
+          nullable: true
         orbit_period:
           type: number
           format: float
+          nullable: true
         info_url:
           type: string
+          nullable: true
         description:
-          type: object
+          oneOf:
+            -
+              type: string
+            -
+              type: object
+              nullable: true
+              additionalProperties:
+                type: string
         sensor:
           properties:
             population:
@@ -20813,6 +20739,7 @@ components:
           format: float
         parent_id:
           type: integer
+          nullable: true
         starsystem:
           properties:
             id:
@@ -20908,14 +20835,18 @@ components:
         frost_line:
           type: number
           format: float
+          nullable: true
         habitable_zone_inner:
           type: number
           format: float
+          nullable: true
         habitable_zone_outer:
           type: number
           format: float
+          nullable: true
         info_url:
           type: string
+          nullable: true
         description:
           type: object
         aggregated:
@@ -20969,10 +20900,9 @@ components:
       description: 'Statistics about Star Citizen crowdfunding: fans, fleet, and funds (USD)'
       properties:
         funds:
-          description: 'Crowdfunding funds raised in USD'
-          type: number
-          format: float
-          example: 962878547.56
+          description: 'Crowdfunding funds raised in USD as a decimal string, preserving cents.'
+          type: string
+          example: '962878547.56'
         fans:
           description: 'Number of registered fans'
           type: integer
@@ -20999,11 +20929,15 @@ components:
         mounts:
           type: integer
         component_size:
-          type: integer
+          description: 'Component size as supplied by the Ship Matrix; may be empty.'
+          type: string
+          nullable: true
         category:
           type: string
         size:
-          type: integer
+          description: 'Mount size as supplied by the Ship Matrix.'
+          type: string
+          nullable: true
         details:
           type: string
         quantity:
@@ -21099,23 +21033,29 @@ components:
             pitch:
               type: number
               format: float
+              nullable: true
             yaw:
               type: number
               format: float
+              nullable: true
             roll:
               type: number
               format: float
+              nullable: true
             acceleration:
               properties:
                 x_axis:
                   type: number
                   format: float
+                  nullable: true
                 y_axis:
                   type: number
                   format: float
+                  nullable: true
                 z_axis:
                   type: number
                   format: float
+                  nullable: true
               type: object
           type: object
         foci:

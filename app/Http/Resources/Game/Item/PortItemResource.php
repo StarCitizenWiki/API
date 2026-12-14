@@ -43,8 +43,10 @@ use OpenApi\Attributes as OA;
         new OA\Property(
             property: 'grade',
             description: 'Derived formatting for ship grades (A, B, C, D) or extracted from DescriptionData.Grade',
-            type: 'string',
-            nullable: true
+            oneOf: [
+                new OA\Schema(type: 'string', nullable: true),
+                new OA\Schema(type: 'integer'),
+            ]
         ),
         new OA\Property(
             property: 'class',

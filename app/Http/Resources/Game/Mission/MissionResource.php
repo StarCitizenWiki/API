@@ -85,10 +85,10 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'lifetime', ref: '#/components/schemas/mission_lifetime', nullable: true),
         new OA\Property(property: 'reaccept_after_failing', type: 'boolean', nullable: true),
         new OA\Property(property: 'reaccept_after_abandoning', type: 'boolean', nullable: true),
-        new OA\Property(property: 'blueprints', ref: '#/components/schemas/mission_blueprints', nullable: true),
+        new OA\Property(property: 'blueprints', ref: '#/components/schemas/mission_blueprints'),
         new OA\Property(property: 'reward_items', type: 'array', items: new OA\Items(ref: '#/components/schemas/mission_reward_item'), nullable: true, deprecated: true),
         new OA\Property(property: 'reward_groups', type: 'array', items: new OA\Items(ref: '#/components/schemas/mission_reward_group'), nullable: true),
-        new OA\Property(property: 'combat', ref: '#/components/schemas/mission_combat', nullable: true),
+        new OA\Property(property: 'combat', ref: '#/components/schemas/mission_combat'),
         new OA\Property(property: 'completion_tags', type: 'array', items: new OA\Items(ref: '#/components/schemas/mission_completion_tag'), nullable: true),
         new OA\Property(property: 'reputation_gained', type: 'array', items: new OA\Items(ref: '#/components/schemas/mission_reputation'), nullable: true),
         new OA\Property(property: 'reputation_lost', type: 'array', items: new OA\Items(ref: '#/components/schemas/mission_reputation'), nullable: true),
@@ -245,6 +245,7 @@ use OpenApi\Attributes as OA;
     title: 'Mission Blueprints',
     description: 'Array of blueprint pools',
     type: 'array',
+    nullable: true,
     items: new OA\Items(ref: '#/components/schemas/mission_blueprint_pool')
 )]
 #[OA\Schema(
@@ -473,7 +474,7 @@ class MissionResource extends AbstractBaseResource
 
             'merged_locations' => $this->when(
                 $this->resource->relationLoaded('starmapLocations'),
-                fn (): array => $locationResource->mapMergedLocations($this->resource->starmapLocations, $request),
+                fn (): object => (object) $locationResource->mapMergedLocations($this->resource->starmapLocations, $request),
             ),
             'has_rewards' => $this->computeHasRewards($data),
             'has_combat_section' => $this->computeHasCombatSection($data),

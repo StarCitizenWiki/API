@@ -111,8 +111,23 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'sustained_60s', description: 'Sustained damage over 60 seconds.', type: 'double', nullable: true),
         new OA\Property(property: 'burst', description: 'Burst damage.', type: 'double', nullable: true),
         new OA\Property(property: 'alpha_total', description: 'Total alpha damage per shot.', type: 'double', nullable: true),
-        new OA\Property(property: 'max', description: 'Maximum damage per magazine.', type: 'double', nullable: true),
-        new OA\Property(property: 'maximum', description: 'Deprecated: Use max.', type: 'double', nullable: true, deprecated: true),
+        new OA\Property(
+            property: 'max',
+            description: 'Maximum damage value from the game data. May be the literal string "Infinite".',
+            oneOf: [
+                new OA\Schema(type: 'number', format: 'double', nullable: true),
+                new OA\Schema(type: 'string', enum: ['Infinite']),
+            ],
+        ),
+        new OA\Property(
+            property: 'maximum',
+            description: 'Deprecated alias for max.',
+            oneOf: [
+                new OA\Schema(type: 'number', format: 'double', nullable: true),
+                new OA\Schema(type: 'string', enum: ['Infinite']),
+            ],
+            deprecated: true,
+        ),
         new OA\Property(property: 'alpha', ref: '#/components/schemas/vehicle_weapon_damage_types', nullable: true),
     ],
     type: 'object'
@@ -317,7 +332,7 @@ class VehicleWeaponResource extends AbstractItemSpecificationResource
             ['type' => 'detonation', 'name' => 'stun', 'damage' => $detonationDamage['Stun'] ?? null],
         ], static fn (array $entry) => $entry !== [] && ! empty($entry['damage']));
 
-        $modes = array_map(static function (array $mode): array {
+        $modes = array_map(function (array $mode): array {
             $charge = $mode['Charge'] ?? null;
 
             return [
@@ -336,7 +351,7 @@ class VehicleWeaponResource extends AbstractItemSpecificationResource
                 'heat_per_second' => $mode['HeatPerSecond'] ?? null,
                 'wear_per_second' => $mode['WearPerSecond'] ?? null,
 
-                'fire_during_spin_up' => $mode['FireDuringSpinUp'] ?? null,
+                'fire_during_spin_up' => $this->nullableBool($mode['FireDuringSpinUp'] ?? null),
 
                 'shot_count' => $mode['ShotCount'] ?? null,
                 'cooldown_time' => $mode['CooldownTime'] ?? null,
@@ -475,10 +490,10 @@ class VehicleWeaponResource extends AbstractItemSpecificationResource
                     'overcharge_time' => $mode['Charge']['OverchargeTime'] ?? null,
                     'overcharged_time' => $mode['Charge']['OverchargedTime'] ?? null,
                     'cooldown_time' => $mode['Charge']['CooldownTime'] ?? null,
-                    'auto_fire' => $mode['Charge']['AutoFire'] ?? null,
-                    'require_full_charge' => $mode['Charge']['RequireFullCharge'] ?? null,
-                    'auto_charge' => $mode['Charge']['AutoCharge'] ?? null,
-                    'interpolate_bonus' => $mode['Charge']['InterpolateBonus'] ?? null,
+                    'auto_fire' => $this->nullableBool($mode['Charge']['AutoFire'] ?? null),
+                    'require_full_charge' => $this->nullableBool($mode['Charge']['RequireFullCharge'] ?? null),
+                    'auto_charge' => $this->nullableBool($mode['Charge']['AutoCharge'] ?? null),
+                    'interpolate_bonus' => $this->nullableBool($mode['Charge']['InterpolateBonus'] ?? null),
                 ],
                 'charge_modifier' => [
                     'damage' => $mode['ChargeModifier']['Damage'] ?? null,

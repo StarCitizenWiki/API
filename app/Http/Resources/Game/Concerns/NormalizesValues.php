@@ -59,6 +59,15 @@ trait NormalizesValues
         return $tags !== [] ? $tags : null;
     }
 
+    protected function nullableBool(mixed $value): ?bool
+    {
+        return match ($value) {
+            true, 1, '1' => true,
+            false, 0, '0' => false,
+            default => null,
+        };
+    }
+
     protected function nullableNumeric(mixed $value): int|float|null
     {
         if (! is_numeric($value)) {
