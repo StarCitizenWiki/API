@@ -7,6 +7,8 @@ use App\Models\Game\BlueprintData;
 use App\Models\Game\Commodity\Commodity;
 use App\Models\Game\GameVersion;
 use Illuminate\Console\Command;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -393,6 +395,76 @@ it('upserts the versioned blueprint row on re-import', function (): void {
         ->and($blueprintData->is_available_by_default)->toBeTrue()
         ->and($blueprintData->ingredients->pluck('uuid')->sort()->values()->all())->toBe(collect([$firstResourceUuid, $secondResourceUuid])->sort()->values()->all())
         ->and(BlueprintData::query()->where('blueprint_id', $blueprint->id)->count())->toBe(1);
+});
+
+it('rolls back only the failed blueprint when a dismantle return write fails', function (): void {
+    $disk = Storage::fake('scunpacked');
+    $version = GameVersion::factory()->create();
+    [$original, $replacement] = Commodity::factory()->count(2)->create();
+    $blueprint = Blueprint::factory()->create(['slug' => null]);
+    $blueprintData = BlueprintData::factory()
+        ->for($blueprint)
+        ->for($version, 'gameVersion')
+        ->withIngredients($original)
+        ->withDismantleReturns([['commodity' => $original, 'quantity_scu' => 0.5]])
+        ->create(['craft_time_seconds' => 10]);
+
+    $earlier = [
+        'UUID' => fake()->uuid(),
+        'Key' => 'BP_EARLIER',
+        'CategoryUUID' => fake()->uuid(),
+        'Output' => ['UUID' => fake()->uuid(), 'Name' => 'Earlier'],
+        'Tiers' => [['CraftTimeSeconds' => 20]],
+    ];
+    $update = [
+        'UUID' => $blueprint->uuid,
+        'Key' => $blueprintData->key,
+        'CategoryUUID' => $blueprintData->category_uuid,
+        'Output' => ['UUID' => $blueprintData->output_item_uuid, 'Name' => 'Updated'],
+        'Tiers' => [[
+            'CraftTimeSeconds' => 99,
+            'Requirements' => ['Kind' => 'resource', 'UUID' => $replacement->uuid],
+        ]],
+        'Dismantle' => ['Returns' => [['Kind' => 'resource', 'UUID' => $replacement->uuid, 'QuantityScu' => 2]]],
+    ];
+    $disk->put('blueprints.json', json_encode([$earlier, $update], JSON_THROW_ON_ERROR));
+    DB::listen(static function (QueryExecuted $query): void {
+        if (str_starts_with($query->sql, 'insert into "game_blueprint_data_dismantle_returns"')) {
+            throw new RuntimeException('Injected dismantle return failure');
+        }
+    });
+
+    expect(fn () => $this->artisan('game:import-blueprints', ['version' => $version->code])->run())
+        ->toThrow(RuntimeException::class, 'Injected dismantle return failure');
+
+    expect(BlueprintData::query()->where('key', 'BP_EARLIER')->value('craft_time_seconds'))->toBe(20);
+    $blueprintData->refresh();
+    expect($blueprintData->craft_time_seconds)->toBe(10)
+        ->and($blueprint->refresh()->slug)->toBeNull()
+        ->and($blueprintData->ingredients->pluck('uuid')->all())->toBe([$original->uuid])
+        ->and($blueprintData->dismantleReturns->pluck('uuid')->all())->toBe([$original->uuid])
+        ->and((float) $blueprintData->dismantleReturns->sole()->pivot->quantity_scu)->toBe(0.5);
+});
+
+it('rolls back the blueprint identity and its versioned row on a failed first import', function (): void {
+    $disk = Storage::fake('scunpacked');
+    $version = GameVersion::factory()->create();
+    $commodity = Commodity::factory()->create();
+    $uuid = fake()->uuid();
+    $disk->put('blueprints.json', json_encode([[
+        'UUID' => $uuid,
+        'Key' => 'BP_FIRST_IMPORT',
+        'CategoryUUID' => fake()->uuid(),
+        'Output' => ['UUID' => fake()->uuid(), 'Name' => 'First Import'],
+        'Tiers' => [['Requirements' => ['Kind' => 'resource', 'UUID' => $commodity->uuid]]],
+        'Dismantle' => ['Returns' => [['Kind' => 'resource', 'UUID' => $commodity->uuid, 'QuantityScu' => 1_000_000]]],
+    ]], JSON_THROW_ON_ERROR));
+
+    expect(fn () => $this->artisan('game:import-blueprints', ['version' => $version->code])->run())
+        ->toThrow(static fn (QueryException $error) => expect($error->getCode())->toBe('22003'));
+
+    expect(Blueprint::query()->where('uuid', $uuid)->exists())->toBeFalse()
+        ->and(BlueprintData::query()->where('game_version_id', $version->id)->where('key', 'BP_FIRST_IMPORT')->exists())->toBeFalse();
 });
 
 it('skips unknown ingredient resource type uuids and logs a warning', function (): void {

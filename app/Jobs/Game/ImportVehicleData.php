@@ -11,6 +11,7 @@ use App\Services\Game\SlugService;
 use App\Services\Game\VehicleMatchingService;
 use App\Services\ItemRelevanceChecker;
 use App\Services\Parser\SC\Labels;
+use App\Support\Filters\FilterCache;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -62,6 +63,10 @@ class ImportVehicleData implements ShouldQueue
 
         try {
             DB::transaction(function () use ($payload, $batch): void {
+                DB::afterRollBack(static function () use ($payload): void {
+                    unset(self::$vehicleCache[$payload['UUID']]);
+                });
+
                 $vehicle = self::$vehicleCache[$payload['UUID']] ??= Vehicle::query()->firstOrCreate(
                     ['uuid' => $payload['UUID']],
                     ['uuid' => $payload['UUID']]
@@ -78,6 +83,7 @@ class ImportVehicleData implements ShouldQueue
                 SyncVehicleInstalledItems::syncLockedLoadout($vehicleData, $payload['Loadout'] ?? []);
 
                 $this->saveIdentity($vehicle, $vehicleData, $payload, $batch !== null);
+                DB::afterCommit(fn () => FilterCache::advanceGeneration(FilterCache::NAMESPACE_VEHICLES, $this->gameVersionId));
             });
         } catch (Throwable $e) {
             unset(self::$vehicleCache[$payload['UUID']]);

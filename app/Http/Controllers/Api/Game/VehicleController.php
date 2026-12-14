@@ -630,7 +630,7 @@ class VehicleController extends Controller
     protected function facetBaseQuery(Request $request): QueryBuilder
     {
         return QueryBuilder::for(VehicleData::class, $request)
-            ->forRequestedOrDefaultVersion($this->gameVersionCode())
+            ->whereBelongsTo($this->gameVersion(), 'gameVersion')
             ->forVehicleType($request->route()->defaults['vehicle_type'] ?? 'vehicles')
             ->allowedFilters(...$this->allowedFilters());
     }
@@ -693,10 +693,15 @@ class VehicleController extends Controller
         return FilterCache::NAMESPACE_VEHICLES;
     }
 
+    protected function facetCacheVersionId(): int
+    {
+        return $this->gameVersion()->id;
+    }
+
     protected function facetCacheKey(Request $request): string
     {
         return FilterCache::vehiclesKey(
-            $this->gameVersionCode(),
+            $this->gameVersion()->id,
             $request->route()->defaults['vehicle_type'] ?? 'vehicles',
         );
     }

@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Jobs\Game\ImportMissionData;
 use App\Models\Game\Blueprint;
 use App\Models\Game\BlueprintData;
+use App\Models\Game\Commodity\Commodity;
+use App\Models\Game\Faction;
 use App\Models\Game\GameVersion;
 use App\Models\Game\Item;
 use App\Models\Game\ItemData;
@@ -162,6 +164,30 @@ it('computes the mission key from blueprint pool UUIDs', function (): void {
     expect($missionData->mission_key)->toBe($expectedKey);
 });
 
+it('groups mixed-case pool UUIDs together and commits one blueprint link', function (): void {
+    $blueprint = BlueprintData::factory()->for($this->version, 'gameVersion')->create();
+    $item = ItemData::factory()->for($this->version, 'gameVersion')->create();
+    $poolUuid = 'abcdefab-cdef-4abc-8def-abcdefabcdef';
+    $payload = missionPayload();
+    $payload['Blueprints'] = [
+        ['PoolUUID' => $poolUuid, 'PoolContents' => [
+            ['BlueprintUUID' => $blueprint->blueprint->uuid, 'ItemUUID' => $item->item->uuid],
+        ]],
+        ['PoolUUID' => strtoupper($poolUuid), 'PoolContents' => [
+            ['BlueprintUUID' => strtoupper($blueprint->blueprint->uuid), 'ItemUUID' => strtoupper($item->item->uuid)],
+        ]],
+    ];
+
+    dispatchMissionImport($this->version->id, $payload);
+
+    $mission = MissionData::query()->sole();
+    $link = $mission->blueprints()->sole();
+    expect($mission->mission_key)->toBe(md5($poolUuid))
+        ->and($link->id)->toBe($blueprint->id)
+        ->and($link->pivot->item_data_id)->toBe($item->id)
+        ->and($link->pivot->pool_uuid)->toBe($poolUuid);
+});
+
 it('sets a null mission key when there are no blueprints', function (): void {
     $payload = missionPayload(blueprints: false);
 
@@ -284,6 +310,53 @@ describe('cross-version lookup isolation', function (): void {
 
         expect($dataA->rewardGroups()->firstOrFail()->items()->firstOrFail()->item_data_id)->toBe($itemDataA->id)
             ->and($dataB->rewardGroups()->firstOrFail()->items()->firstOrFail()->item_data_id)->toBe($itemDataB->id);
+    });
+
+    it('links identities added between mission imports on the same worker', function (): void {
+        $expectedLinks = [];
+        foreach ([$this->version->id => 'Stanton', $this->versionB->id => 'Pyro'] as $versionId => $system) {
+            $blueprint = BlueprintData::factory()->create(['game_version_id' => $versionId]);
+            $item = ItemData::factory()->create(['game_version_id' => $versionId]);
+            $location = StarmapLocationData::factory()->create(['game_version_id' => $versionId, 'system' => $system.' System']);
+            $faction = Faction::factory()->create();
+            $commodity = Commodity::factory()->create();
+            $poolUuid = fake()->uuid();
+
+            $payload = missionPayload();
+            $payload['Blueprint'] = [
+                'PoolUUID' => $poolUuid,
+                'PoolContents' => [
+                    ['BlueprintUUID' => $blueprint->blueprint->uuid, 'ItemUUID' => $item->item->uuid],
+                    ['BlueprintUUID' => 'invalid-reference', 'ItemUUID' => $item->item->uuid],
+                ],
+            ];
+            $payload['AvailabilityLocations'] = [['ResolvedLocations' => [['UUID' => $location->location_uuid], ['UUID' => 'invalid-reference']]]];
+            $payload['Faction'] = ['UUID' => $faction->uuid];
+            $payload['HaulingOrders'] = [
+                ['Kind' => 'Resource', 'UUID' => 'invalid-reference'],
+                ['ItemKind' => 'Or', 'OrOptions' => [[
+                    ['Kind' => 'Resource', 'ItemUUID' => $commodity->uuid],
+                    ['Kind' => 'Entity', 'Items' => [['ItemUUID' => $item->item->uuid]]],
+                ]]],
+            ];
+            dispatchMissionImport($versionId, $payload);
+            $expectedLinks[$versionId] = compact('blueprint', 'item', 'poolUuid', 'location', 'system', 'faction', 'commodity');
+        }
+
+        foreach ($expectedLinks as $versionId => $links) {
+            $mission = MissionData::query()->where('game_version_id', $versionId)->sole();
+            $blueprint = $mission->blueprints()->sole();
+            expect($blueprint->id)->toBe($links['blueprint']->id)
+                ->and($blueprint->pivot->item_data_id)->toBe($links['item']->id)
+                ->and($blueprint->pivot->pool_uuid)->toBe($links['poolUuid']);
+            $location = $mission->starmapLocations()->sole();
+            expect($location->id)->toBe($links['location']->id)
+                ->and($location->pivot->purpose)->toBe('availability')
+                ->and($mission->star_systems)->toBe([$links['system']]);
+            expect($mission->faction_id)->toBe($links['faction']->id)
+                ->and($mission->commodities()->sole()->id)->toBe($links['commodity']->id)
+                ->and($mission->items()->sole()->id)->toBe($links['item']->id);
+        }
     });
 
     it('skips blueprint pools without UUIDs while syncing versioned pivots on reimport', function (): void {

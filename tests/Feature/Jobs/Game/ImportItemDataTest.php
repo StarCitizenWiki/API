@@ -10,8 +10,12 @@ use App\Models\Game\ItemData;
 use App\Models\Game\ItemDescriptionData;
 use App\Models\Game\Manufacturer;
 use App\Models\System\Language;
+use App\Services\Parser\SC\Labels;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
@@ -185,6 +189,81 @@ it('does not rewrite an unchanged description field on reimport', function (): v
     expect($attribute->refresh()->updated_at->getTimestamp())->toBe($attribute->created_at->getTimestamp());
 });
 
+it('fails after commit when the cache rejects invalidation and refreshes filters on retry', function (): void {
+    $store = new class extends ArrayStore
+    {
+        public bool $rejectWrites = false;
+
+        public function forever(mixed $key, mixed $value): bool
+        {
+            return ! $this->rejectWrites && parent::forever($key, $value);
+        }
+    };
+    Cache::setStore($store);
+    app()->detectEnvironment(fn () => 'production');
+    $url = route('items.filters', ['version' => $this->version->code]);
+    $this->getJson($url)->assertOk()->assertJsonPath('filters.type', []);
+    $payload = itemPayload($this->manufacturer->uuid);
+    $payload['Item']['className'] = 'PULSE_RIFLE';
+
+    $store->rejectWrites = true;
+    expect(fn () => dispatchItemImport($this->version->id, $payload))->toThrow(RuntimeException::class);
+    expect(ItemData::query()->where('game_version_id', $this->version->id)->sole()->name)->toBe('Test Weapon');
+
+    $store->rejectWrites = false;
+    dispatchItemImport($this->version->id, $payload);
+    $this->getJson($url)->assertOk()->assertJsonPath('filters.type.0.value', 'WeaponPersonal');
+});
+
+it('refreshes PTU item filters and totals without recounting LIVE items or PTU vehicles', function (): void {
+    $ptu = GameVersion::factory()->create(['channel' => 'PTU']);
+    $liveParams = ['version' => $this->version->code];
+    $ptuParams = ['version' => $ptu->code];
+    app()->detectEnvironment(fn () => 'production');
+
+    $this->getJson(route('items.filters', $liveParams))->assertOk()->assertJsonPath('filters.type', []);
+    $this->getJson(route('items.index', $liveParams))->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson(route('vehicles.filters', $ptuParams))->assertOk()->assertJsonPath('filters.role', []);
+    $this->getJson(route('items.filters', $ptuParams))->assertOk()->assertJsonPath('filters.type', []);
+    $this->getJson(route('items.index', $ptuParams))->assertOk()->assertJsonPath('meta.total', 0);
+
+    $payload = itemPayload($this->manufacturer->uuid);
+    $payload['Item']['className'] = 'PULSE_RIFLE';
+    dispatchItemImport($ptu->id, $payload);
+
+    $this->getJson(route('items.filters', $ptuParams))->assertOk()->assertJsonPath('filters.type.0.value', 'WeaponPersonal');
+    $this->getJson(route('items.index', $ptuParams))->assertOk()->assertJsonPath('meta.total', 1);
+
+    DB::enableQueryLog();
+    $this->getJson(route('items.filters', $liveParams))->assertOk()->assertJsonPath('filters.type', []);
+    $this->getJson(route('items.index', $liveParams))->assertOk()->assertJsonPath('meta.total', 0);
+    $this->getJson(route('vehicles.filters', $ptuParams))->assertOk()->assertJsonPath('filters.role', []);
+
+    $recalculations = collect(DB::getQueryLog())->pluck('query')
+        ->filter(fn (string $sql): bool => str_contains($sql, 'GROUPING SETS') || preg_match('/count\(\*\) as "?aggregate"?/i', $sql) === 1);
+    expect($recalculations)->toBeEmpty();
+    DB::disableQueryLog();
+});
+
+it('fails the item import when reading translations fails', function (): void {
+    Labels::flushCache();
+    $payload = itemPayload($this->manufacturer->uuid);
+    $payload['Raw'] = [
+        'Entity' => ['Components' => ['SAttachableComponentParams' => ['AttachDef' => ['Localization' => ['__Description' => '@items_Weapon_desc']]]]],
+    ];
+    DB::listen(static function (QueryExecuted $query): void {
+        if (str_starts_with($query->sql, 'select "key", "translation" from "game_labels"')) {
+            throw new RuntimeException('Injected translation lookup failure', 1);
+        }
+    });
+
+    expect(fn () => dispatchItemImport($this->version->id, $payload))
+        ->toThrow(static fn (RuntimeException $error) => expect($error->getCode())->toBe(1));
+
+    expect(Item::query()->where('uuid', $payload['Item']['reference'])->exists())->toBeFalse()
+        ->and(ItemData::query()->where('game_version_id', $this->version->id)->exists())->toBeFalse();
+});
+
 it('persists the row when source data changes', function (): void {
     $payload = itemPayload($this->manufacturer->uuid);
 
@@ -330,7 +409,7 @@ function itemPayload(string $manufacturerUuid): array
 {
     return [
         'Item' => [
-            'reference' => '11111111-1111-1111-1111-111111111111',
+            'reference' => fake()->uuid(),
             'className' => 'TEST_WEAPON',
             'type' => 'WeaponPersonal',
             'subType' => 'Medium',

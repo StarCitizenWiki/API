@@ -6,7 +6,9 @@ use App\Models\Game\GameVersion;
 use App\Models\Game\Item;
 use App\Models\Game\ItemData;
 use App\Models\Game\Manufacturer;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     $this->gameVersion = GameVersion::factory()->create([
@@ -1058,7 +1060,7 @@ describe('pagination count cache', function (): void {
 
         $countQueries = fn () => collect(DB::getQueryLog())
             ->pluck('query')
-            ->filter(fn (string $sql) => str_contains($sql, 'count(*) as "aggregate"'))
+            ->filter(fn (string $sql) => preg_match('/count\(\*\) as "?aggregate"?/i', $sql) === 1)
             ->count();
 
         DB::enableQueryLog();
@@ -1076,6 +1078,39 @@ describe('pagination count cache', function (): void {
         DB::disableQueryLog();
     });
 
+    it('expires search counts across standalone imports without indexing them', function (): void {
+        $this->freezeTime();
+        $disk = Storage::fake('scunpacked');
+        config(['queue.default' => 'sync']);
+        $payload = ['Item' => [
+            'reference' => fake()->uuid(),
+            'name' => 'Widget One',
+            'className' => 'WIDGET_ONE',
+            'type' => 'Widget',
+            'stdItem' => ['Manufacturer' => ['UUID' => $this->manufacturer->uuid]],
+        ]];
+        $disk->put('items/widget.json', json_encode($payload, JSON_THROW_ON_ERROR));
+        $this->artisan('game:import-items', ['version' => $this->gameVersion->code])->assertSuccessful();
+        $this->getJson(route('items.index', ['filter' => ['name' => 'Widget']]))->assertOk()->assertJsonPath('meta.total', 1);
+
+        $payload['Item']['name'] = 'Panel One';
+        $disk->put('items/widget.json', json_encode($payload, JSON_THROW_ON_ERROR));
+        $this->artisan('game:import-items', ['version' => $this->gameVersion->code])->assertSuccessful();
+        $panelSearch = route('items.index', ['filter' => ['name' => 'Panel']]);
+        $this->getJson($panelSearch)->assertOk()->assertJsonPath('meta.total', 1);
+        expect(Cache::get('filters:index:items', []))->toBe([]);
+
+        $this->travel(11)->minutes();
+        DB::enableQueryLog();
+        $this->getJson($panelSearch)->assertOk()->assertJsonPath('meta.total', 1);
+
+        $countQueries = collect(DB::getQueryLog())->pluck('query')
+            ->filter(fn (string $sql): bool => preg_match('/count\(\*\) as "?aggregate"?/i', $sql) === 1);
+        expect($countQueries)->toHaveCount(1);
+        DB::disableQueryLog();
+        $this->travelBack();
+    });
+
     it('recounts for a different filter set', function (): void {
         ItemData::factory()
             ->for(Item::factory())
@@ -1089,7 +1124,7 @@ describe('pagination count cache', function (): void {
         DB::flushQueryLog();
         $this->getJson('/api/items?filter[type]=Other')->assertSuccessful();
 
-        expect(collect(DB::getQueryLog())->pluck('query')->filter(fn (string $sql) => str_contains($sql, 'count(*) as "aggregate"'))->count())->toBe(1);
+        expect(collect(DB::getQueryLog())->pluck('query')->filter(fn (string $sql) => preg_match('/count\(\*\) as "?aggregate"?/i', $sql) === 1)->count())->toBe(1);
 
         DB::disableQueryLog();
     });
