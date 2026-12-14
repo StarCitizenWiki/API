@@ -166,7 +166,7 @@ class ResourceNetworkResource extends AbstractItemSpecificationResource
             'is_networked' => $resourceNetwork['IsNetworked'] ?? null,
             'is_relay' => $resourceNetwork['IsRelay'] ?? null,
             'default_priority' => $resourceNetwork['DefaultPriority'] ?? null,
-            'states' => array_map(static function (array $state): array {
+            'states' => array_map(function (array $state): array {
                 $signature = $state['Signature'] ?? null;
                 $deltas = $state['Deltas'] ?? [];
                 $powerRanges = $state['PowerRanges'] ?? [];
@@ -189,10 +189,10 @@ class ResourceNetworkResource extends AbstractItemSpecificationResource
                         'binary_evaluation' => $delta['BinaryEvaluation'] ?? null,
                         'composition' => $delta['Composition'] ?? null,
                     ], $deltas),
-                    'power_ranges' => array_map(static fn (array $range): array => [
+                    'power_ranges' => array_map(fn (array $range): array => [
                         'start' => $range['Start'] ?? null,
                         'modifier' => $range['Modifier'] ?? null,
-                        'register_range' => self::booleanFlag($range['RegisterRange'] ?? null),
+                        'register_range' => $this->nullableBool($range['RegisterRange'] ?? null),
                     ], $powerRanges),
                 ];
             }, $states),

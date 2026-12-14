@@ -14998,7 +14998,7 @@ components:
           format: double
           nullable: true
         max:
-          description: 'Maximum damage per magazine. Games without a magazine limit can return Infinite.'
+          description: 'Maximum damage value from the game data. May be the literal string "Infinite".'
           oneOf:
             -
               type: number
@@ -15009,7 +15009,7 @@ components:
               enum:
                 - Infinite
         maximum:
-          description: 'Deprecated: Use max. Games without a magazine limit can return Infinite.'
+          description: 'Deprecated alias for max.'
           deprecated: true
           oneOf:
             -
