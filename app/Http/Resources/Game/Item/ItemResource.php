@@ -513,7 +513,7 @@ class ItemResource extends AbstractBaseResource
             'is_base_variant' => $itemData->base_id === null,
             'is_craftable' => $itemData->is_craftable,
             'is_lootable' => $itemData->is_lootable,
-            $this->mergeWhen($itemData->is_craftable, [
+            $this->mergeWhen($itemData->is_craftable, fn (): array => [
                 'blueprint' => $this->isFullBlueprintMode($itemData)
                     ? $this->buildFullBlueprintPayload($itemData, $request)
                     : $this->buildBlueprintPayload($itemData, $request),
