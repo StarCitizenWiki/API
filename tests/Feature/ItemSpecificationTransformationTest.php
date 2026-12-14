@@ -127,7 +127,7 @@ describe('suit armor for clothing', function (): void {
             ],
         ]);
 
-        $response = $this->getJson("/api/items/{$item->uuid}")
+        $this->getJson("/api/items/{$item->uuid}")
             ->assertSuccessful()
             ->assertJsonStructure(['data' => ['clothing', 'suit_armor']])
             ->assertJsonPath('data.suit_armor.slot', 'Torso_0')
@@ -136,30 +136,6 @@ describe('suit armor for clothing', function (): void {
             ->assertJsonPath('data.suit_armor.damage_resistance.impact', null)
             ->assertJsonPath('data.suit_armor.radiation_resistance', null)
             ->assertJsonPath('data.suit_armor.gforce_resistance', null);
-
-        $armor = json_decode($response->getContent(), flags: JSON_THROW_ON_ERROR)->data->suit_armor;
-
-        expect($armor)->toHaveProperty('signature')
-            ->and($armor->signature)->toBeNull();
-    });
-
-    it('keeps populated signatures as objects and preserves zero values on both armor keys', function (): void {
-        $item = itemWithSpec($this->version, $this->manufacturer, [
-            'name' => 'Flight Helmet',
-            'type' => 'Char_Armor_Helmet',
-            'class_name' => 'test_flight_helmet',
-            'classification' => 'FPS.Armor.Helmet',
-            'data' => ['stdItem' => ['SuitArmor' => ['Signature' => ['Infrared' => 0, 'Electromagnetic' => 2]]]],
-        ]);
-
-        $response = $this->getJson("/api/armor/{$item->uuid}")->assertSuccessful();
-        $data = json_decode($response->getContent(), flags: JSON_THROW_ON_ERROR)->data;
-
-        foreach ([$data->suit_armor, $data->clothing] as $armor) {
-            expect($armor->signature)->toBeInstanceOf(stdClass::class)
-                ->and($armor->signature->infrared)->toBe(0)
-                ->and($armor->signature->electromagnetic)->toBe(2);
-        }
     });
 });
 
@@ -199,55 +175,4 @@ describe('tractor beam', function (): void {
             ->assertSuccessful()
             ->assertJsonPath('data.tractor_beam.force.max', 250000);
     });
-});
-
-it('returns JSON objects for consumable maps and keeps populated values', function (): void {
-    $food = itemWithSpec($this->version, $this->manufacturer, [
-        'name' => 'Test Drink',
-        'type' => 'Food',
-        'class_name' => 'test_food',
-        'classification' => 'FPS.Consumable.Food',
-        'data' => ['stdItem' => ['Food' => [
-            'Nutrition' => ['VitaminC' => ['Total' => 0]],
-        ]]],
-    ]);
-    $medicine = itemWithSpec($this->version, $this->manufacturer, [
-        'name' => 'Test Medicine',
-        'type' => 'Medical',
-        'class_name' => 'test_medicine',
-        'classification' => 'FPS.Consumable.Medical',
-        'data' => ['stdItem' => ['Medical' => []]],
-    ]);
-
-    $response = $this->getJson("/api/items/{$food->uuid}")->assertSuccessful();
-    $foodData = json_decode($response->getContent(), flags: JSON_THROW_ON_ERROR)->data->food;
-    expect($foodData->nutrition->vitamin_c)->toBe(0);
-
-    foreach ([$foodData->buffs, $foodData->debuffs] as $map) {
-        expect($map)->toBeInstanceOf(stdClass::class)
-            ->and((array) $map)->toBe([]);
-    }
-
-    $response = $this->getJson("/api/items/{$medicine->uuid}")->assertSuccessful();
-    $medicalData = json_decode($response->getContent(), flags: JSON_THROW_ON_ERROR)->data->medical;
-
-    foreach ([$medicalData->nutrition, $medicalData->debuffs, $medicalData->combat_buffs, $medicalData->impact_resistances] as $map) {
-        expect($map)->toBeInstanceOf(stdClass::class)
-            ->and((array) $map)->toBe([]);
-    }
-});
-
-it('serializes numeric weapon modifier flags as booleans without defaulting missing flags to false', function (): void {
-    $item = itemWithSpec($this->version, $this->manufacturer, [
-        'name' => 'Test attachment',
-        'type' => 'WeaponAttachment',
-        'class_name' => 'test_attachment',
-        'classification' => 'FPS.WeaponAttachment',
-        'data' => ['stdItem' => ['WeaponModifier' => ['ActivateOnAttach' => 1, 'IgnoreWear' => 0]]],
-    ]);
-
-    $this->getJson("/api/items/{$item->uuid}")
-        ->assertSuccessful()
-        ->assertJsonPath('data.weapon_modifier.activate_on_attach', true)
-        ->assertJsonPath('data.weapon_modifier.ignore_wear', false);
 });

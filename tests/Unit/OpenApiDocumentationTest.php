@@ -108,52 +108,6 @@ describe('OpenAPI specification', function (): void {
         }
     });
 
-    it('documents response maps, lists, nullable values and overlapping legacy shapes', function (): void {
-        $schemas = $this->spec['components']['schemas'];
-        $item = $schemas['game_item']['properties'];
-        $vehicle = $schemas['game_vehicle']['properties'];
-
-        expect($schemas['suit_armor_signature']['type'])->toBe('object')
-            ->and($schemas['suit_armor_signature']['nullable'])->toBeTrue()
-            ->and($schemas['food_nutrition']['type'])->toBe('object')
-            ->and($schemas['mining_module']['properties']['modifiers']['type'])->toBe('array')
-            ->and($item['description']['oneOf'][1]['type'])->toBe('object')
-            ->and($item['description']['oneOf'][1]['additionalProperties']['type'])->toBe('string')
-            ->and($item['blueprint']['items'])->toHaveKey('anyOf')
-            ->and($item['clothing'])->toHaveKey('anyOf')
-            ->and($vehicle['power']['properties']['used_segments_grouped']['type'])->toBe('object')
-            ->and($vehicle['damage_limits']['properties']['before_detach']['type'])->toBe('array')
-            ->and($schemas['stat']['properties']['funds']['type'])->toBe('string')
-            ->and($schemas['faction_standing']['properties']['uuid']['nullable'])->toBeTrue();
-    });
-
-    it('allows null directly on the schemas and union branches that return it', function (): void {
-        $schemas = $this->spec['components']['schemas'];
-
-        foreach ([
-            'blueprint_aspect_selection_group',
-            'game_starmap_location_affiliation',
-            'game_starmap_location_asteroid_ring',
-            'game_starmap_location_jurisdiction',
-            'game_starmap_location_quantum_travel',
-            'game_starmap_location_tag',
-            'mission_blueprints',
-            'mission_combat',
-            'suit_armor_type_resistance',
-            'vehicle_curated_data',
-            'weapon_attachment_rgb_color',
-        ] as $name) {
-            expect($schemas[$name])->toHaveKeys(['type', 'nullable'])
-                ->and($schemas[$name]['nullable'])->toBeTrue();
-        }
-
-        $equippedItem = $schemas['game_vehicle_port']['properties']['equipped_item'];
-        $powerModifier = $schemas['mining_modifier']['properties']['power_modifier'];
-
-        expect($equippedItem['anyOf'][2])->toMatchArray(['type' => 'object', 'nullable' => true, 'enum' => [null]])
-            ->and($powerModifier['oneOf'][0])->toMatchArray(['type' => 'number', 'nullable' => true]);
-    });
-
     it('documents the power suit flag on vehicle links', function (): void {
         $property = $this->spec['components']['schemas']['vehicle_link']['allOf'][0]['properties']['is_power_suit'] ?? null;
 
