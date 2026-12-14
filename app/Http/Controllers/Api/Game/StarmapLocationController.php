@@ -190,10 +190,10 @@ class StarmapLocationController extends Controller
         ];
     }
 
-    private function buildBaseQuery(Request $request): QueryBuilder
+    private function buildBaseQuery(Request $request, int $versionId): QueryBuilder
     {
         return QueryBuilder::for(StarmapLocationData::class, $request)
-            ->forRequestedOrDefaultVersion($this->gameVersionCode())
+            ->where('game_starmap_location_data.game_version_id', $versionId)
             ->whereNotNull('game_starmap_location_data.system')
             ->allowedFilters(...$this->allowedFilters())
             ->allowedIncludes('amenities')
@@ -342,9 +342,14 @@ class StarmapLocationController extends Controller
     {
         FilterInput::validate($request, $this->filterInputRules());
 
-        return StarmapLocationResource::collection(
-            $this->buildBaseQuery($request)->jsonPaginate()
-        )->additional(['meta' => ['valid_relations' => ['amenities']]]);
+        $version = $this->gameVersion();
+        $locations = $this->buildBaseQuery($request, $version->id)->jsonPaginate();
+        $locations->getCollection()->each(
+            static fn (StarmapLocationData $location) => $location->setRelation('gameVersion', $version),
+        );
+
+        return StarmapLocationResource::collection($locations)
+            ->additional(['meta' => ['valid_relations' => ['amenities']]]);
     }
 
     #[OA\Get(
