@@ -182,17 +182,17 @@ class FoodResource extends AbstractItemSpecificationResource
         }
 
         return [
-            'nutrition' => collect(Arr::get($food, 'Nutrition', []))->mapWithKeys(fn ($value, $key) => [
+            'nutrition' => (object) collect(Arr::get($food, 'Nutrition', []))->mapWithKeys(fn ($value, $key) => [
                 Str::snake($key) => Arr::get($value, 'Total'),
-            ]),
+            ])->all(),
 
-            'buffs' => collect(Arr::get($food, 'Buffs', []))->mapWithKeys(fn ($buff) => [
+            'buffs' => (object) collect(Arr::get($food, 'Buffs', []))->mapWithKeys(fn ($buff) => [
                 Str::snake(Arr::get($buff, 'Type')) => Arr::get($buff, 'Duration', 0),
-            ]),
+            ])->all(),
 
-            'debuffs' => collect(Arr::get($food, 'Debuffs', []))->mapWithKeys(fn ($buff) => [
+            'debuffs' => (object) collect(Arr::get($food, 'Debuffs', []))->mapWithKeys(fn ($buff) => [
                 Str::snake(Arr::get($buff, 'Type')) => Arr::get($buff, 'Duration', 0),
-            ]),
+            ])->all(),
 
             'container' => [
                 'type' => Arr::get($food, 'Container.Type'),

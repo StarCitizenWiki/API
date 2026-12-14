@@ -13,10 +13,9 @@ use OpenApi\Attributes as OA;
     properties: [
         new OA\Property(
             property: 'value',
-            nullable: true,
             oneOf: [
                 new OA\Schema(type: 'string'),
-                new OA\Schema(type: 'integer'),
+                new OA\Schema(type: 'number', nullable: true),
                 new OA\Schema(type: 'boolean'),
             ]
         ),

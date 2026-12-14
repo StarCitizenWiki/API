@@ -13,7 +13,7 @@ use OpenApi\Attributes as OA;
     title: 'RSI Stats',
     description: 'Statistics about Star Citizen crowdfunding: fans, fleet, and funds (USD)',
     properties: [
-        new OA\Property(property: 'funds', description: 'Crowdfunding funds raised in USD', type: 'number', format: 'float', example: 962878547.56),
+        new OA\Property(property: 'funds', description: 'Crowdfunding funds raised in USD as a decimal string, preserving cents.', type: 'string', example: '962878547.56'),
         new OA\Property(property: 'fans', description: 'Number of registered fans', type: 'integer', example: 6433852),
         new OA\Property(property: 'fleet', description: 'Total Star Citizen fleet size', type: 'integer', example: 6433852),
         new OA\Property(property: 'timestamp', description: 'When the snapshot was taken', type: 'string', format: 'date-time', example: '2026-04-13T00:00:00Z', nullable: true),

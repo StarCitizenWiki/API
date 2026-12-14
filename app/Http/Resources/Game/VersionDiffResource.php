@@ -16,8 +16,8 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'entity_type', type: 'string', example: 'item'),
         new OA\Property(property: 'entity_id', type: 'integer', example: 42),
         new OA\Property(property: 'change_type', type: 'string', example: 'modified'),
-        new OA\Property(property: 'column_changes', type: 'object', example: '{"name": {"old": "Old Name", "new": "New Name"}}'),
-        new OA\Property(property: 'data_changes', type: 'object', example: '{"stdItem.Mass": {"old": 5, "new": 7}}'),
+        new OA\Property(property: 'column_changes', type: 'object', example: '{"name": {"old": "Old Name", "new": "New Name"}}', nullable: true),
+        new OA\Property(property: 'data_changes', type: 'object', example: '{"stdItem.Mass": {"old": 5, "new": 7}}', nullable: true),
     ],
     type: 'object'
 )]

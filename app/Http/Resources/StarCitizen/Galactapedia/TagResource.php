@@ -13,7 +13,7 @@ use OpenApi\Attributes as OA;
     title: 'Galactapedia article tag',
     description: 'Tag of an article',
     properties: [
-        new OA\Property(property: 'id', type: 'string'),
+        new OA\Property(property: 'id', type: 'string', nullable: true),
         new OA\Property(property: 'name', type: 'string'),
     ],
     type: 'object'

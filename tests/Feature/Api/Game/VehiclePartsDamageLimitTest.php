@@ -78,3 +78,13 @@ it('reports matching destruction damage on index and show', function (): void {
         expect($shown)->toBe($indexed[$vehicleData->vehicle->uuid]);
     }
 });
+
+it('serializes missing acceleration as an empty object and damage thresholds as a list', function (): void {
+    $response = $this->getJson("/api/vehicles/{$this->alpha->vehicle->uuid}")->assertOk();
+    $vehicle = json_decode($response->getContent(), flags: JSON_THROW_ON_ERROR)->data;
+
+    expect($vehicle->agility->acceleration)->toBeInstanceOf(stdClass::class)
+        ->and((array) $vehicle->agility->acceleration)->toBe([])
+        ->and($vehicle->damage_limits->before_destruction)->toBeArray()
+        ->and($vehicle->damage_limits->before_destruction[0]->Name)->toBe('Body');
+});

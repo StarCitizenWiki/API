@@ -45,10 +45,12 @@ use OpenApi\Attributes as OA;
         ),
         new OA\Property(
             property: 'uses',
-            description: 'Deprecated: use usage.uses.',
-            type: 'integer',
-            example: 5,
-            nullable: true,
+            description: 'Deprecated: use usage.uses. Legacy values may be formatted strings.',
+            oneOf: [
+                new OA\Schema(type: 'integer', nullable: true),
+                new OA\Schema(type: 'string'),
+            ],
+            example: '5',
             deprecated: true
         ),
         new OA\Property(
@@ -61,23 +63,16 @@ use OpenApi\Attributes as OA;
         ),
         new OA\Property(
             property: 'modifiers',
-            description: 'Gameplay-impacting modifiers applied while the module is active or installed.',
-            properties: [
-                new OA\Property(property: 'mining_laser_power_percent', description: 'Multiplicative change to mining laser power. 150 boosts power by 50%; 85 lowers by 15%.', type: 'double', example: 135, nullable: true),
-                new OA\Property(property: 'extraction_laser_power_percent', description: 'Multiplier on extraction beam power. Lower values mean slower extraction but often reduce inert material.', type: 'double', example: 95, nullable: true),
-                new OA\Property(property: 'optimal_charge_window_percent', description: 'Change to the size of the optimal (green) window. Positive widens, negative shrinks. Range seen: -10 to +40.', type: 'double', example: 40, nullable: true),
-                new OA\Property(property: 'optimal_charge_rate_percent', description: 'Change to the ideal charge rate speed. Higher values speed charging; negatives slow it. Range seen: -20 to +60.', type: 'double', example: 60, nullable: true),
-                new OA\Property(property: 'all_charge_rates_percent', description: 'Flat multiplier to all charge-rate bands when present. Range seen: +5 to +24.', type: 'double', example: 24, nullable: true),
-                new OA\Property(property: 'inert_material_modifier_percent', description: 'Reduction to inert material collected. Positive values in data mean less inert material (e.g., 6, 24).', type: 'double', example: 24, nullable: true),
-                new OA\Property(property: 'resistance_percent', description: 'Change to deposit resistance (hardness). Positive makes rock more resistant; negative softens. Range seen: -24.8 to +15.5.', type: 'double', example: -15, nullable: true),
-                new OA\Property(property: 'instability_percent', description: 'Change to laser instability. Negative stabilizes, positive increases jitter. Range seen: -20 to +10.', type: 'double', example: -10, nullable: true),
-                new OA\Property(property: 'shatter_damage_percent', description: 'Change to damage taken when the rock shatters. Negative reduces hazard; positive increases. Range seen: -30 to +40.', type: 'double', example: -30, nullable: true),
-                new OA\Property(property: 'overcharge_rate_percent', description: 'Change to catastrophic/overcharge rate. Negative lowers risk, positive increases. Range seen: -80 to +60.', type: 'double', example: -60, nullable: true),
-                new OA\Property(property: 'cluster_factor', description: 'Scaling applied to cluster-related calculations for fracture/extraction when present.', type: 'double', example: 1.35, nullable: true),
-                new OA\Property(property: 'damage_multiplier', description: 'General damage multiplier used by modules. Observed range: 0.85-1.50.', type: 'double', example: 1.35, nullable: true),
-            ],
-            type: 'object',
-            nullable: true
+            description: 'Legacy display rows with raw numeric or formatted game values.',
+            type: 'array',
+            items: new OA\Items(
+                properties: [
+                    new OA\Property(property: 'name', type: 'string'),
+                    new OA\Property(property: 'display_name', type: 'string'),
+                    new OA\Property(property: 'value', ref: '#/components/schemas/mining_modifier_value'),
+                ],
+                type: 'object'
+            ),
         ),
     ],
     type: 'object',

@@ -227,8 +227,8 @@ class WeaponModifierResource extends AbstractItemSpecificationResource
         $zeroing = Arr::get($weaponModifier, 'Zeroing', []);
 
         return [
-            'activate_on_attach' => Arr::get($weaponModifier, 'ActivateOnAttach'),
-            'ignore_wear' => Arr::get($weaponModifier, 'IgnoreWear'),
+            'activate_on_attach' => self::booleanFlag(Arr::get($weaponModifier, 'ActivateOnAttach')),
+            'ignore_wear' => self::booleanFlag(Arr::get($weaponModifier, 'IgnoreWear')),
 
             $this->mergeWhen(! collect($base)->reject(fn ($val) => $val == 0)->every(fn ($val) => (float) $val === 1.0), [
                 'base' => [
@@ -293,7 +293,7 @@ class WeaponModifierResource extends AbstractItemSpecificationResource
                     'second_zoom_scale' => Arr::get($aim, 'SecondZoomScale'),
                     'zoom_time_scale' => Arr::get($aim, 'ZoomTimeScale'),
                     'zoom_time_change' => round(Arr::get($aim, 'ZoomTimeScale', 1) - 1, 2),
-                    'hide_weapon_in_ads' => Arr::get($aim, 'HideWeaponInAds'),
+                    'hide_weapon_in_ads' => self::booleanFlag(Arr::get($aim, 'HideWeaponInAds')),
                     'fstop_multiplier' => Arr::get($aim, 'FstopMultiplier'),
                 ],
             ]),

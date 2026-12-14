@@ -46,6 +46,15 @@ abstract class AbstractItemSpecificationResource extends AbstractBaseResource
         return is_array($stdItem) ? $stdItem : [];
     }
 
+    protected static function booleanFlag(mixed $value): ?bool
+    {
+        return match ($value) {
+            true, 1, '1' => true,
+            false, 0, '0' => false,
+            default => null,
+        };
+    }
+
     protected function buildDamageArray(array $damageData, ?string $typePrefix = null): array
     {
         $damages = [];

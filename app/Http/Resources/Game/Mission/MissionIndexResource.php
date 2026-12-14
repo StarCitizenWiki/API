@@ -132,7 +132,7 @@ use OpenApi\Attributes as OA;
             nullable: true
         ),
         new OA\Property(property: 'reward_scope', type: 'string', nullable: true),
-        new OA\Property(property: 'reputation_amount', type: 'integer'),
+        new OA\Property(property: 'reputation_amount', type: 'integer', nullable: true),
         new OA\Property(property: 'version', type: 'string', nullable: true),
         new OA\Property(property: 'game_version', description: 'Deprecated: Use version', type: 'string', nullable: true, deprecated: true),
         new OA\Property(property: 'link', type: 'string', format: 'uri'),

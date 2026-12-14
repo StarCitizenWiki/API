@@ -60,3 +60,11 @@ it('omits reward_groups and reward_items when there are none', function (): void
         ->assertJsonPath('data.reward_groups', null)
         ->assertJsonPath('data.reward_items', null);
 });
+
+it('serializes an empty merged location map as an object', function (): void {
+    $response = $this->getJson("/api/missions/{$this->mission->uuid}")->assertSuccessful();
+    $mission = json_decode($response->getContent(), flags: JSON_THROW_ON_ERROR)->data;
+
+    expect($mission->merged_locations)->toBeInstanceOf(stdClass::class)
+        ->and((array) $mission->merged_locations)->toBe([]);
+});

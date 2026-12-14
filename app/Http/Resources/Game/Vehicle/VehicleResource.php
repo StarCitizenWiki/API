@@ -230,8 +230,8 @@ use OpenApi\Attributes as OA;
             property: 'speed',
             description: 'Flight speed characteristics in m/s.',
             properties: [
-                new OA\Property(property: 'scm', description: 'Space Combat Maneuvering speed in m/s.', type: 'number', example: 260),
-                new OA\Property(property: 'max', description: 'Maximum speed in m/s.', type: 'number', example: 1425),
+                new OA\Property(property: 'scm', description: 'Space Combat Maneuvering speed in m/s.', type: 'number', example: 260, nullable: true),
+                new OA\Property(property: 'max', description: 'Maximum speed in m/s.', type: 'number', example: 1425, nullable: true),
                 new OA\Property(property: 'boost_forward', description: 'Forward boost speed in m/s.', type: 'number', example: 610, nullable: true),
                 new OA\Property(property: 'boost_backward', description: 'Backward boost speed in m/s.', type: 'number', example: 280, nullable: true),
                 new OA\Property(property: 'zero_to_scm', description: 'Time from zero to SCM speed in seconds.', type: 'number', example: 2.04, nullable: true),
@@ -464,16 +464,30 @@ use OpenApi\Attributes as OA;
             properties: [
                 new OA\Property(
                     property: 'before_destruction',
-                    description: 'Map of part name => damage capacity before destruction.',
-                    type: 'object',
-                    example: ['Nose' => 2500, 'Body' => 2500],
+                    description: 'Damage thresholds by vehicle part before destruction.',
+                    type: 'array',
+                    items: new OA\Items(
+                        properties: [
+                            new OA\Property(property: 'Name', type: 'string'),
+                            new OA\Property(property: 'HP', type: 'number'),
+                            new OA\Property(property: 'DestructionDamage', type: 'number'),
+                        ],
+                        type: 'object',
+                    ),
                     nullable: true
                 ),
                 new OA\Property(
                     property: 'before_detach',
-                    description: 'Map of part name => damage before detachment.',
-                    type: 'object',
-                    example: ['WingTipLeft' => 1000, 'WingTipRight' => 1000],
+                    description: 'Damage thresholds by vehicle part before detach.',
+                    type: 'array',
+                    items: new OA\Items(
+                        properties: [
+                            new OA\Property(property: 'Name', type: 'string'),
+                            new OA\Property(property: 'HP', type: 'number'),
+                            new OA\Property(property: 'DetachDamage', type: 'number'),
+                        ],
+                        type: 'object',
+                    ),
                     nullable: true
                 ),
             ],
@@ -558,10 +572,10 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'ir_shields', description: 'Infrared signature with shields active.', type: 'number', example: 14320, nullable: true),
                 new OA\Property(property: 'em_quantum', description: 'Electromagnetic signature with quantum drive active.', type: 'number', example: 30458, nullable: true),
                 new OA\Property(property: 'em_shields', description: 'Electromagnetic signature with shields active.', type: 'number', example: 14320, nullable: true),
-                new OA\Property(property: 'em_groups_quantum', description: 'EM signature groups with quantum drive active.', type: 'array', items: new OA\Items(type: 'number'), nullable: true),
-                new OA\Property(property: 'em_groups_shields', description: 'EM signature groups with shields active.', type: 'array', items: new OA\Items(type: 'number'), nullable: true),
-                new OA\Property(property: 'em_segment_groups_quantum', description: 'EM segment groups with quantum drive active.', type: 'array', items: new OA\Items(type: 'number'), nullable: true),
-                new OA\Property(property: 'em_segment_groups_shields', description: 'EM segment groups with shields active.', type: 'array', items: new OA\Items(type: 'number'), nullable: true),
+                new OA\Property(property: 'em_groups_quantum', description: 'EM signature groups with quantum drive active.', type: 'object', additionalProperties: new OA\AdditionalProperties(type: 'number'), nullable: true),
+                new OA\Property(property: 'em_groups_shields', description: 'EM signature groups with shields active.', type: 'object', additionalProperties: new OA\AdditionalProperties(type: 'number'), nullable: true),
+                new OA\Property(property: 'em_segment_groups_quantum', description: 'EM segment groups with quantum drive active.', type: 'object', additionalProperties: new OA\AdditionalProperties(type: 'number'), nullable: true),
+                new OA\Property(property: 'em_segment_groups_shields', description: 'EM segment groups with shields active.', type: 'object', additionalProperties: new OA\AdditionalProperties(type: 'number'), nullable: true),
                 new OA\Property(property: 'em_per_segment', description: 'EM signature per segment.', type: 'number', nullable: true),
             ],
             type: 'object',
@@ -576,8 +590,8 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'usage_quantum_pct', description: 'Percentage of cooling used by quantum drive.', type: 'number', nullable: true),
                 new OA\Property(property: 'used_segments_shields', description: 'Cooling segments consumed by shields.', type: 'number', nullable: true),
                 new OA\Property(property: 'used_segments_quantum', description: 'Cooling segments consumed by quantum drive.', type: 'number', nullable: true),
-                new OA\Property(property: 'used_segments_shields_grouped', description: 'Grouped cooling segments for shields.', type: 'array', items: new OA\Items(type: 'number'), nullable: true),
-                new OA\Property(property: 'used_segments_quantum_grouped', description: 'Grouped cooling segments for quantum drive.', type: 'array', items: new OA\Items(type: 'number'), nullable: true),
+                new OA\Property(property: 'used_segments_shields_grouped', description: 'Grouped cooling segments for shields.', type: 'object', additionalProperties: new OA\AdditionalProperties(type: 'number'), nullable: true),
+                new OA\Property(property: 'used_segments_quantum_grouped', description: 'Grouped cooling segments for quantum drive.', type: 'object', additionalProperties: new OA\AdditionalProperties(type: 'number'), nullable: true),
             ],
             type: 'object',
             nullable: true
@@ -589,7 +603,7 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'generation_segments', description: 'Total power generation segments available.', type: 'number', nullable: true),
                 new OA\Property(property: 'used_segments_shields', description: 'Power segments consumed by shields.', type: 'number', nullable: true),
                 new OA\Property(property: 'used_segments_quantum', description: 'Power segments consumed by quantum drive.', type: 'number', nullable: true),
-                new OA\Property(property: 'used_segments_grouped', description: 'Grouped power segments consumed.', type: 'array', items: new OA\Items(type: 'number'), nullable: true),
+                new OA\Property(property: 'used_segments_grouped', description: 'Grouped power segments consumed.', type: 'object', additionalProperties: new OA\AdditionalProperties(type: 'number'), nullable: true),
             ],
             type: 'object',
             nullable: true
@@ -606,7 +620,7 @@ use OpenApi\Attributes as OA;
             nullable: true,
             additionalProperties: new OA\AdditionalProperties(
                 properties: [
-                    new OA\Property(property: 'type', type: 'string', example: 'FixedPowerPool'),
+                    new OA\Property(property: 'type', type: 'string', example: 'FixedPowerPool', nullable: true),
                     new OA\Property(property: 'item_type', type: 'string', example: 'WeaponGun'),
                     new OA\Property(property: 'size', description: 'Power pool size. -1 indicates unlimited.', type: 'integer', example: 4),
                 ],
@@ -1056,11 +1070,11 @@ class VehicleResource extends AbstractBaseResource
                 'em_quantum' => $emission['EmQuantum'] ?? null,
                 'em_shields' => $emission['EmShields'] ?? null,
 
-                'em_groups_quantum' => $emission['EmGroupsQuantum'] ?? null,
-                'em_groups_shields' => $emission['EmGroupsShields'] ?? null,
+                'em_groups_quantum' => $this->groupedSegments($emission['EmGroupsQuantum'] ?? null),
+                'em_groups_shields' => $this->groupedSegments($emission['EmGroupsShields'] ?? null),
 
-                'em_segment_groups_quantum' => $emission['EmSegmentGroupsQuantum'] ?? null,
-                'em_segment_groups_shields' => $emission['EmSegmentGroupsShields'] ?? null,
+                'em_segment_groups_quantum' => $this->groupedSegments($emission['EmSegmentGroupsQuantum'] ?? null),
+                'em_segment_groups_shields' => $this->groupedSegments($emission['EmSegmentGroupsShields'] ?? null),
 
                 'em_per_segment' => $emission['EmPerSegment'] ?? null,
             ],
@@ -1073,15 +1087,15 @@ class VehicleResource extends AbstractBaseResource
                 'used_segments_shields' => $cooling['UsedSegmentsShields'] ?? null,
                 'used_segments_quantum' => $cooling['UsedSegmentsQuantum'] ?? null,
 
-                'used_segments_shields_grouped' => $cooling['UsedSegmentsShieldsGrouped'] ?? null,
-                'used_segments_quantum_grouped' => $cooling['UsedSegmentsQuantumGrouped'] ?? null,
+                'used_segments_shields_grouped' => $this->groupedSegments($cooling['UsedSegmentsShieldsGrouped'] ?? null),
+                'used_segments_quantum_grouped' => $this->groupedSegments($cooling['UsedSegmentsQuantumGrouped'] ?? null),
             ],
 
             'power' => [
                 'generation_segments' => $power['GenerationSegments'] ?? null,
                 'used_segments_shields' => $power['UsedSegmentsShields'] ?? null,
                 'used_segments_quantum' => $power['UsedSegmentsQuantum'] ?? null,
-                'used_segments_grouped' => $power['UsedSegmentsGrouped'] ?? null,
+                'used_segments_grouped' => $this->groupedSegments($power['UsedSegmentsGrouped'] ?? null),
             ],
 
             $this->mergeWhen(
@@ -1511,5 +1525,10 @@ class VehicleResource extends AbstractBaseResource
             'angular_velocity_modifier' => $noFuelParams['AngularVelocityModifier'] ?? null,
             'legacy_max_speed' => $noFuelParams['LegacyMaxSpeed'] ?? null,
         ];
+    }
+
+    private function groupedSegments(mixed $segments): ?object
+    {
+        return is_array($segments) ? (object) $segments : null;
     }
 }

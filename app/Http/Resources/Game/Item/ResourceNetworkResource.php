@@ -192,7 +192,7 @@ class ResourceNetworkResource extends AbstractItemSpecificationResource
                     'power_ranges' => array_map(static fn (array $range): array => [
                         'start' => $range['Start'] ?? null,
                         'modifier' => $range['Modifier'] ?? null,
-                        'register_range' => $range['RegisterRange'] ?? null,
+                        'register_range' => self::booleanFlag($range['RegisterRange'] ?? null),
                     ], $powerRanges),
                 ];
             }, $states),

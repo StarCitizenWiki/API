@@ -94,12 +94,12 @@ class MedicineResource extends FoodResource
 
         $return = [
             ...parent::toArray($request),
-            'combat_buffs' => collect(Arr::get($medicine, 'Buffs', []))
+            'combat_buffs' => (object) collect(Arr::get($medicine, 'Buffs', []))
                 ->reject(fn ($value) => ! in_array($value['Type'], $combatBuffs, true))
                 ->mapWithKeys(fn ($value) => [
                     str_replace(['_mask'], '', Str::snake($value['Type'])) => true,
                 ])->toArray(),
-            'impact_resistances' => collect(Arr::get($medicine, 'Buffs', []))
+            'impact_resistances' => (object) collect(Arr::get($medicine, 'Buffs', []))
                 ->reject(fn ($value) => ! in_array($value['Type'], $impactResistance, true))
                 ->mapWithKeys(fn ($value) => [
                     str_replace(['impact_resistance_', '_mask'], '', Str::snake($value['Type'])) => true,

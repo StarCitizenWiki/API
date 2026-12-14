@@ -473,7 +473,7 @@ class MissionResource extends AbstractBaseResource
 
             'merged_locations' => $this->when(
                 $this->resource->relationLoaded('starmapLocations'),
-                fn (): array => $locationResource->mapMergedLocations($this->resource->starmapLocations, $request),
+                fn (): object => (object) $locationResource->mapMergedLocations($this->resource->starmapLocations, $request),
             ),
             'has_rewards' => $this->computeHasRewards($data),
             'has_combat_section' => $this->computeHasCombatSection($data),

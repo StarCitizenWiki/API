@@ -70,6 +70,7 @@ use OpenApi\Attributes as OA;
     title: 'Suit Armor Signature',
     description: 'Map of signature emission types (snake_case) to emission values.',
     type: 'object',
+    nullable: true,
     additionalProperties: new OA\AdditionalProperties(type: 'number'),
 )]
 #[OA\Schema(
@@ -137,7 +138,6 @@ use OpenApi\Attributes as OA;
                 'electromagnetic' => 5,
                 'infrared' => 2,
             ],
-            nullable: true
         ),
 
         new OA\Property(
@@ -250,7 +250,7 @@ class SuitArmorResource extends AbstractItemSpecificationResource
                 ->mapWithKeys(static fn ($value, $key) => [
                     Str::snake($key) => $value,
                 ])
-                ->toArray(),
+                ->all() ?: null,
             'temp_resistance_min' => Arr::get($data, 'stdItem.TemperatureResistance.Minimum'),
             'temp_resistance_max' => Arr::get($data, 'stdItem.TemperatureResistance.Maximum'),
             'radiation_resistance' => Arr::has($stdItem, 'RadiationResistance')
