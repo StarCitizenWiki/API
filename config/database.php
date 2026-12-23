@@ -2,6 +2,11 @@
 
 use Illuminate\Support\Str;
 use Pdo\Mysql;
+use Pdo\Pgsql;
+
+$pgsqlOptions = extension_loaded('pdo_pgsql') ? [
+    Pgsql::ATTR_DISABLE_PREPARES => true,
+] : [];
 
 return [
 
@@ -62,6 +67,7 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => 'prefer',
+            'options' => $pgsqlOptions,
         ],
 
         'sqlsrv' => [
