@@ -2387,3 +2387,100 @@ describe('spliced fallbacks', function (): void {
             ->and($pantsWindfall->fresh()->base_id)->toBeNull();
     });
 });
+
+describe('product lines', function (): void {
+    beforeEach(function (): void {
+        $this->version = GameVersion::query()->create(['code' => '4.10.3-lines-LIVE', 'channel' => 'live', 'released_at' => now(), 'is_default' => true]);
+
+        $this->makeItem = fn (string $name, string $className, string $subType = 'Personal', array $tags = ['plush'], string $type = 'Misc'): ItemData => ItemData::query()->create([
+            'item_id' => Item::query()->create(['uuid' => fake()->uuid()])->id,
+            'game_version_id' => $this->version->id,
+            'manufacturer_id' => $this->manufacturer->id,
+            'name' => $name,
+            'class_name' => $className,
+            'type' => $type,
+            'sub_type' => $subType,
+            'classification' => null,
+            'is_player_relevant' => true,
+            'data' => ['stdItem' => ['Tags' => $tags]],
+        ]);
+    });
+
+    it('groups a product line across model numbers and sub types', function (): void {
+        $luminalia = ($this->makeItem)('Pico the Penguin Luminalia Plushie', 'Carryable_2H_CY_toy_plushie_penguin_2_c', 'Flair_Static');
+        $members = [
+            $luminalia,
+            ($this->makeItem)('Pico the Penguin Party Animal Green Plushie', 'Carryable_2H_CY_toy_plushie_penguin_1_b'),
+            ($this->makeItem)('Pico the Penguin Squadron 42 Plushie', 'Carryable_2H_CY_toy_plushie_penguin_1_c'),
+            ($this->makeItem)('Pico the Penguin Plushie', 'Carryable_2H_CY_toy_plushie_penguin_1_destroyed_a'),
+            ($this->makeItem)('Pico the Penguin Plushie', 'Carryable_2H_CY_toy_plushie_penguin_2_a'),
+            ($this->makeItem)('Pico the Penguin Party Animal Orange Plushie', 'Carryable_2H_CY_toy_plushie_penguin_2_b'),
+            ($this->makeItem)('Pico the Penguin Party Animal Orange Plushie', 'Carryable_2H_CY_toy_plushie_penguin_2_b_Triggerfish'),
+            ($this->makeItem)('Pico the Penguin Plushie', 'Carryable_2H_CY_toy_plushie_penguin_3_a'),
+            ($this->makeItem)('Pico the Penguin Plushie', 'Carryable_2H_CY_toy_plushie_penguin_3_a_Triggerfish'),
+            ($this->makeItem)('Pico the Penguin Party Animal Purple Plushie', 'Carryable_2H_CY_toy_plushie_penguin_3_b'),
+        ];
+        $base = ($this->makeItem)('Pico the Penguin Plushie', 'Carryable_2H_CY_toy_plushie_penguin_1_a');
+
+        new ComputeItemVariantGroupsJob($this->version->id)->handle();
+
+        $groups = VariantGroup::query()->where('game_version_id', $this->version->id)->get();
+        expect($groups)->toHaveCount(1)
+            ->and($groups->first()->items()->count())->toBe(11)
+            ->and($base->fresh()->base_id)->toBeNull();
+
+        foreach ($members as $member) {
+            expect($member->fresh()->base_id)->toBe($base->id);
+        }
+    });
+
+    it('keeps different products and carry sizes apart', function (): void {
+        ($this->makeItem)('Finley the Stormwal Plushie', 'Carryable_1H_CY_toy_plushy_orison_whale_1_a');
+        ($this->makeItem)('Francis the Stormwal Plushie', 'Carryable_1H_CY_toy_plushy_orison_whale_1_b');
+        ($this->makeItem)('Finley the Stormwal Large Plushie', 'Carryable_2H_CY_toy_plushy_orison_whale_1_a');
+        ($this->makeItem)('Francis the Stormwal Large Plushie', 'Carryable_2H_CY_toy_plushy_orison_whale_1_b');
+        $corsair = ($this->makeItem)('Corsair Plushie', 'Carryable_1H_CY_toy_plushy_corsair_1_a');
+
+        new ComputeItemVariantGroupsJob($this->version->id)->handle();
+
+        $groups = VariantGroup::query()->where('game_version_id', $this->version->id)->withCount('items')->get();
+        expect($groups->pluck('items_count')->all())->toBe([2, 2])
+            ->and(VariantGroupItem::query()->where('item_data_id', $corsair->id)->exists())->toBeFalse();
+    });
+
+    it('groups product lines numbered by colour', function (): void {
+        foreach (['Amber' => '14', 'Apricot' => '03', 'Aqua' => '06'] as $colour => $number) {
+            ($this->makeItem)("mobiGlas {$colour} Casing", "MobiGlas_{$number}", 'Personal', [], 'MobiGlas');
+        }
+
+        new ComputeItemVariantGroupsJob($this->version->id)->handle();
+
+        $groups = VariantGroup::query()->where('game_version_id', $this->version->id)->withCount('items')->get();
+        expect($groups->pluck('items_count')->all())->toBe([3]);
+    });
+
+    it('does not merge numbered items without a shared product line', function (array $items, string $type): void {
+        foreach ($items as $className => $name) {
+            ($this->makeItem)($name, $className, 'UNDEFINED', [], $type);
+        }
+
+        new ComputeItemVariantGroupsJob($this->version->id)->handle();
+
+        expect(VariantGroup::query()->where('game_version_id', $this->version->id)->exists())->toBeFalse();
+    })->with([
+        'functional chips' => [[
+            'FPS_Consumable_HackingChip_Level_1_Access' => 'PYAM Security Keycard',
+            'FPS_Consumable_HackingChip_Level_2_Access' => 'PYAM Supervisor Keycard',
+            'Carryable_1H_SQ_Pyro_Serverblade_1' => 'DCHS-01 Executive Access Protocols Comp-Board',
+            'Carryable_1H_SQ_Pyro_Serverblade_2' => 'DCHS-02 Security Encryption Comp-Board',
+        ], 'RemovableChip'],
+        'different subjects' => [[
+            'Carryable_1H_CY_flair_poster_HT_BIS_1_a' => 'Vulture 2953 Ship Showdown Poster',
+            'Carryable_1H_CY_flair_poster_HT_BIS_2_a' => 'F8C Lightning 2954 Ship Showdown Poster',
+        ], 'Misc'],
+        'identical generic names' => [[
+            'un_personal_tube_1_a' => 'Personal Care Product',
+            'un_personal_tube_2_a' => 'Personal Care Product',
+        ], 'Misc'],
+    ]);
+});

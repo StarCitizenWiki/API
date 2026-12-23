@@ -52,8 +52,10 @@ class ItemVariantResolver
         ['classification-prefix', 'FPS.Armor.', 'findArmorLineGroup'],
         ['classification-prefix', 'FPS.Weapon', 'findWeaponDomainGroup'],
         ['type-prefix', 'Char_', 'findVariantGroupFromStem'],
-        ['any', '', 'findTagOrClassNameGroup'],
+        ['any', '', 'findProductLineOrFallbackGroup'],
     ];
+
+    private const array FUNCTIONAL_TYPES = ['RemovableChip'];
 
     private const array WEAPON_KIND_LEXICON = [
         'Sniper Rifle',
@@ -703,6 +705,75 @@ class ItemVariantResolver
         }
 
         throw new \LogicException('PATTERN_ROUTES must end with an any route.');
+    }
+
+    /** @return array<int, ItemData> */
+    private function findProductLineOrFallbackGroup(ItemData $itemData): array
+    {
+        $line = $this->findProductLineGroup($itemData);
+
+        return $line !== [] ? $line : $this->findTagOrClassNameGroup($itemData);
+    }
+
+    /** @return array<int, ItemData> */
+    private function findProductLineGroup(ItemData $itemData): array
+    {
+        $family = $this->classNameFamily($itemData->class_name);
+
+        if ($family === null || in_array($itemData->type, self::FUNCTIONAL_TYPES, true)) {
+            return [];
+        }
+
+        $candidates = $this->cachedQuery(
+            sprintf('line|%d|%s|%s|%s', $this->gameVersionId, $family, $itemData->classification ?? '\N', $itemData->classification === null ? $itemData->type : ''),
+            fn (): Builder => ItemData::query()
+                ->where('game_version_id', $this->gameVersionId)
+                ->where('is_player_relevant', true)
+                ->where('classification', $itemData->classification)
+                ->when($itemData->classification === null, fn (Builder $query): Builder => $query->where('type', $itemData->type))
+                ->whereRaw("class_name LIKE ? ESCAPE '!'", [str_replace('_', '!_', $family).'!_%']),
+        );
+
+        $members = array_values(array_filter(
+            $candidates,
+            fn (ItemData $member): bool => $this->classNameFamily($member->class_name) === $family,
+        ));
+
+        return self::namesShareProductLine(array_map(static fn (ItemData $member): string => $member->name ?? '', $members))
+            ? $members
+            : [];
+    }
+
+    private function classNameFamily(?string $className): ?string
+    {
+        if ($className === null || $this->extractClassNamePrefix($className) === null) {
+            return null;
+        }
+
+        return preg_match('/^(.*?[^\d_][^_]*)_\d+(?:_|$)/', $className, $matches) === 1 ? $matches[1] : null;
+    }
+
+    /** @param array<int, string> $names */
+    public static function namesShareProductLine(array $names): bool
+    {
+        $tokenized = array_map(
+            static fn (string $name): array => preg_split('/[\s\x{00A0}\x{202F}]+/u', mb_strtolower($name), -1, PREG_SPLIT_NO_EMPTY) ?: [],
+            $names,
+        );
+
+        if (count(array_unique($tokenized, SORT_REGULAR)) < 2) {
+            return false;
+        }
+
+        $leadingWords = array_unique(array_map(static fn (array $tokens): string => $tokens[0] ?? '', $tokenized));
+
+        if (count($leadingWords) !== 1 || reset($leadingWords) === '') {
+            return false;
+        }
+
+        $shared = array_diff(array_unique(array_intersect(...$tokenized)), ['a', 'an', 'and', 'of', 'the']);
+
+        return count($shared) >= 2;
     }
 
     private function findTagOrClassNameGroup(ItemData $itemData): array
