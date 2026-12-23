@@ -136,6 +136,25 @@ class MissionController extends Controller
         }
 
         $missions = $this->buildIndexQuery($request, $grouped)
+            ->select([
+                'id', 'mission_id', 'game_version_id', 'faction_id',
+                'title', 'description', 'mission_giver', 'debug_name', 'generator_class', 'mission_key',
+                'rank_index', 'illegal', 'shareable', 'once_only', 'has_combat', 'has_defend_objective',
+                'enemy_count_min', 'enemy_count_max', 'reward_min', 'reward_max', 'reward_currency',
+                'time_to_complete_minutes', 'star_systems', 'min_crime_stat', 'max_crime_stat',
+                'available_in_prison', 'not_for_release', 'work_in_progress', 'max_players_per_instance',
+                'reward_scope', 'reputation_amount',
+            ])
+            ->selectRaw(<<<'SQL'
+                CASE WHEN jsonb_typeof(game_mission_data.data) = 'object' THEN (
+                    SELECT jsonb_object_agg(key, value)
+                    FROM jsonb_each(game_mission_data.data)
+                    WHERE key IN (
+                        'HaulingOrders', 'MinStanding', 'MaxStanding', 'Lifetime', 'Cooldown', 'Cost',
+                        'ReputationGained', 'ReacceptAfterAbandoning', 'ReacceptAfterFailing', 'FailIfBecameCriminal'
+                    )
+                ) ELSE game_mission_data.data END AS data
+                SQL)
             ->with(['mission', 'gameVersion', 'faction', 'blueprints.blueprint'])
             ->withCount('prerequisiteGroups')
             ->defaultSort('title')
