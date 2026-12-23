@@ -18,7 +18,7 @@ RUN set -eux; \
         intl \
         pdo_pgsql \
         pdo_mysql \
-        redis \
+        redis-6.4.0 \
         zip \
         gd \
         mbstring \
