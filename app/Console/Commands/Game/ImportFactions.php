@@ -101,12 +101,20 @@ class ImportFactions extends Command
     private function buildFactionAttributes(array $data, string $name, bool $hasReputation, array $properties = [], array $reputation = []): array
     {
         $headquarters = substr($properties['Headquarters'] ?? '', 0, 255);
+        $sourceFactionType = $data['FactionType'] ?? null;
+        $lawful = isset($properties['Lawful'])
+            ? (bool) $properties['Lawful']
+            : match ($sourceFactionType) {
+                'Lawful' => true,
+                'Unlawful' => false,
+                default => null,
+            };
 
         return [
             'name' => $name,
             'description' => $data['Description'] ?? $properties['Description'] ?? null,
             'default_reaction' => $data['DefaultReaction'] ?? 'Neutral',
-            'faction_type' => $data['FactionType'] ?? 'Lawful',
+            'faction_type' => $sourceFactionType ?? 'Lawful',
             'able_to_arrest' => (bool) ($data['AbleToArrest'] ?? false),
             'polices_lawful_trespass' => (bool) ($data['PolicesLawfulTrespass'] ?? false),
             'polices_criminality' => (bool) ($data['PolicesCriminality'] ?? false),
@@ -117,7 +125,7 @@ class ImportFactions extends Command
             'leadership' => $properties['Leadership'] ?? null,
             'area' => $properties['Area'] ?? null,
             'focus' => $properties['Focus'] ?? null,
-            'lawful' => isset($properties['Lawful']) ? (bool) $properties['Lawful'] : null,
+            'lawful' => $lawful,
             'sort_order_scope' => $reputation['Context']['SortOrderScope'] ?? null,
             'is_npc' => (bool) ($reputation['IsNpc'] ?? false),
             'hide_in_delphi_app' => (bool) ($reputation['HideInDelphiApp'] ?? false),

@@ -40,6 +40,32 @@ it('imports a simple faction', function (): void {
         ->and($faction->able_to_arrest)->toBeFalse();
 });
 
+it('imports the lawful flag from the available source data', function (array $sourceData, ?bool $expectedLawful): void {
+    $uuid = 'dfb4d61e-65c1-4185-a204-e9583052d503';
+
+    Storage::disk('scunpacked')->put('factions/faction_test.json', json_encode([
+        'UUID' => $uuid,
+        'Name' => 'Test Faction',
+        ...$sourceData,
+    ]));
+
+    $this->artisan('game:import-factions')->assertSuccessful();
+
+    $faction = Faction::query()->where('uuid', $uuid)->firstOrFail();
+
+    expect($faction->lawful)->toBe($expectedLawful);
+})->with([
+    'lawful type' => [['FactionType' => 'Lawful'], true],
+    'unlawful type' => [['FactionType' => 'Unlawful'], false],
+    'private security' => [['FactionType' => 'PrivateSecurity'], null],
+    'law enforcement' => [['FactionType' => 'LawEnforcement'], null],
+    'no source type' => [[], null],
+    'explicit reputation flag takes precedence' => [[
+        'FactionType' => 'Lawful',
+        'Reputation' => ['Properties' => ['Lawful' => false]],
+    ], false],
+]);
+
 it('imports a reputation faction with scopes, standings, and refs', function (): void {
     Storage::disk('scunpacked')->put('factions/faction_reputation_lawful_test.json', json_encode([
         'UUID' => '29e65591-d776-49a4-9a98-eb1fd7c51fcc',
