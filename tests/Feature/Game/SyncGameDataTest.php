@@ -553,6 +553,37 @@ it('logs each failed finalize command and returns failure', function (): void {
     expect($method->invoke(null, $version))->toBe(Command::FAILURE);
 });
 
+it('shows committed item and vehicle filters even when another batch job fails', function (): void {
+    config(['queue.default' => 'database', 'queue.connections.database.queue' => 'sync-filters']);
+    $version = GameVersion::factory()->create(['is_default' => true]);
+    Storage::disk('scunpacked')->put('items/rifle.json', json_encode(['Item' => [
+        'reference' => fake()->uuid(), 'name' => 'Pulse Rifle', 'className' => 'PULSE_RIFLE', 'type' => 'Weapon',
+    ]], JSON_THROW_ON_ERROR));
+    Storage::disk('scunpacked')->put('ships/fighter.json', json_encode([
+        'UUID' => fake()->uuid(), 'Name' => 'Scout', 'ClassName' => 'SCOUT', 'Role' => 'Fighter',
+    ], JSON_THROW_ON_ERROR));
+    Storage::disk('scunpacked')->put('ships/invalid.json', '{');
+
+    $this->artisan('game:sync-data', ['--game-version' => $version->code])->assertSuccessful();
+    $batch = app(BatchRepository::class)->find(queuedBatchId('sync-filters'));
+    app()->detectEnvironment(fn () => 'production');
+    $this->getJson(route('items.filters'))->assertOk()->assertJsonPath('filters.type', []);
+    $this->getJson(route('vehicles.filters'))->assertOk()->assertJsonPath('filters.role', []);
+
+    $this->artisan('queue:work', [
+        'connection' => 'database',
+        '--queue' => 'sync-filters',
+        '--stop-when-empty' => true,
+        '--tries' => 1,
+        '--sleep' => 0,
+        '--memory' => 0,
+    ])->assertSuccessful();
+
+    expect($batch->fresh()->failedJobs)->toBe(1);
+    $this->getJson(route('items.filters'))->assertOk()->assertJsonPath('filters.type.0.value', 'Weapon');
+    $this->getJson(route('vehicles.filters'))->assertOk()->assertJsonPath('filters.role.0.value', 'Fighter');
+});
+
 it('logs a permanently failed import in the real database queue', function (): void {
     config()->set('queue.default', 'database');
     $queue = 'j4-'.Str::uuid();
