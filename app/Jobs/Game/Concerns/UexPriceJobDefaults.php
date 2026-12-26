@@ -18,12 +18,12 @@ trait UexPriceJobDefaults
     protected const int THROTTLE_MICROSECONDS = 200_000;
 
     /**
-     * @return array{0: GameVersion, 1: array<string, string>}|null [gameVersion, versionPrefixMap]; null when the batch is cancelled or the version no longer exists
+     * @return bool false when the batch is cancelled or the version no longer exists
      */
-    protected function resolveVersionContext(): ?array
+    protected function prepareVersionFilter(): bool
     {
         if ($this->batch()?->cancelled()) {
-            return null;
+            return false;
         }
 
         $gameVersion = GameVersion::find($this->gameVersionId);
@@ -31,10 +31,12 @@ trait UexPriceJobDefaults
         if ($gameVersion === null) {
             $this->reportMissingGameVersion();
 
-            return null;
+            return false;
         }
 
-        return [$gameVersion, $this->buildVersionPrefixMap($gameVersion->code)];
+        $this->oldestVersionFamily = $this->resolveOldestVersionFamily($gameVersion->code);
+
+        return true;
     }
 
     protected function reportMissingGameVersion(): void {}

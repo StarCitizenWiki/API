@@ -44,13 +44,9 @@ class ImportCommodityPrices implements ShouldQueue
 
     public function handle(): void
     {
-        $context = $this->resolveVersionContext();
-
-        if ($context === null) {
+        if (! $this->prepareVersionFilter()) {
             return;
         }
-
-        [$gameVersion, $versionPrefixMap] = $context;
 
         $response = Http::timeout(60)->get(self::API_URL);
 
@@ -78,23 +74,21 @@ class ImportCommodityPrices implements ShouldQueue
             return;
         }
 
-        $this->processPrices($data, $gameVersion->code, $versionPrefixMap);
+        $this->processPrices($data);
     }
 
-    /**
-     * @param  array<string, string>  $versionPrefixMap
-     */
-    private function processPrices(array $apiData, string $gameVersionCode, array $versionPrefixMap): void
+    private function processPrices(array $apiData): void
     {
         $filtered = collect($apiData)
-            ->filter(fn (array $p): bool => ($p['game_version'] ?? null) === null || $this->matchesKnownVersion($p['game_version'], $versionPrefixMap))
+            ->filter(fn (array $p): bool => $this->isRecentOrUnversioned($p['game_version'] ?? null))
             ->filter(fn (array $p): bool => ($p['price_buy'] ?? 0) > 0 || ($p['price_sell'] ?? 0) > 0);
 
         $commodityNames = $filtered->pluck('commodity_name')->unique()->filter()->values()->toArray();
 
         $commodities = Commodity::query()
             ->whereIn('name', $commodityNames)
-            ->pluck('id', 'name');
+            ->get(['id', 'name', 'uex_prices'])
+            ->keyBy('name');
 
         $mapper = new TerminalLocationMapper($this->gameVersionId);
 
@@ -105,9 +99,9 @@ class ImportCommodityPrices implements ShouldQueue
         $updatedCount = 0;
 
         foreach ($grouped as $commodityName => $prices) {
-            $commodityId = $commodities->get($commodityName);
+            $commodity = $commodities->get($commodityName);
 
-            if ($commodityId === null) {
+            if ($commodity === null) {
                 continue;
             }
 
@@ -119,11 +113,11 @@ class ImportCommodityPrices implements ShouldQueue
                 $locationDataLookup,
                 ['price_buy', 'price_sell'],
                 trailingFields: fn (array $p): array => ['uex_link' => $uexLink, 'uex_commodity_id' => (int) $p['id_commodity']],
-                gameVersion: fn (array $p): ?string => $this->resolveDbVersionCode($p['game_version'] ?? null, $versionPrefixMap) ?? $gameVersionCode,
                 optionalFields: ['scu_sell_stock', 'container_sizes', 'status_buy', 'status_sell'],
+                storedPrices: $commodity->uex_prices,
             );
 
-            Commodity::where('id', $commodityId)->update(['uex_prices' => $pricesData]);
+            $commodity->update(['uex_prices' => $pricesData]);
             $updatedCount++;
         }
 

@@ -11,7 +11,6 @@ use App\Jobs\Game\ImportCommodityPrices as ImportCommodityPricesJob;
 use App\Jobs\Game\ImportItemPrices as ImportItemPricesJob;
 use App\Models\Game\Commodity\Commodity;
 use App\Models\Game\GameVersion;
-use App\Models\Game\Item;
 use App\Models\Game\ItemData;
 use App\Models\Game\VehicleData;
 use Illuminate\Bus\Batch;
@@ -19,7 +18,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Throwable;
 
 class ImportItemPrices extends Command
@@ -94,12 +92,8 @@ class ImportItemPrices extends Command
             return;
         }
 
-        $maps = self::buildItemUuidToUexMaps();
-
-        $chunks = collect($itemUuids)->chunk($chunkSize);
-
-        $jobs = $chunks->map(
-            fn ($chunk): EnrichItemPricesJob => new EnrichItemPricesJob($gameVersion->id, $chunk->values()->toArray(), $maps['uuidToUexUuid'], $maps['uuidToUexId'], $previousVersionCode),
+        $jobs = collect($itemUuids)->chunk($chunkSize)->map(
+            fn ($chunk): EnrichItemPricesJob => new EnrichItemPricesJob($gameVersion->id, $chunk->values()->toArray(), $previousVersionCode),
         )->all();
 
         Bus::batch($jobs)->allowFailures()->dispatch();
@@ -205,71 +199,6 @@ class ImportItemPrices extends Command
 
             if ($wikiUuid !== $uexUuid) {
                 $uuidToUexUuid[$wikiUuid] = $uexUuid;
-            }
-        }
-
-        return ['uuidToUexUuid' => $uuidToUexUuid, 'uuidToUexId' => $uuidToUexId];
-    }
-
-    /**
-     * @return array{uuidToUexUuid: array<string, string>, uuidToUexId: array<string, int>}
-     */
-    private static function buildItemUuidToUexMaps(): array
-    {
-        $apiUrl = config('uexcorp.api_url');
-
-        $response = Http::timeout(120)->get("{$apiUrl}/items_prices_all");
-
-        if (! $response->successful()) {
-            return ['uuidToUexUuid' => [], 'uuidToUexId' => []];
-        }
-
-        $itemsList = collect($response->json('data', []));
-        $nameOverrides = collect(config('uexcorp.item_name_to_uuid_overrides', []));
-
-        $dbItemSlugs = Item::query()
-            ->whereNotNull('slug')
-            ->where('slug', '!=', '')
-            ->pluck('uuid', 'slug');
-
-        $uuidToUexUuid = [];
-        $uuidToUexId = [];
-
-        foreach ($itemsList as $item) {
-            if (! is_array($item) || ! array_key_exists('id', $item)) {
-                continue;
-            }
-
-            $uexUuid = $item['uuid'] ?? null;
-            $uexId = (int) $item['id'];
-            $itemName = $item['name'] ?? null;
-
-            if ($nameOverrides->has($itemName)) {
-                $wikiUuid = $nameOverrides->get($itemName);
-
-                if ($uexUuid !== null && $uexUuid !== '') {
-                    $uuidToUexUuid[$wikiUuid] = $uexUuid;
-                } else {
-                    $uuidToUexId[$wikiUuid] = $uexId;
-                }
-
-                continue;
-            }
-
-            if ($itemName !== null) {
-                $slug = Str::slug($itemName);
-                $wikiUuid = $dbItemSlugs->get($slug);
-
-                if ($wikiUuid !== null) {
-
-                    if ($uexUuid !== null && $uexUuid !== '') {
-                        if ($wikiUuid !== $uexUuid) {
-                            $uuidToUexUuid[$wikiUuid] = $uexUuid;
-                        }
-                    } else {
-                        $uuidToUexId[$wikiUuid] = $uexId;
-                    }
-                }
             }
         }
 

@@ -32,6 +32,7 @@ it('enriches item prices from per-item API', function (): void {
         'game_version_id' => $version->id,
         'uex_prices' => [
             [
+                'uex_item_id' => 1,
                 'terminal_code' => null,
                 'terminal_name' => 'CenterMass - Area18',
                 'starmap_location_uuid' => $locationUuid,
@@ -45,7 +46,7 @@ it('enriches item prices from per-item API', function (): void {
     ]);
 
     Http::fake(function ($request) {
-        if (str_contains($request->url(), 'items_prices?uuid')) {
+        if (str_contains($request->url(), 'items_prices?')) {
             return Http::response([
                 'data' => [
                     [
@@ -79,7 +80,7 @@ it('enriches item prices from per-item API', function (): void {
         return Http::response(status: 404);
     });
 
-    $job = new EnrichItemPrices($version->id, [$item->uuid], [], [], null);
+    $job = new EnrichItemPrices($version->id, [$item->uuid], null);
     $job->handle();
 
     $itemData->refresh();
@@ -105,7 +106,7 @@ it('enriches item prices from per-item API', function (): void {
     ]);
 });
 
-it('matches current-family and previous-family prices with major.minor prefix', function (): void {
+it('stores the UEX version of current-family and previous-family prices', function (): void {
     Log::spy();
 
     $version = GameVersion::factory()->create(['is_default' => true, 'code' => '4.8.0-LIVE.11875683']);
@@ -125,6 +126,7 @@ it('matches current-family and previous-family prices with major.minor prefix', 
         'game_version_id' => $version->id,
         'uex_prices' => [
             [
+                'uex_item_id' => 1,
                 'terminal_code' => null,
                 'terminal_name' => 'CenterMass - Area18',
                 'starmap_location_uuid' => $locationUuid,
@@ -138,7 +140,7 @@ it('matches current-family and previous-family prices with major.minor prefix', 
     ]);
 
     Http::fake(function ($request) {
-        if (str_contains($request->url(), 'items_prices?uuid')) {
+        if (str_contains($request->url(), 'items_prices?')) {
             return Http::response([
                 'data' => [
                     [
@@ -192,7 +194,7 @@ it('matches current-family and previous-family prices with major.minor prefix', 
         return Http::response(status: 404);
     });
 
-    $job = new EnrichItemPrices($version->id, [$item->uuid], [], [], $previousVersionCode);
+    $job = new EnrichItemPrices($version->id, [$item->uuid], $previousVersionCode);
     $job->handle();
 
     $itemData->refresh();
@@ -201,15 +203,15 @@ it('matches current-family and previous-family prices with major.minor prefix', 
         ->and($itemData->uex_prices)->toHaveCount(3)
         ->and($itemData->uex_prices[0])->toMatchArray([
             'price_buy' => 13000,
-            'game_version' => $previousVersionCode,
+            'game_version' => '4.7.1',
         ])
         ->and($itemData->uex_prices[1])->toMatchArray([
             'price_buy' => 14000,
-            'game_version' => $previousVersionCode,
+            'game_version' => '4.7.2',
         ])
         ->and($itemData->uex_prices[2])->toMatchArray([
             'price_buy' => 15461,
-            'game_version' => $version->code,
+            'game_version' => '4.8.0',
         ]);
 });
 
@@ -225,6 +227,7 @@ it('keeps previous-family prices reported as x.y when the current version has no
         'game_version_id' => $version->id,
         'uex_prices' => [
             [
+                'uex_item_id' => 1,
                 'terminal_name' => 'CenterMass - Area18',
                 'price_buy' => 10000,
                 'price_sell' => 0,
@@ -235,7 +238,7 @@ it('keeps previous-family prices reported as x.y when the current version has no
     ]);
 
     Http::fake(function ($request) {
-        if (str_contains($request->url(), 'items_prices?uuid')) {
+        if (str_contains($request->url(), 'items_prices?')) {
             return Http::response([
                 'data' => [
                     [
@@ -259,7 +262,7 @@ it('keeps previous-family prices reported as x.y when the current version has no
         return Http::response(status: 404);
     });
 
-    $job = new EnrichItemPrices($version->id, [$item->uuid], [], [], $previousVersionCode);
+    $job = new EnrichItemPrices($version->id, [$item->uuid], $previousVersionCode);
     $job->handle();
 
     $itemData->refresh();
@@ -268,7 +271,7 @@ it('keeps previous-family prices reported as x.y when the current version has no
         ->and($itemData->uex_prices)->toHaveCount(1)
         ->and($itemData->uex_prices[0])->toMatchArray([
             'price_buy' => 15461,
-            'game_version' => $previousVersionCode,
+            'game_version' => '4.9',
         ]);
 });
 
@@ -288,7 +291,7 @@ it('skips items without existing prices', function (): void {
         'api.uexcorp.uk/*' => Http::response(['data' => []]),
     ]);
 
-    $job = new EnrichItemPrices($version->id, [$item->uuid], [], [], null);
+    $job = new EnrichItemPrices($version->id, [$item->uuid], null);
     $job->handle();
 
     Log::shouldHaveReceived('info')->with('UEX item prices enrichment chunk completed', [
@@ -309,6 +312,7 @@ it('handles API failures gracefully', function (): void {
         'game_version_id' => $version->id,
         'uex_prices' => [
             [
+                'uex_item_id' => 1,
                 'terminal_code' => 'OLD',
                 'terminal_name' => 'Old Terminal',
                 'starmap_location_uuid' => null,
@@ -324,11 +328,12 @@ it('handles API failures gracefully', function (): void {
         'api.uexcorp.uk/*' => Http::response(status: 500),
     ]);
 
-    $job = new EnrichItemPrices($version->id, [$item->uuid], [], [], null);
+    $job = new EnrichItemPrices($version->id, [$item->uuid], null);
     $job->handle();
 
     Log::shouldHaveReceived('warning')->with('UEX per-item price API failed', [
         'uuid' => $item->uuid,
+        'uex_id' => 1,
         'status' => 500,
     ]);
 });
@@ -351,25 +356,25 @@ it('processes multiple UUIDs in a single chunk', function (): void {
     ItemData::factory()->create([
         'item_id' => $item1->id,
         'game_version_id' => $version->id,
-        'uex_prices' => [['terminal_code' => null, 'terminal_name' => 'T1', 'starmap_location_uuid' => null, 'starmap_location_data_id' => null, 'price_buy' => 100, 'price_sell' => 50, 'game_version' => '4.7.1', 'date_updated' => '2024-01-01T00:00:00+00:00']],
+        'uex_prices' => [['uex_item_id' => 1, 'terminal_code' => null, 'terminal_name' => 'T1', 'starmap_location_uuid' => null, 'starmap_location_data_id' => null, 'price_buy' => 100, 'price_sell' => 50, 'game_version' => '4.7.1', 'date_updated' => '2024-01-01T00:00:00+00:00']],
     ]);
 
     ItemData::factory()->create([
         'item_id' => $item2->id,
         'game_version_id' => $version->id,
-        'uex_prices' => [['terminal_code' => null, 'terminal_name' => 'T2', 'starmap_location_uuid' => null, 'starmap_location_data_id' => null, 'price_buy' => 200, 'price_sell' => 100, 'game_version' => '4.7.1', 'date_updated' => '2024-01-01T00:00:00+00:00']],
+        'uex_prices' => [['uex_item_id' => 2, 'terminal_code' => null, 'terminal_name' => 'T2', 'starmap_location_uuid' => null, 'starmap_location_data_id' => null, 'price_buy' => 200, 'price_sell' => 100, 'game_version' => '4.7.1', 'date_updated' => '2024-01-01T00:00:00+00:00']],
     ]);
 
     $callCount = 0;
 
-    Http::fake(function ($request) use (&$callCount, $item1, $item2) {
-        if (str_contains($request->url(), 'items_prices?uuid')) {
+    Http::fake(function ($request) use (&$callCount) {
+        if (str_contains($request->url(), 'items_prices?')) {
             $callCount++;
 
-            $uuid = $request['uuid'] ?? '';
+            $uexId = (int) $request['id_item'];
 
             $data = [];
-            if ($uuid === $item1->uuid) {
+            if ($uexId === 1) {
                 $data = [[
                     'id' => 1,
                     'id_terminal' => 10,
@@ -380,7 +385,7 @@ it('processes multiple UUIDs in a single chunk', function (): void {
                     'game_version' => '4.7.1',
                     'date_modified' => 1700000000,
                 ]];
-            } elseif ($uuid === $item2->uuid) {
+            } elseif ($uexId === 2) {
                 $data = [[
                     'id' => 2,
                     'id_terminal' => 20,
@@ -420,7 +425,7 @@ it('processes multiple UUIDs in a single chunk', function (): void {
         return Http::response(status: 404);
     });
 
-    $job = new EnrichItemPrices($version->id, [$item1->uuid, $item2->uuid], [], [], null);
+    $job = new EnrichItemPrices($version->id, [$item1->uuid, $item2->uuid], null);
     $job->handle();
 
     expect($callCount)->toBe(2);
@@ -432,74 +437,7 @@ it('processes multiple UUIDs in a single chunk', function (): void {
     ]);
 });
 
-it('skips blank UUID overrides so UEX does not return all item prices', function (): void {
-    Log::spy();
-
-    $version = GameVersion::factory()->create(['is_default' => true, 'code' => '4.7.1']);
-
-    $wikiUuid = 'b616b3ad-123c-40f2-80bd-b8f4109633aa';
-    $item = Item::factory()->create(['uuid' => $wikiUuid]);
-    $itemData = ItemData::factory()->create([
-        'item_id' => $item->id,
-        'game_version_id' => $version->id,
-        'uex_prices' => [
-            [
-                'terminal_id' => 149,
-                'terminal_code' => 'NDLOR',
-                'terminal_name' => 'New Deal Lorville',
-                'starmap_location_uuid' => null,
-                'starmap_location_data_id' => null,
-                'price_buy' => 1005480,
-                'price_sell' => 0,
-                'game_version' => '4.7.1',
-                'date_updated' => '2024-01-01T00:00:00+00:00',
-            ],
-        ],
-    ]);
-
-    Http::fake(function ($request) {
-        $url = $request->url();
-
-        if (str_contains($url, 'terminals')) {
-            return Http::response(['data' => []]);
-        }
-
-        if (str_contains($url, 'items_prices')) {
-            return Http::response([
-                'data' => [
-                    [
-                        'id' => 1,
-                        'id_terminal' => 149,
-                        'terminal_name' => 'New Deal - Teasa Spaceport - Lorville',
-                        'terminal_code' => 'NDLOR',
-                        'price_buy' => 34466600,
-                        'price_sell' => 0,
-                        'game_version' => '4.7.1',
-                        'date_modified' => 1700000000,
-                    ],
-                ],
-            ]);
-        }
-
-        return Http::response(status: 404);
-    });
-
-    $job = new EnrichItemPrices($version->id, [$wikiUuid], [$wikiUuid => ''], []);
-    $job->handle();
-
-    $itemData->refresh();
-
-    expect($itemData->uex_prices)->toHaveCount(1)
-        ->and($itemData->uex_prices[0]['price_buy'])->toBe(1005480);
-
-    Log::shouldHaveReceived('info')->with('UEX item prices enrichment chunk completed', [
-        'count' => 0,
-        'chunk_size' => 1,
-        'game_version_id' => $version->id,
-    ]);
-});
-
-it('enriches item prices using id_item fallback for empty-UUID items', function (): void {
+it('requests item prices by UEX item id', function (): void {
     Log::spy();
 
     $version = GameVersion::factory()->create(['is_default' => true, 'code' => '4.7.1']);
@@ -512,6 +450,7 @@ it('enriches item prices using id_item fallback for empty-UUID items', function 
         'game_version_id' => $version->id,
         'uex_prices' => [
             [
+                'uex_item_id' => $uexId,
                 'terminal_id' => 149,
                 'terminal_code' => 'NDLOR',
                 'terminal_name' => 'New Deal Lorville',
@@ -557,7 +496,7 @@ it('enriches item prices using id_item fallback for empty-UUID items', function 
         return Http::response(status: 404);
     });
 
-    $job = new EnrichItemPrices($version->id, [$wikiUuid], [$wikiUuid => ''], [$wikiUuid => $uexId]);
+    $job = new EnrichItemPrices($version->id, [$wikiUuid]);
     $job->handle();
 
     expect($capturedQueryParams)->toHaveKey('id_item')
@@ -576,87 +515,6 @@ it('enriches item prices using id_item fallback for empty-UUID items', function 
     ]);
 });
 
-it('uses reverse UUID override for per-item API calls', function (): void {
-    Log::spy();
-
-    $version = GameVersion::factory()->create(['is_default' => true, 'code' => '4.7.1']);
-
-    StarmapLocation::factory()->create(['uuid' => 'b1e1e1e1-2222-4333-8444-555566667784']);
-    StarmapLocationData::factory()->create([
-        'starmap_location_id' => StarmapLocation::factory()->create()->id,
-        'game_version_id' => $version->id,
-        'name' => 'Override Terminal',
-    ]);
-
-    $wikiItem = Item::factory()->create(['uuid' => '02d4cd2e-fa98-4086-aee1-6b2dfce8ea27']);
-    $wikiItemData = ItemData::factory()->create([
-        'item_id' => $wikiItem->id,
-        'game_version_id' => $version->id,
-        'uex_prices' => [
-            [
-                'terminal_code' => null,
-                'terminal_name' => 'Old Terminal',
-                'starmap_location_uuid' => null,
-                'starmap_location_data_id' => null,
-                'price_buy' => 100,
-                'price_sell' => 50,
-                'game_version' => '4.7.1',
-                'date_updated' => '2024-01-01T00:00:00+00:00',
-            ],
-        ],
-    ]);
-
-    $requestedUuid = null;
-
-    Http::fake(function ($request) use (&$requestedUuid) {
-        if (str_contains($request->url(), 'items_prices?uuid')) {
-            $requestedUuid = $request['uuid'];
-
-            return Http::response([
-                'data' => [
-                    [
-                        'id' => 1,
-                        'id_terminal' => 50,
-                        'terminal_name' => 'Enriched Terminal',
-                        'terminal_code' => 'ENR',
-                        'price_buy' => 45000,
-                        'price_sell' => 22000,
-                        'game_version' => '4.7.1',
-                        'date_modified' => 1700000000,
-                    ],
-                ],
-            ]);
-        }
-
-        if (str_contains($request->url(), 'terminals')) {
-            return Http::response(['data' => []]);
-        }
-
-        return Http::response(status: 404);
-    });
-
-    config(['uexcorp.item_uuid_overrides' => [
-        '5d6c1c28-1589-4c72-8cc3-ff90f998dca3' => '02d4cd2e-fa98-4086-aee1-6b2dfce8ea27',
-    ]]);
-
-    $job = new EnrichItemPrices($version->id, ['02d4cd2e-fa98-4086-aee1-6b2dfce8ea27'], [], [], null);
-    $job->handle();
-
-    expect($requestedUuid)->toBe('5d6c1c28-1589-4c72-8cc3-ff90f998dca3');
-
-    $wikiItemData->refresh();
-
-    expect($wikiItemData->uex_prices)->toBeArray()
-        ->and($wikiItemData->uex_prices)->toHaveCount(1)
-        ->and($wikiItemData->uex_prices[0])->toMatchArray([
-            'terminal_code' => 'ENR',
-            'terminal_name' => 'Enriched Terminal',
-            'price_buy' => 45000,
-            'price_sell' => 22000,
-            'game_version' => '4.7.1',
-        ]);
-});
-
 afterEach(function (): void {
     Carbon::setTestNow();
 });
@@ -671,14 +529,14 @@ it('updates item prices when the enriched source data changes', function (): voi
         'item_id' => $item->id,
         'game_version_id' => $version->id,
         'uex_prices' => [
-            ['terminal_code' => 'OLD', 'terminal_name' => 'Old Terminal', 'price_buy' => 1, 'price_sell' => 1, 'game_version' => '4.7.1', 'date_updated' => '2024-01-01T00:00:00+00:00'],
+            ['uex_item_id' => 1, 'terminal_code' => 'OLD', 'terminal_name' => 'Old Terminal', 'price_buy' => 1, 'price_sell' => 1, 'game_version' => '4.7.1', 'date_updated' => '2024-01-01T00:00:00+00:00'],
         ],
     ]);
 
     $priceBuy = 15461;
 
     Http::fake(function ($request) use (&$priceBuy) {
-        if (str_contains($request->url(), 'items_prices?uuid')) {
+        if (str_contains($request->url(), 'items_prices?')) {
             return Http::response(['data' => [
                 ['id' => 1, 'id_terminal' => 107, 'terminal_name' => 'CenterMass', 'terminal_code' => 'CM', 'price_buy' => $priceBuy, 'price_sell' => 0, 'game_version' => '4.7.1', 'date_modified' => 1700000000],
             ]]);
@@ -712,7 +570,7 @@ it('preserves stored prices on empty, failed, and fully rejected enrichment', fu
 
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
     $item = Item::factory()->create();
-    $seed = [['price_buy' => 999]];
+    $seed = [['price_buy' => 999, 'uex_item_id' => 1]];
     $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => $seed]);
     Http::fake(fn ($request) => str_contains($request->url(), 'items_prices?')
         ? match ($case) {
@@ -728,7 +586,7 @@ it('preserves stored prices on empty, failed, and fully rejected enrichment', fu
     if ($case === 'unknown') {
         Log::shouldHaveReceived('warning')->with('UEX item prices enrichment rejected every row', [
             'uuid' => $item->uuid,
-            'uex_id' => null,
+            'uex_ids' => [1],
         ]);
     }
 })->with(['unknown', 'empty', 'absent', 'error']);
@@ -736,9 +594,9 @@ it('preserves stored prices on empty, failed, and fully rejected enrichment', fu
 it('selects newest eligible item rows and keeps input order for ties and missing dates', function (): void {
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
     $item = Item::factory()->create();
-    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => [['price_buy' => 999]]]);
+    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => [['price_buy' => 999, 'uex_item_id' => 1]]]);
     $rows = [];
-    foreach ([[1, '4.7.0', 10, 1], [1, '4.6.9', 20, 2], [1, '4.70.0', 30, 3], [2, '4.6.1', 20, 4], [2, '4.7.0', 10, 5], [3, null, 20, 6], [3, '4.7.0', 20, 7], [4, '4.7.0', null, 8], [4, '4.7.0', 10, 13], [4, '4.7.0', 20, 9], [5, '4.7.0', 20, 10], [5, '4.7.0', null, 11], [6, 'missing', 10, 12]] as [$terminal, $apiVersion, $date, $price]) {
+    foreach ([[1, '4.7.0', 10, 1], [1, '4.6.9', 20, 2], [1, '4.5.0', 30, 3], [2, '4.6.1', 20, 4], [2, '4.7.0', 10, 5], [3, null, 20, 6], [3, '4.7.0', 20, 7], [4, '4.7.0', null, 8], [4, '4.7.0', 10, 13], [4, '4.7.0', 20, 9], [5, '4.7.0', 20, 10], [5, '4.7.0', null, 11], [6, 'missing', 10, 12]] as [$terminal, $apiVersion, $date, $price]) {
         $row = ['id_terminal' => $terminal, 'terminal_name' => 'T', 'price_buy' => $price, 'price_sell' => 0, 'date_modified' => $date];
         if ($apiVersion !== 'missing') {
             $row['game_version'] = $apiVersion;
@@ -746,17 +604,17 @@ it('selects newest eligible item rows and keeps input order for ties and missing
         $rows[] = $row;
     }
     Http::fake(fn ($request) => str_contains($request->url(), 'items_prices?') ? Http::response(['data' => $rows]) : Http::response(['data' => []]));
-    (new EnrichItemPrices($version->id, [$item->uuid], [], [], '4.6.3-LIVE'))->handle();
+    (new EnrichItemPrices($version->id, [$item->uuid], '4.6.3-LIVE'))->handle();
     $prices = collect($data->refresh()->uex_prices)->keyBy('terminal_id');
-    foreach ([1 => [2, '4.6.3-LIVE'], 2 => [4, '4.6.3-LIVE'], 3 => [6, '4.7.1-LIVE'], 4 => [9, '4.7.1-LIVE'], 5 => [10, '4.7.1-LIVE'], 6 => [12, '4.7.1-LIVE']] as $id => [$price, $code]) {
+    foreach ([1 => [2, '4.6.9'], 2 => [4, '4.6.1'], 3 => [6, null], 4 => [9, '4.7.0'], 5 => [10, '4.7.0'], 6 => [12, null]] as $id => [$price, $code]) {
         expect($prices[$id])->toMatchArray(['price_buy' => $price, 'game_version' => $code]);
     }
 });
 
-it('selects item price arrays by mapped terminal count', function (int $storedCount, array $expected): void {
+it('keeps stored item prices only when the response covers fewer terminals', function (int $storedCount, array $expected): void {
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
     $item = Item::factory()->create();
-    $stored = array_map(fn (int $id) => ['terminal_id' => $id, 'price_buy' => 100], range(1, $storedCount));
+    $stored = array_map(fn (int $id) => ['uex_item_id' => 1, 'terminal_id' => $id, 'price_buy' => 100], range(1, $storedCount));
     $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => $stored]);
     Http::fake(function ($request) {
         if (str_contains($request->url(), 'items_prices?')) {
@@ -766,7 +624,7 @@ it('selects item price arrays by mapped terminal count', function (int $storedCo
                 $row(10, '4.7.1', 10),
                 $row(11, '4.7.1', 10),
                 $row(11, '4.7.1', 20),
-                $row(12, '4.8.0', 10),
+                $row(12, '4.5.0', 10),
             ]]);
         }
 
@@ -775,8 +633,8 @@ it('selects item price arrays by mapped terminal count', function (int $storedCo
     (new EnrichItemPrices($version->id, [$item->uuid]))->handle();
     expect(collect($data->refresh()->uex_prices)->pluck('terminal_id')->sort()->values()->all())->toBe($expected);
 })->with([
-    'smaller enrichment preserves stored' => [3, [1, 2, 3]],
-    'equal counts choose enrichment' => [2, [10, 11]],
+    'smaller response preserves stored' => [4, [1, 2, 3, 4]],
+    'outdated rows do not block enrichment' => [3, [10, 11]],
     'larger enrichment replaces' => [1, [10, 11]],
 ]);
 
@@ -785,21 +643,21 @@ it('preserves freshly imported bulk prices when enrichment rejects every row', f
 
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
     $item = Item::factory()->create();
-    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => [['price_buy' => 999]]]);
+    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => [['price_buy' => 999, 'uex_item_id' => 1]]]);
 
     Http::fake(function ($request) use ($item) {
         $url = $request->url();
 
         if (str_contains($url, 'items_prices_all')) {
             return Http::response(['data' => [
-                ['item_uuid' => $item->uuid, 'id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 10, 'game_version' => '4.7.1'],
-                ['item_uuid' => $item->uuid, 'id_terminal' => 2, 'terminal_name' => 'T', 'price_buy' => 20, 'price_sell' => 0, 'date_modified' => 20, 'game_version' => '4.7.0'],
+                ['item_uuid' => $item->uuid, 'id_item' => 1, 'id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 10, 'game_version' => '4.7.1'],
+                ['item_uuid' => $item->uuid, 'id_item' => 1, 'id_terminal' => 2, 'terminal_name' => 'T', 'price_buy' => 20, 'price_sell' => 0, 'date_modified' => 20, 'game_version' => '4.7.0'],
             ]]);
         }
 
         if (str_contains($url, 'items_prices?')) {
             return Http::response(['data' => [
-                ['id_terminal' => 30, 'terminal_name' => 'T', 'price_buy' => 30, 'price_sell' => 0, 'game_version' => '4.70.0', 'date_modified' => 30],
+                ['id_terminal' => 30, 'terminal_name' => 'T', 'price_buy' => 30, 'price_sell' => 0, 'game_version' => '3.24.0', 'date_modified' => 30],
             ]]);
         }
 
@@ -811,11 +669,84 @@ it('preserves freshly imported bulk prices when enrichment rejects every row', f
 
     $prices = collect($data->refresh()->uex_prices)->keyBy('terminal_id');
     expect($prices->keys()->sort()->values()->all())->toBe([1, 2])
-        ->and($prices[1])->toMatchArray(['price_buy' => 10, 'game_version' => '4.7.1-LIVE'])
-        ->and($prices[2])->toMatchArray(['price_buy' => 20, 'game_version' => '4.7.1-LIVE']);
+        ->and($prices[1])->toMatchArray(['price_buy' => 10, 'game_version' => '4.7.1'])
+        ->and($prices[2])->toMatchArray(['price_buy' => 20, 'game_version' => '4.7.0']);
 
     Log::shouldHaveReceived('warning')->with('UEX item prices enrichment rejected every row', [
         'uuid' => $item->uuid,
-        'uex_id' => null,
+        'uex_ids' => [1],
     ]);
+});
+
+it('replaces unversioned bulk prices with the versions UEX reports, including newer ones', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.10.3-LIVE.13165946']);
+    $item = Item::factory()->create();
+    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id]);
+    $versions = [1 => '5.0.0', 2 => '4.10.0', 3 => '4.9.0', 4 => '4.8.2'];
+
+    Http::fake(function ($request) use ($item, $versions) {
+        $bulk = str_contains($request->url(), 'items_prices_all');
+
+        if (! $bulk && ! str_contains($request->url(), 'items_prices?')) {
+            return Http::response(['data' => []]);
+        }
+
+        return Http::response(['data' => array_map(fn (int $terminal, string $uexVersion): array => [
+            'id_terminal' => $terminal, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 10,
+            ...($bulk ? ['item_uuid' => $item->uuid, 'id_item' => 1] : ['game_version' => $uexVersion]),
+        ], array_keys($versions), $versions)]);
+    });
+
+    (new ImportItemPrices($version->id, '4.9.0-LIVE.12232306'))->handle();
+    expect(array_column($data->refresh()->uex_prices, 'game_version', 'terminal_id'))->toBe([1 => null, 2 => null, 3 => null, 4 => null]);
+
+    (new EnrichItemPrices($version->id, [$item->uuid], '4.9.0-LIVE.12232306'))->handle();
+    expect(array_column($data->refresh()->uex_prices, 'game_version', 'terminal_id'))->toBe([1 => '5.0.0', 2 => '4.10.0', 3 => '4.9.0']);
+});
+
+it('merges the prices of every UEX item assigned to one wiki item', function (bool $secondFails, array $expected): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $item = Item::factory()->create();
+    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => [['terminal_id' => 1, 'uex_item_id' => 4], ['terminal_id' => 2, 'uex_item_id' => 5]]]);
+    $row = fn (int $terminal): array => ['id_terminal' => $terminal, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'game_version' => '4.7.0', 'date_modified' => 10];
+
+    Http::fake(fn ($request) => match (true) {
+        ! str_contains($request->url(), 'items_prices?') => Http::response(['data' => []]),
+        (int) $request['id_item'] === 4 => Http::response(['data' => [$row(1)]]),
+        $secondFails => Http::response(status: 500),
+        default => Http::response(['data' => [$row(2)]]),
+    });
+
+    (new EnrichItemPrices($version->id, [$item->uuid]))->handle();
+
+    expect(array_map(fn (array $price): array => [$price['terminal_id'], $price['game_version'] ?? null], $data->refresh()->uex_prices))->toBe($expected);
+})->with([
+    'both respond' => [false, [[1, '4.7.0'], [2, '4.7.0']]],
+    'one fails' => [true, [[1, null], [2, null]]],
+]);
+
+it('keeps the version of unchanged prices when the bulk import runs again', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $item = Item::factory()->create();
+    $stored = fn (int $terminal, string $uexVersion): array => ['terminal_id' => $terminal, 'game_version' => $uexVersion, 'date_updated' => '2023-11-14T22:13:20+00:00'];
+    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => [$stored(1, '4.7.0'), $stored(2, '4.7.0'), $stored(3, '4.7.1-LIVE')]]);
+    $row = fn (int $terminal, int $date): array => ['item_uuid' => $item->uuid, 'id_terminal' => $terminal, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => $date];
+
+    Http::fake(fn ($request) => Http::response(['data' => str_contains($request->url(), 'items_prices_all') ? [$row(1, 1700000000), $row(2, 1700000001), $row(3, 1700000000)] : []]));
+    (new ImportItemPrices($version->id))->handle();
+
+    expect(collect($data->refresh()->uex_prices)->pluck('game_version', 'terminal_id')->sortKeys()->all())->toBe([1 => '4.7.0', 2 => null, 3 => null]);
+});
+
+it('keeps the version of unchanged prices when enrichment returns none', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $item = Item::factory()->create();
+    $stored = fn (int $terminal): array => ['uex_item_id' => 1, 'terminal_id' => $terminal, 'game_version' => '4.7.0', 'date_updated' => '2023-11-14T22:13:20+00:00'];
+    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => [$stored(1), $stored(2)]]);
+    $row = fn (int $terminal, int $date): array => ['id_terminal' => $terminal, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'game_version' => null, 'date_modified' => $date];
+
+    Http::fake(fn ($request) => Http::response(['data' => str_contains($request->url(), 'items_prices?') ? [$row(1, 1700000000), $row(2, 1700000001)] : []]));
+    (new EnrichItemPrices($version->id, [$item->uuid]))->handle();
+
+    expect(collect($data->refresh()->uex_prices)->pluck('game_version', 'terminal_id')->sortKeys()->all())->toBe([1 => '4.7.0', 2 => null]);
 });
