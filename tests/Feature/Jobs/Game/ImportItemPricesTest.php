@@ -93,7 +93,7 @@ it('imports prices for existing items only', function (): void {
             'starmap_location_data_id' => $starmapLocationData->id,
             'price_buy' => 100,
             'price_sell' => 50,
-            'game_version' => $version->code,
+            'game_version' => null,
             'date_updated' => '2023-11-14T22:13:20+00:00',
         ])
         ->and($unknownItemData->refresh()->uex_prices)->toBeNull();
@@ -147,7 +147,7 @@ it('updates only the specified game version', function (): void {
     $job->handle();
 
     expect($targetItemData->refresh()->uex_prices)->toBeArray()->toHaveCount(1)
-        ->and($targetItemData->refresh()->uex_prices[0]['game_version'])->toBe('4.0.0')
+        ->and($targetItemData->refresh()->uex_prices[0]['game_version'])->toBeNull()
         ->and($otherItemData->refresh()->uex_prices)->toBeNull();
 
     Log::shouldHaveReceived('info')->with('UEX prices imported', [
@@ -198,7 +198,7 @@ it('applies item UUID overrides from config', function (): void {
             'terminal_name' => 'Test Terminal',
             'price_buy' => 45000,
             'price_sell' => 22000,
-            'game_version' => $version->code,
+            'game_version' => null,
         ]);
 
     Log::shouldHaveReceived('info')->with('UEX prices imported', [
@@ -351,9 +351,9 @@ it('deduplicates prices by terminal_id', function (): void {
     expect($itemData->refresh()->uex_prices)->toBeArray()
         ->and($itemData->uex_prices)->toHaveCount(2)
         ->and($itemData->uex_prices[0]['terminal_code'])->toBeNull()
-        ->and($itemData->uex_prices[0]['game_version'])->toBe($version->code)
+        ->and($itemData->uex_prices[0]['game_version'])->toBeNull()
         ->and($itemData->uex_prices[1]['terminal_code'])->toBeNull()
-        ->and($itemData->uex_prices[1]['game_version'])->toBe($version->code);
+        ->and($itemData->uex_prices[1]['game_version'])->toBeNull();
 
     Log::shouldHaveReceived('info')->with('UEX prices imported', [
         'count' => 1,
@@ -426,7 +426,7 @@ it('imports prices for items with empty UUID via slug matching', function (): vo
             'terminal_id' => 42,
             'price_buy' => 45760,
             'price_sell' => 22880,
-            'game_version' => $version->code,
+            'game_version' => null,
         ])
         ->and($itemData->uex_prices[1])->toMatchArray([
             'terminal_id' => 43,
@@ -498,7 +498,7 @@ it('prefers name override over slug match for empty-UUID items', function (): vo
         ->and($overrideItemData->uex_prices[0])->toMatchArray([
             'terminal_id' => 42,
             'price_buy' => 45760,
-            'game_version' => $version->code,
+            'game_version' => null,
         ]);
 
     Log::shouldHaveReceived('info')->with('UEX prices imported', [
@@ -610,7 +610,7 @@ it('imports prices on the retry after a failed api request', function (): void {
             'terminal_name' => 'Test Terminal',
             'price_buy' => 100,
             'price_sell' => 50,
-            'game_version' => $version->code,
+            'game_version' => null,
         ]);
 });
 
@@ -640,6 +640,7 @@ describe('mapped row shape', function (): void {
                     [
                         'item_uuid' => $item->uuid,
                         'item_name' => 'Shape Test Item',
+                        'id_item' => 321,
                         'id_terminal' => 7,
                         'terminal_name' => 'Shape Terminal',
                         'price_buy' => 1234,
@@ -669,7 +670,7 @@ describe('mapped row shape', function (): void {
         $row = $itemData->refresh()->uex_prices[0];
 
         expect($row)->toBeArray()
-            ->and(array_keys($row))->toHaveCount(10)
+            ->and(array_keys($row))->toHaveCount(11)
             ->and($row)->toMatchArray([
                 'terminal_id' => 7,
                 'terminal_code' => 'SHAPE7',
@@ -678,9 +679,10 @@ describe('mapped row shape', function (): void {
                 'starmap_location_data_id' => $starmapLocationData->id,
                 'price_buy' => 1234,
                 'price_sell' => 617,
-                'game_version' => $version->code,
+                'game_version' => null,
                 'date_updated' => '2023-11-14T22:13:20+00:00',
                 'uex_link' => 'https://uexcorp.space/items/info?name=shape-test-item&tab=about',
+                'uex_item_id' => 321,
             ]);
     });
 });
@@ -747,9 +749,9 @@ it('filters item versions before keeping the latest row per terminal', function 
     $prices = collect($data->refresh()->uex_prices)->keyBy('terminal_id');
     expect($prices->keys()->sort()->values()->all())->toBe([1, 2, 4])
         ->and($prices[1]['price_buy'])->toBe(20)
-        ->and($prices[1]['game_version'])->toBe('4.7.1-LIVE')
-        ->and($prices[2]['game_version'])->toBe('4.6.3-LIVE')
-        ->and($prices[4]['game_version'])->toBe('4.7.1-LIVE');
+        ->and($prices[1]['game_version'])->toBe('4.7.0')
+        ->and($prices[2]['game_version'])->toBe('4.6.0')
+        ->and($prices[4]['game_version'])->toBeNull();
 });
 
 it('clears represented rejected item prices without clearing absent items', function (): void {
@@ -759,7 +761,7 @@ it('clears represented rejected item prices without clearing absent items', func
     $seed = [['price_buy' => 999]];
     $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => $seed]);
     $other = ItemData::factory()->create(['item_id' => $absent->id, 'game_version_id' => $version->id, 'uex_prices' => $seed]);
-    Http::fake(fn ($request) => str_contains($request->url(), 'items_prices_all') ? Http::response(['data' => [['item_uuid' => $item->uuid, 'game_version' => '4.70.0']]]) : Http::response(['data' => []]));
+    Http::fake(fn ($request) => str_contains($request->url(), 'items_prices_all') ? Http::response(['data' => [['item_uuid' => $item->uuid, 'game_version' => '3.24.0']]]) : Http::response(['data' => []]));
     (new ImportItemPrices($version->id))->handle();
     expect($data->refresh()->uex_prices)->toBe([])->and($other->refresh()->uex_prices)->toBe($seed);
 });
@@ -783,11 +785,100 @@ it('keeps missing item ids separate when resolving names', function (): void {
     $seed = [['price_buy' => 999]];
     $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => $seed]);
     $rows = [
-        ['item_uuid' => '', 'item_name' => 'Unknown Item', 'game_version' => '4.70.0'],
+        ['item_uuid' => '', 'item_name' => 'Unknown Item', 'game_version' => '3.24.0'],
         ['item_uuid' => '', 'id_item' => null, 'item_name' => 'Known Item', 'id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 12, 'price_sell' => 0, 'date_modified' => 10],
-        ['item_uuid' => '', 'item_name' => 'Another Unknown', 'game_version' => '4.70.0'],
+        ['item_uuid' => '', 'item_name' => 'Another Unknown', 'game_version' => '3.24.0'],
     ];
     Http::fake(fn ($request) => str_contains($request->url(), 'items_prices_all') ? Http::response(['data' => $rows]) : Http::response(['data' => []]));
     (new ImportItemPrices($version->id))->handle();
     expect($data->refresh()->uex_prices[0]['price_buy'])->toBe(12);
+});
+
+describe('unreliable UEX UUIDs', function (): void {
+    beforeEach(function (): void {
+        $this->version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+
+        $this->makeItem = fn (string $name, array $attributes = []): ItemData => ItemData::factory()->create([
+            'item_id' => Item::factory()->create()->id,
+            'game_version_id' => $this->version->id,
+            'name' => $name,
+            ...$attributes,
+        ]);
+
+        $this->import = function (array $rows): void {
+            $rows = array_map(static fn (array $row, int $i): array => [
+                'item_uuid' => $row[0], 'item_name' => $row[1], 'price_buy' => $row[2], 'price_sell' => 0,
+                'id_item' => $i + 1, 'id_terminal' => $i + 1, 'terminal_name' => 'T', 'date_modified' => 10,
+            ], $rows, array_keys($rows));
+
+            Http::fake(fn ($request) => Http::response(['data' => str_contains($request->url(), 'items_prices_all') ? $rows : []]));
+            (new ImportItemPrices($this->version->id))->handle();
+        };
+    });
+
+    it('assigns prices to the named item and clears those stored on the UUID item', function (): void {
+        Log::spy();
+        $core = ($this->makeItem)('Morozov-SH Core');
+        $vesper = ($this->makeItem)('Morozov-SH Core Vesper', ['uex_prices' => [['price_buy' => 999]]]);
+
+        ($this->import)([[$vesper->item->uuid, 'Morozov-SH Core', 9587]]);
+
+        expect(array_column($core->refresh()->uex_prices, 'price_buy'))->toBe([9587])
+            ->and($vesper->refresh()->uex_prices)->toBeNull();
+
+        Log::shouldHaveReceived('warning')->with('UEX item UUIDs contradict item names', [
+            'count' => 1,
+            'items' => [['name' => 'Morozov-SH Core', 'uex_uuid' => $vesper->item->uuid, 'wiki_uuid' => $core->item->uuid]],
+        ]);
+    });
+
+    it('untangles swapped UUIDs', function (): void {
+        $desert = ($this->makeItem)('Helmet Desert');
+        $tactical = ($this->makeItem)('Helmet Tactical');
+
+        ($this->import)([[$tactical->item->uuid, 'Helmet Desert', 1], [$desert->item->uuid, 'Helmet Tactical', 2]]);
+
+        expect(array_column($desert->refresh()->uex_prices, 'price_buy'))->toBe([1])
+            ->and(array_column($tactical->refresh()->uex_prices, 'price_buy'))->toBe([2]);
+    });
+
+    it('separates items that share one UUID', function (): void {
+        $atvs = ($this->makeItem)('ATVS Repeater');
+        $axiom = ($this->makeItem)('Axiom L-22 Repeater');
+
+        ($this->import)([[$atvs->item->uuid, 'ATVS Repeater', 1], [$atvs->item->uuid, 'Axiom L-22 Repeater', 2]]);
+
+        expect(array_column($atvs->refresh()->uex_prices, 'price_buy', 'uex_item_id'))->toBe([1 => 1])
+            ->and(array_column($axiom->refresh()->uex_prices, 'price_buy', 'uex_item_id'))->toBe([2 => 2]);
+    });
+
+    it('trusts the UUID when the name is unknown or ambiguous', function (string $uexName): void {
+        ($this->makeItem)('Shared Name');
+        ($this->makeItem)('Shared Name');
+        $item = ($this->makeItem)('SW16BR1 "Buzzsaw" Repeater');
+
+        ($this->import)([[$item->item->uuid, $uexName, 1]]);
+
+        expect(array_column($item->refresh()->uex_prices, 'price_buy'))->toBe([1]);
+    })->with(['SW16BR1', 'Shared Name']);
+
+    it('ignores items that are not player relevant when matching names', function (): void {
+        $item = ($this->makeItem)('Lynx Core');
+        ($this->makeItem)('Lynx Core', ['is_player_relevant' => false]);
+        $embark = ($this->makeItem)('Lynx Core Embark');
+
+        ($this->import)([[$embark->item->uuid, 'Lynx Core', 1]]);
+
+        expect(array_column($item->refresh()->uex_prices, 'price_buy'))->toBe([1])
+            ->and($embark->refresh()->uex_prices)->toBeNull();
+    });
+
+    it('keeps prices on an item that is not player relevant when UUID and name agree', function (): void {
+        ($this->makeItem)('Lynx Core');
+        $hidden = ($this->makeItem)('Lynx Core', ['is_player_relevant' => false]);
+
+        ($this->import)([[$hidden->item->uuid, 'Lynx Core', 1]]);
+
+        expect(array_column($hidden->refresh()->uex_prices, 'price_buy'))->toBe([1]);
+    });
 });

@@ -9,51 +9,41 @@ use App\Models\Game\GameVersion;
 trait FiltersUexVersions
 {
     /**
-     * @return array<string, string> apiVersionPrefix => dbVersionCode
+     * Oldest major.minor family whose prices are still imported; null when the current code has no family.
      */
-    private function buildVersionPrefixMap(string $currentVersionCode): array
+    private ?string $oldestVersionFamily = null;
+
+    private function resolveOldestVersionFamily(string $currentVersionCode): ?string
     {
-        $map = [];
+        $current = GameVersion::versionFamily($currentVersionCode);
+        $previous = $this->previousVersionCode !== null
+            ? GameVersion::versionFamily($this->previousVersionCode)
+            : null;
 
-        $currentPrefix = GameVersion::versionFamily($currentVersionCode);
-        $map[$currentPrefix] = $currentVersionCode;
-
-        if ($this->previousVersionCode !== null) {
-            $previousPrefix = GameVersion::versionFamily($this->previousVersionCode);
-
-            if ($previousPrefix !== null && ! array_key_exists($previousPrefix, $map)) {
-                $map[$previousPrefix] = $this->previousVersionCode;
-            }
+        if ($current === null || $previous === null) {
+            return $current;
         }
 
-        return $map;
+        return version_compare($previous, $current, '<') ? $previous : $current;
     }
 
     /**
-     * @param  array<string, string>  $versionPrefixMap
+     * UEX can be ahead of the imported game data, so versions newer than the current one are accepted.
      */
-    private function matchesKnownVersion(?string $apiVersion, array $versionPrefixMap): bool
+    private function isRecentVersion(?string $uexVersion): bool
     {
-        if ($apiVersion === null) {
-            return false;
-        }
+        $family = GameVersion::versionFamily($uexVersion ?? '');
 
-        return $this->resolveDbVersionCode($apiVersion, $versionPrefixMap) !== null;
+        return $family !== null
+            && $this->oldestVersionFamily !== null
+            && version_compare($family, $this->oldestVersionFamily, '>=');
     }
 
     /**
-     * @param  array<string, string>  $versionPrefixMap
+     * Bulk endpoints do not report a version, so rows without one are accepted.
      */
-    private function resolveDbVersionCode(?string $apiVersion, array $versionPrefixMap): ?string
+    private function isRecentOrUnversioned(?string $uexVersion): bool
     {
-        if ($apiVersion === null) {
-            return null;
-        }
-
-        if (! preg_match('/^(\d+\.\d+)(?=\.|-|$)/', $apiVersion, $matches)) {
-            return null;
-        }
-
-        return $versionPrefixMap[$matches[1]] ?? null;
+        return $uexVersion === null || $this->isRecentVersion($uexVersion);
     }
 }

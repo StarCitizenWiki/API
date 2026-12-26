@@ -47,13 +47,9 @@ class EnrichCommodityPrices implements ShouldQueue
 
     public function handle(): void
     {
-        $context = $this->resolveVersionContext();
-
-        if ($context === null) {
+        if (! $this->prepareVersionFilter()) {
             return;
         }
-
-        [$gameVersion, $versionPrefixMap] = $context;
 
         $commodities = Commodity::query()
             ->whereIn('id', $this->commodityIds)
@@ -81,7 +77,7 @@ class EnrichCommodityPrices implements ShouldQueue
                 continue;
             }
 
-            $enriched = $this->enrichCommodity($apiUrl, $uexCommodityId, $commodity, $mapper, $locationDataLookup, $versionPrefixMap);
+            $enriched = $this->enrichCommodity($apiUrl, $uexCommodityId, $commodity, $mapper, $locationDataLookup);
 
             if ($enriched) {
                 $updatedCount++;
@@ -108,16 +104,12 @@ class EnrichCommodityPrices implements ShouldQueue
         return $first['uex_commodity_id'] ?? null;
     }
 
-    /**
-     * @param  array<string, string>  $versionPrefixMap
-     */
     private function enrichCommodity(
         string $apiUrl,
         int $uexCommodityId,
         Commodity $commodity,
         TerminalLocationMapper $mapper,
         Collection $locationDataLookup,
-        array $versionPrefixMap,
     ): bool {
         $response = Http::timeout(30)->get("{$apiUrl}/commodities_prices", ['id_commodity' => $uexCommodityId]);
 
@@ -140,13 +132,12 @@ class EnrichCommodityPrices implements ShouldQueue
 
         $enrichedPrices = $this->mapTerminalPrices(
             collect($apiPrices)
-                ->filter(fn (array $p): bool => $this->matchesKnownVersion($p['game_version'] ?? null, $versionPrefixMap))
+                ->filter(fn (array $p): bool => $this->isRecentVersion($p['game_version'] ?? null))
                 ->filter(fn (array $p): bool => ($p['price_buy'] ?? 0) > 0 || ($p['price_sell'] ?? 0) > 0),
             $mapper,
             $locationDataLookup,
             ['price_buy', 'price_sell'],
             trailingFields: fn (array $p): array => ['uex_link' => $uexLink, 'uex_commodity_id' => $uexCommodityId],
-            gameVersion: fn (array $p): ?string => $this->resolveDbVersionCode($p['game_version'] ?? null, $versionPrefixMap),
             optionalFields: ['price_buy_avg', 'price_sell_avg', 'scu_sell_stock', 'scu_sell_stock_avg', 'container_sizes', 'status_buy', 'status_sell'],
             rowsCarryTerminalCode: true,
         );

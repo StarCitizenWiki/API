@@ -52,13 +52,9 @@ class EnrichVehiclePrices implements ShouldQueue
 
     public function handle(): void
     {
-        $context = $this->resolveVersionContext();
-
-        if ($context === null) {
+        if (! $this->prepareVersionFilter()) {
             return;
         }
-
-        [$gameVersion, $versionPrefixMap] = $context;
 
         $uuidMap = collect($this->uuidToUexUuidMap);
         $idMap = collect($this->uuidToUexIdMap);
@@ -94,13 +90,13 @@ class EnrichVehiclePrices implements ShouldQueue
                 continue;
             }
 
-            [$uexUuid, $uexId] = $this->resolveUexApiId($wikiUuid, $uuidMap, $idMap, collect());
+            [$uexUuid, $uexId] = $this->resolveUexApiId($wikiUuid, $uuidMap, $idMap);
 
             if ($uexUuid === '' && $uexId === null) {
                 continue;
             }
 
-            $enriched = $this->enrichVehicle($apiUrl, $uexUuid, $uexId, $vehicleData, $mapper, $locationDataLookup, $versionPrefixMap);
+            $enriched = $this->enrichVehicle($apiUrl, $uexUuid, $uexId, $vehicleData, $mapper, $locationDataLookup);
 
             if ($enriched) {
                 $updatedCount++;
@@ -118,7 +114,6 @@ class EnrichVehiclePrices implements ShouldQueue
 
     /**
      * @param  Collection<string, int>  $locationDataLookup
-     * @param  array<string, string>  $versionPrefixMap
      */
     private function enrichVehicle(
         string $apiUrl,
@@ -127,7 +122,6 @@ class EnrichVehiclePrices implements ShouldQueue
         VehicleData $vehicleData,
         TerminalLocationMapper $mapper,
         Collection $locationDataLookup,
-        array $versionPrefixMap,
     ): bool {
         $query = ($uexUuid !== '')
             ? ['uuid' => $uexUuid]
@@ -159,12 +153,12 @@ class EnrichVehiclePrices implements ShouldQueue
             return false;
         }
 
-        $knownVersion = fn (array $p): bool => ($p['game_version'] ?? null) === null || $this->matchesKnownVersion($p['game_version'], $versionPrefixMap);
+        $recentVersion = fn (array $p): bool => $this->isRecentOrUnversioned($p['game_version'] ?? null);
 
         $jsonValues = [];
 
         if (is_array($purchaseData) && $purchaseData !== []) {
-            $eligible = collect($purchaseData)->filter($knownVersion);
+            $eligible = collect($purchaseData)->filter($recentVersion);
 
             if ($eligible->isEmpty()) {
                 Log::warning('UEX vehicle purchase prices enrichment rejected every row', [
@@ -172,16 +166,16 @@ class EnrichVehiclePrices implements ShouldQueue
                     'uex_id' => $uexId,
                 ]);
             } else {
-                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_buy', $versionPrefixMap);
+                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_buy');
 
-                if (count($mapped) >= count($vehicleData->uex_purchase_prices ?? [])) {
+                if ($this->coversStoredTerminals($purchaseData, $vehicleData->uex_purchase_prices)) {
                     $jsonValues['uex_purchase_prices'] = $mapped;
                 }
             }
         }
 
         if (is_array($rentalData) && $rentalData !== []) {
-            $eligible = collect($rentalData)->filter($knownVersion);
+            $eligible = collect($rentalData)->filter($recentVersion);
 
             if ($eligible->isEmpty()) {
                 Log::warning('UEX vehicle rental prices enrichment rejected every row', [
@@ -189,9 +183,9 @@ class EnrichVehiclePrices implements ShouldQueue
                     'uex_id' => $uexId,
                 ]);
             } else {
-                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_rent', $versionPrefixMap);
+                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_rent');
 
-                if (count($mapped) >= count($vehicleData->uex_rental_prices ?? [])) {
+                if ($this->coversStoredTerminals($rentalData, $vehicleData->uex_rental_prices)) {
                     $jsonValues['uex_rental_prices'] = $mapped;
                 }
             }
@@ -205,9 +199,8 @@ class EnrichVehiclePrices implements ShouldQueue
     }
 
     /**
-     * @param  Collection<int, array<string, mixed>>  $apiPrices  rows already filtered to known versions
+     * @param  Collection<int, array<string, mixed>>  $apiPrices  rows already filtered to recent versions
      * @param  Collection<string, int>  $locationDataLookup
-     * @param  array<string, string>  $versionPrefixMap
      * @return array<int, array<string, mixed>>
      */
     private function mapEnrichedPrices(
@@ -215,7 +208,6 @@ class EnrichVehiclePrices implements ShouldQueue
         TerminalLocationMapper $mapper,
         Collection $locationDataLookup,
         string $priceField,
-        array $versionPrefixMap,
     ): array {
         return $this->mapTerminalPrices(
             $apiPrices,
@@ -223,9 +215,25 @@ class EnrichVehiclePrices implements ShouldQueue
             $locationDataLookup,
             [$priceField],
             trailingFields: fn (array $p, int $terminalId): array => ['uex_link' => $this->buildVehicleLink($terminalId, $priceField)],
-            gameVersion: fn (array $p): ?string => $this->resolveDbVersionCode($p['game_version'] ?? null, $versionPrefixMap) ?? reset($versionPrefixMap),
             rowsCarryTerminalCode: true,
         );
+    }
+
+    /**
+     * @param  Collection<string, string>  $uuidToUexUuidMap  wiki uuid => uex uuid
+     * @param  Collection<string, int>  $uuidToUexIdMap  wiki uuid => uex id, for entities whose UEX uuid is empty
+     * @return array{0: string, 1: int|null} uex uuid ('' when only the id lookup applies) and uex id
+     */
+    private function resolveUexApiId(string $uuid, Collection $uuidToUexUuidMap, Collection $uuidToUexIdMap): array
+    {
+        $uexUuid = $uuidToUexUuidMap->get($uuid, $uuid);
+        $uexId = $uuidToUexIdMap->get($uuid);
+
+        if ($uexUuid === '' || ($uexUuid === $uuid && $uuidToUexIdMap->has($uuid))) {
+            $uexUuid = '';
+        }
+
+        return [$uexUuid, $uexId];
     }
 
     protected function failedLogMessage(): string

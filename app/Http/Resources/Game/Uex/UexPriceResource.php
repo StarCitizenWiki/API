@@ -22,7 +22,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'terminal_name', type: 'string', nullable: true),
         new OA\Property(property: 'starmap_location', ref: '#/components/schemas/starmap_location_link', nullable: true),
         new OA\Property(property: 'date_updated', type: 'string', nullable: true),
-        new OA\Property(property: 'game_version', type: 'string', nullable: true),
+        new OA\Property(property: 'game_version', description: 'Game version UEX last reported this price for, e.g. 5.0.0. Null until UEX has reported one. Not a game version code of this API.', type: 'string', nullable: true),
         new OA\Property(property: 'uex_link', description: 'Link to the UEX terminal page for this item/vehicle price', type: 'string', nullable: true),
     ],
     type: 'object'

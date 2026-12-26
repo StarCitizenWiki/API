@@ -11,7 +11,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
-describe('buildVersionPrefixMap', function (): void {
+describe('version filtering', function (): void {
     it('works without previousVersionCode (null default)', function (): void {
         $version = GameVersion::factory()->create(['code' => '4.8.0-LIVE.1182']);
 
@@ -107,8 +107,8 @@ describe('buildVersionPrefixMap', function (): void {
 
         $gameVersions = collect($prices)->pluck('game_version')->unique()->values()->toArray();
 
-        expect($gameVersions)->toContain('4.8.0-LIVE.1182')
-            ->and($gameVersions)->toContain($previousVersionCode)
+        expect($gameVersions)->toContain('4.8.0-LIVE.1190')
+            ->and($gameVersions)->toContain('4.7.0-LIVE.950')
             ->and($gameVersions)->not->toContain('3.24.0-LIVE.800');
     });
 });
@@ -175,7 +175,7 @@ describe('handle', function (): void {
                 'starmap_location_uuid' => 'bbb22222-3333-4444-5555-666677778889',
                 'price_buy' => 500,
                 'price_sell' => 250,
-                'game_version' => $version->code,
+                'game_version' => null,
             ]);
 
         Log::shouldHaveReceived('info')->with('UEX commodity prices imported', [
@@ -309,7 +309,7 @@ describe('handle', function (): void {
                 'terminal_name' => 'Test Terminal',
                 'price_buy' => 100,
                 'price_sell' => 50,
-                'game_version' => $version->code,
+                'game_version' => null,
             ]);
     });
 });
@@ -327,23 +327,24 @@ it('selects numeric commodity dates before missing dates with stable ties', func
     expect($prices[1]['price_buy'])->toBe(3)->and($prices[2]['price_buy'])->toBe(5)->and($prices[3]['price_buy'])->toBe(7);
 });
 
-it('matches complete current and previous version families at numeric boundaries', function (): void {
+it('accepts rows from the previous version family onwards', function (): void {
     $version = GameVersion::factory()->create(['code' => '4.10.1-LIVE']);
     $commodity = Commodity::factory()->create(['name' => 'Family Commodity']);
     $rows = [];
-    foreach (['4.1.9', '4.10.0', '4.11.0'] as $i => $family) {
+    foreach (['4.0.9', '4.1.9', '4.10.0', '4.11.0'] as $i => $family) {
         $rows[] = ['id_commodity' => 1, 'commodity_name' => 'Family Commodity', 'id_terminal' => $i + 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 10, 'game_version' => $family];
     }
     Http::fake(fn ($request) => str_contains($request->url(), 'commodities_prices_all') ? Http::response(['data' => $rows]) : Http::response(['data' => []]));
     (new ImportCommodityPrices($version->id, '4.1.2-LIVE'))->handle();
     $prices = collect($commodity->refresh()->uex_prices)->keyBy('terminal_id');
-    expect($prices->keys()->sort()->values()->all())->toBe([1, 2])
-        ->and($prices[1]['game_version'])->toBe('4.1.2-LIVE')
-        ->and($prices[2]['game_version'])->toBe('4.10.1-LIVE');
+    expect($prices->keys()->sort()->values()->all())->toBe([2, 3, 4])
+        ->and($prices[2]['game_version'])->toBe('4.1.9')
+        ->and($prices[3]['game_version'])->toBe('4.10.0')
+        ->and($prices[4]['game_version'])->toBe('4.11.0');
 });
 
-it('rejects 4.10 when the current family is 4.1', function (): void {
-    $version = GameVersion::factory()->create(['code' => '4.1.2-LIVE']);
+it('rejects 4.1 when the current family is 4.10', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.10.1-LIVE']);
     $commodity = Commodity::factory()->create(['name' => 'Boundary Commodity']);
     $rows = [];
     foreach (['4.1.9', '4.10.0'] as $i => $family) {
@@ -351,5 +352,5 @@ it('rejects 4.10 when the current family is 4.1', function (): void {
     }
     Http::fake(fn ($request) => str_contains($request->url(), 'commodities_prices_all') ? Http::response(['data' => $rows]) : Http::response(['data' => []]));
     (new ImportCommodityPrices($version->id))->handle();
-    expect(collect($commodity->refresh()->uex_prices)->pluck('terminal_id')->all())->toBe([1]);
+    expect(collect($commodity->refresh()->uex_prices)->pluck('terminal_id')->all())->toBe([2]);
 });
