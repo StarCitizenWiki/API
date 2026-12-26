@@ -527,3 +527,19 @@ it('skips fully rejected vehicle enrichment responses with a warning', function 
         'uex_id' => null,
     ]);
 });
+
+it('keeps the version of unchanged vehicle prices when enrichment returns none', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $vehicle = Vehicle::factory()->create();
+    $stored = fn (string $uexVersion): array => [['terminal_id' => 1, 'game_version' => $uexVersion, 'date_updated' => '2023-11-14T22:13:20+00:00']];
+    $data = VehicleData::factory()->create(['vehicle_id' => $vehicle->id, 'game_version_id' => $version->id, 'uex_purchase_prices' => $stored('4.7.0'), 'uex_rental_prices' => $stored('4.6.0')]);
+
+    Http::fake(fn ($request) => Http::response(['data' => str_contains($request->url(), '_prices?')
+        ? [['id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_rent' => 10, 'game_version' => null, 'date_modified' => 1700000000]]
+        : []]));
+    (new EnrichVehiclePrices($version->id, [$vehicle->uuid]))->handle();
+
+    $data->refresh();
+    expect($data->uex_purchase_prices[0])->toMatchArray(['price_buy' => 10, 'game_version' => '4.7.0'])
+        ->and($data->uex_rental_prices[0])->toMatchArray(['price_rent' => 10, 'game_version' => '4.6.0']);
+});

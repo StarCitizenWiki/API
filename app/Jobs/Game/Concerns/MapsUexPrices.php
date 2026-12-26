@@ -60,7 +60,7 @@ trait MapsUexPrices
      * @param  array<int, string>  $priceFields  price keys copied verbatim from the API row
      * @param  Closure(array<string, mixed>, int): array<string, mixed>  $trailingFields  row tail appended after date_updated; receives the API row and the terminal id
      * @param  array<int, string>  $optionalFields  keys copied with a null fallback, inserted after the price fields
-     * @param  array<int, array<string, mixed>>|null  $storedPrices  supplies the version of unchanged prices, for bulk endpoints that do not report one
+     * @param  array<int, array<string, mixed>>|null  $storedPrices  supplies the version of unchanged prices that UEX returns without one
      * @param  bool  $rowsCarryTerminalCode  per-entity endpoints include terminal_code, bulk endpoints do not
      * @return array<int, array<string, mixed>>
      */

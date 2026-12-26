@@ -737,3 +737,16 @@ it('keeps the version of unchanged prices when the bulk import runs again', func
 
     expect(collect($data->refresh()->uex_prices)->pluck('game_version', 'terminal_id')->sortKeys()->all())->toBe([1 => '4.7.0', 2 => null, 3 => null]);
 });
+
+it('keeps the version of unchanged prices when enrichment returns none', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $item = Item::factory()->create();
+    $stored = fn (int $terminal): array => ['uex_item_id' => 1, 'terminal_id' => $terminal, 'game_version' => '4.7.0', 'date_updated' => '2023-11-14T22:13:20+00:00'];
+    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id, 'uex_prices' => [$stored(1), $stored(2)]]);
+    $row = fn (int $terminal, int $date): array => ['id_terminal' => $terminal, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'game_version' => null, 'date_modified' => $date];
+
+    Http::fake(fn ($request) => Http::response(['data' => str_contains($request->url(), 'items_prices?') ? [$row(1, 1700000000), $row(2, 1700000001)] : []]));
+    (new EnrichItemPrices($version->id, [$item->uuid]))->handle();
+
+    expect(collect($data->refresh()->uex_prices)->pluck('game_version', 'terminal_id')->sortKeys()->all())->toBe([1 => '4.7.0', 2 => null]);
+});

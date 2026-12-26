@@ -152,6 +152,7 @@ class EnrichItemPrices implements ShouldQueue
             ['price_buy', 'price_sell'],
             trailingFields: fn (array $p): array => ['uex_link' => self::buildItemLink($p['item_name'] ?? null), 'uex_item_id' => $p['id_item']],
             rowsCarryTerminalCode: true,
+            storedPrices: $itemData->uex_prices,
         );
 
         if ($this->coversStoredTerminals($apiPrices, $itemData->uex_prices)) {

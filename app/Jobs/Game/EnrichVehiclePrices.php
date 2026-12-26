@@ -166,7 +166,7 @@ class EnrichVehiclePrices implements ShouldQueue
                     'uex_id' => $uexId,
                 ]);
             } else {
-                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_buy');
+                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_buy', $vehicleData->uex_purchase_prices);
 
                 if ($this->coversStoredTerminals($purchaseData, $vehicleData->uex_purchase_prices)) {
                     $jsonValues['uex_purchase_prices'] = $mapped;
@@ -183,7 +183,7 @@ class EnrichVehiclePrices implements ShouldQueue
                     'uex_id' => $uexId,
                 ]);
             } else {
-                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_rent');
+                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_rent', $vehicleData->uex_rental_prices);
 
                 if ($this->coversStoredTerminals($rentalData, $vehicleData->uex_rental_prices)) {
                     $jsonValues['uex_rental_prices'] = $mapped;
@@ -201,6 +201,7 @@ class EnrichVehiclePrices implements ShouldQueue
     /**
      * @param  Collection<int, array<string, mixed>>  $apiPrices  rows already filtered to recent versions
      * @param  Collection<string, int>  $locationDataLookup
+     * @param  array<int, array<string, mixed>>|null  $storedPrices
      * @return array<int, array<string, mixed>>
      */
     private function mapEnrichedPrices(
@@ -208,6 +209,7 @@ class EnrichVehiclePrices implements ShouldQueue
         TerminalLocationMapper $mapper,
         Collection $locationDataLookup,
         string $priceField,
+        ?array $storedPrices,
     ): array {
         return $this->mapTerminalPrices(
             $apiPrices,
@@ -216,6 +218,7 @@ class EnrichVehiclePrices implements ShouldQueue
             [$priceField],
             trailingFields: fn (array $p, int $terminalId): array => ['uex_link' => $this->buildVehicleLink($terminalId, $priceField)],
             rowsCarryTerminalCode: true,
+            storedPrices: $storedPrices,
         );
     }
 
