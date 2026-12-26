@@ -176,3 +176,28 @@ describe('tractor beam', function (): void {
             ->assertJsonPath('data.tractor_beam.force.max', 250000);
     });
 });
+
+describe('personal weapon range', function (): void {
+    it('reports the advertised range and keeps projectile travel on ammunition', function (): void {
+        $item = itemWithSpec($this->version, $this->manufacturer, [
+            'name' => 'Parallax Energy Assault Rifle',
+            'type' => 'WeaponPersonal',
+            'sub_type' => 'Medium',
+            'class_name' => 'volt_rifle_energy_01',
+            'classification' => 'FPS.Weapon.Medium',
+            'data' => [
+                'stdItem' => [
+                    'DescriptionData' => ['Effective Range' => '30 m'],
+                    'Weapon' => ['EffectiveRange' => 1200],
+                    'Ammunition' => ['Speed' => 600, 'Lifetime' => 2, 'Range' => 1200],
+                ],
+            ],
+        ]);
+
+        $this->getJson("/api/items/{$item->uuid}")
+            ->assertSuccessful()
+            ->assertJsonPath('data.personal_weapon.range', 30)
+            ->assertJsonPath('data.personal_weapon.effective_range', 30)
+            ->assertJsonPath('data.ammunition.range', 1200);
+    });
+});

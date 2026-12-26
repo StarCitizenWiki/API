@@ -26,7 +26,7 @@
 
     $headRows = [];
     if ($range !== null) {
-        $headRows[] = ['label' => 'Range', 'value' => Format::valueWithUnit($range, 'm', 0)];
+        $headRows[] = ['label' => 'Max Range', 'value' => Format::valueWithUnit($range, 'm', 0)];
     }
     if ($capacity !== null) {
         $headRows[] = ['label' => 'Capacity', 'value' => Format::numberOrDash($capacity, 0)];

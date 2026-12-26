@@ -32,7 +32,7 @@ use OpenApi\Attributes as OA;
         new OA\Property(property: 'uuid', description: 'Unique identifier for this ammunition type.', type: 'string', nullable: true),
         new OA\Property(property: 'speed', description: 'Projectile speed in m/s.', type: 'double', example: 600, nullable: true, x: ['suffix' => ' m/s']),
         new OA\Property(property: 'lifetime', description: 'Lifetime in seconds before the projectile despawns.', type: 'double', example: 2.0, nullable: true, x: ['suffix' => ' s']),
-        new OA\Property(property: 'range', description: 'Effective range in meters (speed × lifetime when provided by the game).', type: 'double', example: 1200, nullable: true, x: ['suffix' => ' m']),
+        new OA\Property(property: 'range', description: 'Maximum projectile travel in meters before despawning (speed × lifetime), not the effective range of the weapon.', type: 'double', example: 1200, nullable: true, x: ['suffix' => ' m']),
         new OA\Property(property: 'size', description: 'Projectile size used by the game for collision/damage logic.', type: 'integer', example: 1, nullable: true),
         new OA\Property(property: 'capacity', description: 'Maximum ammo or charge stored in the weapon battery/magazine for this ammo definition.', type: 'integer', example: 80, nullable: true),
         new OA\Property(property: 'initial_capacity', description: 'Starting ammo or charge loaded when the item spawns.', type: 'integer', example: 80, nullable: true),
