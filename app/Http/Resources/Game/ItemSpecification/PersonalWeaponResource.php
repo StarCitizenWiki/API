@@ -6,6 +6,7 @@ namespace App\Http\Resources\Game\ItemSpecification;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
 
 #[OA\Schema(
@@ -180,13 +181,13 @@ use OpenApi\Attributes as OA;
             property: 'effective_range',
             description: 'Deprecated: use `range`.',
             type: 'double',
-            example: 950,
+            example: 50,
             nullable: true,
             deprecated: true
         ),
 
         new OA\Property(property: 'capacity', description: 'Weapon magazine capacity.', type: 'integer', example: 50, nullable: true),
-        new OA\Property(property: 'range', description: 'Effective range in meters.', type: 'double', example: 950, nullable: true, x: ['suffix' => ' m']),
+        new OA\Property(property: 'range', description: 'Effective range in meters as advertised in the in-game description. When several distances are listed, the largest uncharged one is used. Falls back to the beam range or maximum projectile travel when none is advertised.', type: 'double', example: 50, nullable: true, x: ['suffix' => ' m']),
 
         new OA\Property(
             property: 'damage_per_shot',
@@ -263,6 +264,7 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
         $weapon = $this->extractFromStdItem($this->resource, 'Weapon');
         $mode = Arr::get($weapon, 'Modes.0');
         $damage = Arr::get($weapon, 'Damage');
+        $range = $this->advertisedRange() ?? Arr::get($weapon, 'EffectiveRange');
 
         $damages = array_filter([
             ['type' => 'impact', 'name' => 'physical', 'damage' => Arr::get($ammo, 'ImpactDamage.Physical')],
@@ -355,11 +357,11 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
             'magazine_type' => '',
             'magazine_size' => Arr::get($weapon, 'Capacity'),
 
-            'effective_range' => Arr::get($weapon, 'EffectiveRange'),
+            'effective_range' => $range,
 
             'capacity' => Arr::get($weapon, 'Capacity'),
 
-            'range' => Arr::get($weapon, 'EffectiveRange'),
+            'range' => $range,
 
             'damage_per_shot' => Arr::get($mode, 'Alpha'),
             'pellets_per_shot' => Arr::get($weapon, 'PelletsPerShot'),
@@ -441,5 +443,23 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
 
             'ammunition' => new AmmunitionResource($this->resource),
         ];
+    }
+
+    private function advertisedRange(): ?float
+    {
+        $description = $this->extractString($this->resource, 'DescriptionData.Effective Range') ?? '';
+        $distances = collect(explode('/', str_replace(',', '', $description)));
+        $uncharged = $distances->reject(static fn (string $distance): bool => Str::contains($distance, 'charged', ignoreCase: true));
+
+        preg_match_all(
+            '/(\d+(?:\.\d+)?)\s*(km)?/i',
+            ($uncharged->isEmpty() ? $distances : $uncharged)->implode('/'),
+            $matches,
+            PREG_SET_ORDER
+        );
+
+        return collect($matches)
+            ->map(static fn (array $match): float => (float) $match[1] * (isset($match[2]) ? 1000 : 1))
+            ->max() ?: null;
     }
 }

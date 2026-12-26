@@ -9559,7 +9559,7 @@ components:
           nullable: true
           x-suffix: ' s'
         range:
-          description: 'Effective range in meters (speed × lifetime when provided by the game).'
+          description: 'Maximum projectile travel in meters before despawning (speed × lifetime), not the effective range of the weapon.'
           type: number
           format: double
           example: 1200
@@ -12777,7 +12777,7 @@ components:
           description: 'Deprecated: use `range`.'
           type: number
           format: double
-          example: 950
+          example: 50
           nullable: true
           deprecated: true
         capacity:
@@ -12786,10 +12786,10 @@ components:
           example: 50
           nullable: true
         range:
-          description: 'Effective range in meters.'
+          description: 'Effective range in meters as advertised in the in-game description. When several distances are listed, the largest uncharged one is used. Falls back to the beam range or maximum projectile travel when none is advertised.'
           type: number
           format: double
-          example: 950
+          example: 50
           nullable: true
           x-suffix: ' m'
         damage_per_shot:

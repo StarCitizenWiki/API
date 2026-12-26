@@ -57,7 +57,7 @@
 
     $infoRows = array_values(array_filter([
         ['label' => 'Class', 'value' => trim(($class ?? '') . ' ' . ($type ?? '')) ?: null],
-        $range !== null ? ['label' => 'Range', 'value' => Format::valueWithUnit($range, 'm', 0)] : null,
+        $range !== null ? ['label' => 'Range', 'value' => Format::stripTrailingZeros(Format::number($range, 1)).' m'] : null,
         $capacity !== null ? ['label' => 'Capacity', 'value' => Format::valueWithUnit($capacity, 'rounds', 0)] : null,
         $fireMode !== null ? ['label' => 'Fire Mode', 'value' => $fireMode] : null,
     ], static fn (?array $row): bool => $row !== null && ($row['value'] ?? null) !== null && $row['value'] !== ''));
