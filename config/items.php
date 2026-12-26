@@ -1885,7 +1885,7 @@ return [
                             ...suffix('m/s'),
                         ],
                         [
-                            'title' => 'Range',
+                            'title' => 'Max Range',
                             'field' => 'ammunition.range',
                             ...suffix('m'),
                         ],
@@ -1986,7 +1986,7 @@ return [
                             ...suffix('s', space: false),
                         ],
                         [
-                            'title' => 'Range',
+                            'title' => 'Max Range',
                             'field' => 'ammunition.range',
                             ...suffix('m'),
                         ],
@@ -2330,7 +2330,7 @@ return [
                             ...suffix('s', space: false),
                         ],
                         [
-                            'title' => 'Range',
+                            'title' => 'Max Range',
                             'field' => 'ammunition.range',
                             ...suffix('m'),
                         ],
