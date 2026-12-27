@@ -9,7 +9,7 @@ use Symfony\Component\DomCrawler\Crawler;
 /**
  * A Comm-Link page that RSI's platform client renders in the browser.
  *
- * The HTML only holds metadata, and the address the client loads the content from.
+ * The HTML holds metadata, and either the content itself or the address the client loads it from.
  */
 final readonly class PlatformClientPage
 {
@@ -18,12 +18,13 @@ final readonly class PlatformClientPage
     private const CONTENT_URL_PATTERN = '#^https://(?:[a-z0-9-]+\.)*robertsspaceindustries\.com/#i';
 
     /**
-     * @param  array<string, mixed>  $content
+     * @param  array<string, mixed>  $props
      * @param  array<int, mixed>  $breadcrumbs
      */
     private function __construct(
-        private array $content,
+        private array $props,
         private array $breadcrumbs,
+        private string $url,
     ) {}
 
     public static function fromHtml(string $html): ?self
@@ -37,57 +38,61 @@ final readonly class PlatformClientPage
     public static function fromCrawler(Crawler $crawler): ?self
     {
         $script = $crawler->filter('script['.self::PROPS_ATTRIBUTE.']');
-
-        if ($script->count() === 0) {
-            return null;
-        }
+        $props = json_decode($script->attr(self::PROPS_ATTRIBUTE, ''), true);
 
         // Pages in the old layout also load the client, but give it no component to render.
-        $props = json_decode((string) $script->attr(self::PROPS_ATTRIBUTE), true);
-
         if (! is_string($props['routerParams']['component'] ?? null)) {
             return null;
         }
 
-        $content = $props['routerParams']['props']['content'] ?? null;
-        $jsonLd = $crawler->filter('script#json-ld-breadcrumbs');
-        $breadcrumbs = $jsonLd->count() > 0
-            ? (json_decode($jsonLd->text(), true)['itemListElement'] ?? null)
-            : null;
+        $jsonLd = json_decode($crawler->filter('script#json-ld-breadcrumbs')->text(''), true);
+        $breadcrumbs = $jsonLd['itemListElement'] ?? null;
 
         return new self(
-            is_array($content) ? $content : [],
+            $props,
             is_array($breadcrumbs) ? $breadcrumbs : [],
+            $crawler->filter('meta[property="og:url"]')->attr('content', ''),
         );
+    }
+
+    /**
+     * Some Comm-Link IDs redirect to other pages of the site, which use the same layout.
+     */
+    public function isCommLink(int $id): bool
+    {
+        return preg_match(sprintf('#/comm-link/[^/]*/%d-#', $id), $this->url) === 1;
+    }
+
+    public function content(): ?string
+    {
+        return $this->filledString($this->props['routerParams']['props']['content']['html'] ?? null);
     }
 
     public function contentUrl(): ?string
     {
-        $url = $this->content['htmlUrl'] ?? null;
+        $url = $this->filledString($this->props['routerParams']['props']['content']['htmlUrl'] ?? null);
 
-        return is_string($url) && preg_match(self::CONTENT_URL_PATTERN, $url) === 1 ? $url : null;
+        return $url !== null && preg_match(self::CONTENT_URL_PATTERN, $url) === 1 ? $url : null;
     }
 
     public function title(): ?string
     {
-        return $this->name(array_last($this->breadcrumbs));
+        return $this->filledString($this->props['platformBar']['head']['breadCrumbCurrentItem'] ?? null);
     }
 
     public function channel(): ?string
     {
         foreach ($this->breadcrumbs as $breadcrumb) {
             if (preg_match('#/comm-link/[^/]+/?$#', (string) ($breadcrumb['item']['@id'] ?? '')) === 1) {
-                return $this->name($breadcrumb);
+                return $this->filledString($breadcrumb['item']['name'] ?? null);
             }
         }
 
         return null;
     }
 
-    private function name(mixed $breadcrumb): ?string
+    private function filledString(mixed $value): ?string
     {
-        $name = $breadcrumb['item']['name'] ?? null;
-
-        return is_string($name) && trim($name) !== '' ? trim($name) : null;
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 }

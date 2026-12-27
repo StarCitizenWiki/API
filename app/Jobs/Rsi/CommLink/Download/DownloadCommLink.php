@@ -30,6 +30,8 @@ class DownloadCommLink implements ShouldQueue
 
     public int $timeout = 120;
 
+    public int $tries = 3;
+
     public function __construct(
         public readonly int $commLinkId,
         public readonly bool $skipExisting = true,
@@ -79,7 +81,7 @@ class DownloadCommLink implements ShouldQueue
         if (! Str::contains($content, self::CONTENT_MARKERS)) {
             $page = PlatformClientPage::fromHtml($content);
 
-            if ($page === null) {
+            if ($page === null || ! $page->isCommLink($this->commLinkId)) {
                 Log::info('Comm-Link download skipped due to missing content markers.', [
                     'id' => $this->commLinkId,
                 ]);
@@ -99,27 +101,29 @@ class DownloadCommLink implements ShouldQueue
     }
 
     /**
-     * Put the separately loaded content where the parsers expect it.
+     * Put the page's content where the parsers expect it.
      *
      * Returns null if the page should not be stored.
      */
     private function addPageContent(RsiDownloadClient $client, PlatformClientPage $page, string $html): ?string
     {
         $url = $page->contentUrl();
-        $pageContent = '';
+        $pageContent = $this->sanitizeContent($page->content() ?? '');
 
-        if ($url !== null) {
+        if ($pageContent === '' && $url !== null) {
             try {
                 $response = $client->base()->get($url);
             } catch (ConnectionException $e) {
                 return $this->retryPageContent(['error' => $e->getMessage()]);
             }
 
-            if (! $response->successful() && $response->status() !== 404) {
+            $pageContent = $response->successful() ? trim($this->sanitizeContent($response->body())) : '';
+            $isTemporary = $response->serverError() || $response->tooManyRequests();
+
+            // RSI may still be publishing the content, so only settle for the metadata on the last try.
+            if ($pageContent === '' && ($isTemporary || $this->attempts() < $this->tries)) {
                 return $this->retryPageContent(['status' => $response->status()]);
             }
-
-            $pageContent = $response->successful() ? trim($this->sanitizeContent($response->body())) : '';
         }
 
         if ($pageContent !== '') {

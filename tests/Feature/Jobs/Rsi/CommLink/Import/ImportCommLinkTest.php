@@ -318,6 +318,31 @@ describe('platform client pages', function (): void {
             ->and($commLink->links_count)->toBe(1);
     });
 
+    it('updates links from a page without text and keeps the rest', function (): void {
+        $commLink = ($this->createStoredCommLink)();
+
+        ($this->import)('<g-trailer video-id="abc123"></g-trailer>');
+
+        $commLink->refresh();
+
+        expect($commLink->links()->pluck('href')->all())->toBe(['https://www.youtube.com/watch?v=abc123'])
+            ->and($commLink->file)->toBe('2026-12-27_000000.html')
+            ->and($commLink->getTranslation('translation', 'en'))->toBe('Stored text')
+            ->and($commLink->images()->count())->toBe(2);
+    });
+
+    it('updates images when the page has more than a preview image', function (): void {
+        $commLink = ($this->createStoredCommLink)();
+
+        ($this->import)('<p>Updated text</p><img src="https://media.robertsspaceindustries.com/abcdef1234567890/source.jpg">');
+
+        $commLink->refresh();
+
+        expect($commLink->images()->pluck('src')->all())->toContain('/abcdef1234567890/source.jpg')
+            ->and($commLink->images_count)->toBe(2)
+            ->and($commLink->links()->count())->toBe(1);
+    });
+
     it('updates the content but keeps stored metadata the page lacks', function (): void {
         $commLink = ($this->createStoredCommLink)();
 

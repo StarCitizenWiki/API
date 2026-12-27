@@ -41,8 +41,6 @@ class ImportCommLink implements ShouldQueue
 
     private const ALEXANDRIA_URL_PATTERN = 'https://robertsspaceindustries.com/alexandria/html';
 
-    private const UNDEFINED_TAXONOMY_ID = 1;
-
     public int $timeout = 120;
 
     public int $tries = 3;
@@ -50,8 +48,6 @@ class ImportCommLink implements ShouldQueue
     public array $backoff = [60, 300];
 
     private Crawler $crawler;
-
-    private bool $isPlatformClientPage;
 
     public function __construct(
         public readonly int $commLinkId,
@@ -83,7 +79,7 @@ class ImportCommLink implements ShouldQueue
 
         $this->crawler = new Crawler;
         $this->crawler->addHtmlContent($content);
-        $this->isPlatformClientPage = PlatformClientPage::fromCrawler($this->crawler) !== null;
+        $isPlatformClientPage = PlatformClientPage::fromCrawler($this->crawler) !== null;
 
         $post = $this->crawler->filter(self::POST_SELECTOR);
         $subscribers = $this->crawler->filter(self::SUBSCRIBERS_SELECTOR);
@@ -95,7 +91,7 @@ class ImportCommLink implements ShouldQueue
             $subscribers->count() === 0 &&
             $specialPage->count() === 0 &&
             $alexandriaComponents->count() === 0 &&
-            ! $this->isPlatformClientPage
+            ! $isPlatformClientPage
         ) {
             Log::info('Comm-Link import skipped due to empty content.', [
                 'id' => $this->commLinkId,
@@ -106,7 +102,7 @@ class ImportCommLink implements ShouldQueue
 
         $commLink = CommLink::query()->where('cig_id', $this->commLinkId)->first();
 
-        if ($commLink !== null && $this->isPlatformClientPage) {
+        if ($commLink !== null && $isPlatformClientPage) {
             $this->updateFromPlatformClientPage($commLink);
 
             return;
@@ -246,21 +242,34 @@ class ImportCommLink implements ShouldQueue
         $data = Arr::except($this->getCommLinkData(), ['created_at', 'comment_count']);
 
         foreach (['channel_id', 'category_id', 'series_id'] as $key) {
-            if ($data[$key] === self::UNDEFINED_TAXONOMY_ID) {
+            if ($data[$key] === Metadata::UNDEFINED_TAXONOMY_ID) {
                 unset($data[$key]);
             }
         }
 
-        if (new Content($this->crawler)->getContent() === '') {
-            $commLink->update(Arr::except($data, ['file']));
+        $imageParser = new Image($this->crawler);
+        $imageIds = $imageParser->getImageIds();
+        $linkIds = new Link($this->crawler)->getLinkIds();
+        $text = new Content($this->crawler)->getContent();
 
-            return;
+        if ($text === '' && ! $imageParser->hasContentImages() && $linkIds === []) {
+            unset($data['file']);
+        }
+
+        if ($text !== '') {
+            $commLink->setTranslation('translation', Language::ENGLISH, $text);
         }
 
         $commLink->update($data);
-        $this->addEnglishTranslation($commLink);
-        $this->syncImageIds($commLink);
-        $this->syncLinkIds($commLink);
+
+        if ($imageParser->hasContentImages()) {
+            $commLink->images()->sync($imageIds);
+        }
+
+        if ($linkIds !== []) {
+            $commLink->links()->sync($linkIds);
+        }
+
         $this->updateCounts($commLink);
     }
 

@@ -19,6 +19,8 @@ class Metadata extends AbstractBaseElement
 {
     public const DEFAULT_CREATION_DATE = '2012-01-01 00:00:00';
 
+    public const UNDEFINED_TAXONOMY_ID = 1;
+
     private const CHANNEL_SELECTOR = '.title-bar .title h1';
 
     private const CATEGORY_SELECTOR = '.title-bar .title h2';
@@ -136,6 +138,15 @@ class Metadata extends AbstractBaseElement
             return;
         }
 
+        // The title tag can have a site name appended, as in "Alpha 5.0: New Horizons | Star Citizen".
+        $pageTitle = $this->platformClientPage?->title();
+
+        if ($pageTitle !== null) {
+            $this->metaData->put('title', $this->cleanText($pageTitle));
+
+            return;
+        }
+
         try {
             $title = $this->commLink->filterXPath('//title')->text();
         } catch (InvalidArgumentException $exception) {
@@ -150,15 +161,7 @@ class Metadata extends AbstractBaseElement
             ' ',
         ], str_replace(self::RSI_DEFAULT_TITLE_ENDING, '', $title)) ?? $title;
 
-        $title = $this->cleanText($title);
-        $pageTitle = $this->platformClientPage?->title();
-
-        // Some pages append a site name, as in "Alpha 5.0: New Horizons | Star Citizen".
-        if ($pageTitle !== null && str_starts_with($title, $pageTitle.' | ')) {
-            $title = $pageTitle;
-        }
-
-        $this->metaData->put('title', $title);
+        $this->metaData->put('title', $this->cleanText($title));
     }
 
     private function extractSubscriberPageTitle(): void
@@ -174,7 +177,7 @@ class Metadata extends AbstractBaseElement
 
     private function extractCategory(?string $category = null): void
     {
-        $categoryId = 1;
+        $categoryId = self::UNDEFINED_TAXONOMY_ID;
 
         if ($category === null && $this->commLink->filter(self::CATEGORY_SELECTOR)->count() > 0) {
             $category = $this->commLink->filter(self::CATEGORY_SELECTOR)->text();
@@ -193,7 +196,7 @@ class Metadata extends AbstractBaseElement
 
     private function extractChannel(?string $channel = null): void
     {
-        $channelId = 1;
+        $channelId = self::UNDEFINED_TAXONOMY_ID;
 
         if ($channel === null && $this->commLink->filter(self::CHANNEL_SELECTOR)->count() > 0) {
             $channel = $this->commLink->filter(self::CHANNEL_SELECTOR)->text();
@@ -214,7 +217,7 @@ class Metadata extends AbstractBaseElement
 
     private function extractSeries(?string $series = null): void
     {
-        $seriesId = 1;
+        $seriesId = self::UNDEFINED_TAXONOMY_ID;
 
         if ($series === null && $this->commLink->filter(self::SERIES_SELECTOR)->count() > 0) {
             $series = $this->commLink->filter(self::SERIES_SELECTOR)->text();
@@ -296,7 +299,7 @@ class Metadata extends AbstractBaseElement
     {
         $title = (string) $this->metaData->get('title');
 
-        if ($this->metaData->get('channel_id') === 1) {
+        if ($this->metaData->get('channel_id') === self::UNDEFINED_TAXONOMY_ID) {
             $url = $this->metaData->get('url');
 
             if ($url !== null && preg_match('#/comm-link/([a-z0-9-]+)/#', $url, $matches) === 1) {
@@ -309,7 +312,7 @@ class Metadata extends AbstractBaseElement
             }
         }
 
-        $channelResolved = $this->metaData->get('channel_id') !== 1;
+        $channelResolved = $this->metaData->get('channel_id') !== self::UNDEFINED_TAXONOMY_ID;
 
         foreach (self::MANUAL_SETTINGS as $pattern => $settings) {
             if (preg_match($pattern, $title)) {
