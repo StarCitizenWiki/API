@@ -176,3 +176,34 @@ describe('tractor beam', function (): void {
             ->assertJsonPath('data.tractor_beam.force.max', 250000);
     });
 });
+
+describe('personal weapon range', function (): void {
+    it('reports the advertised range with a fallback only for older exports', function (array $rangeData, int|float|null $expectedRange): void {
+        $item = itemWithSpec($this->version, $this->manufacturer, [
+            'name' => 'Parallax Energy Assault Rifle',
+            'type' => 'WeaponPersonal',
+            'sub_type' => 'Medium',
+            'class_name' => 'volt_rifle_energy_01',
+            'classification' => 'FPS.Weapon.Medium',
+            'data' => [
+                'stdItem' => [
+                    'DescriptionData' => ['Effective Range' => '15 m'],
+                    'Weapon' => ['EffectiveRange' => 1200, ...$rangeData],
+                    'Ammunition' => ['Range' => 1200],
+                ],
+            ],
+        ]);
+
+        $this->getJson("/api/items/{$item->uuid}")
+            ->assertSuccessful()
+            ->assertJsonStructure(['data' => ['personal_weapon' => ['range', 'effective_range']]])
+            ->assertJsonPath('data.personal_weapon.range', $expectedRange)
+            ->assertJsonPath('data.personal_weapon.effective_range', $expectedRange)
+            ->assertJsonPath('data.ammunition.range', 1200);
+    })->with([
+        'exported range' => [['AdvertisedRange' => 30], 30],
+        'fractional range' => [['AdvertisedRange' => 0.5], 0.5],
+        'no advertised range' => [['AdvertisedRange' => null], null],
+        'older export' => [[], 1200],
+    ]);
+});

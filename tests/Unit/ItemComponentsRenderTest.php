@@ -7,6 +7,7 @@ use Symfony\Component\DomCrawler\Crawler;
 it('renders the ammunition card content', function (): void {
     $view = $this->blade('<x-items.ammunition-card :ammunition="$data" />', [
         'data' => [
+            'range' => 1200,
             'speed' => 1000,
             'lifetime' => 5,
         ],
@@ -14,12 +15,26 @@ it('renders the ammunition card content', function (): void {
 
     $view->assertSeeTextInOrder([
         'Ammunition',
+        'Max Range',
+        "1\u{00A0}200 m",
         'Speed',
         "1\u{00A0}000 m/s",
         'Lifetime',
         '5.00 s',
     ]);
 });
+
+it('renders personal weapon range without rounding away fractions', function (int|float $range, string $expected): void {
+    $view = $this->blade('<x-items.personal-weapon-card :personal-weapon="$data" />', [
+        'data' => ['range' => $range],
+    ]);
+
+    $view->assertSeeTextInOrder(['Range', $expected]);
+})->with([
+    'fractional' => [0.5, '0.5 m'],
+    'whole float' => [30.0, '30 m'],
+    'integer' => [1200, "1\u{00A0}200 m"],
+]);
 
 it('renders the resource network card with generation for Cooler', function (): void {
     $view = $this->blade('<x-items.resource-network-card :resource-network="$data" :item-type="\'Cooler\'" />', [

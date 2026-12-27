@@ -180,13 +180,13 @@ use OpenApi\Attributes as OA;
             property: 'effective_range',
             description: 'Deprecated: use `range`.',
             type: 'double',
-            example: 950,
+            example: 30,
             nullable: true,
             deprecated: true
         ),
 
         new OA\Property(property: 'capacity', description: 'Weapon magazine capacity.', type: 'integer', example: 50, nullable: true),
-        new OA\Property(property: 'range', description: 'Effective range in meters.', type: 'double', example: 950, nullable: true, x: ['suffix' => ' m']),
+        new OA\Property(property: 'range', description: 'Effective range in meters as stated in the in-game description. Uses the largest uncharged distance, or the largest charged distance if all entries are marked charged. For example, 15-20 m becomes 20 m. For new exports, the value is null when no range is advertised. Older exports without the advertised range field fall back to a legacy value, which can reflect beam range or projectile travel.', type: 'double', example: 30, nullable: true, x: ['suffix' => ' m']),
 
         new OA\Property(
             property: 'damage_per_shot',
@@ -263,6 +263,7 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
         $weapon = $this->extractFromStdItem($this->resource, 'Weapon');
         $mode = Arr::get($weapon, 'Modes.0');
         $damage = Arr::get($weapon, 'Damage');
+        $range = Arr::get($weapon, 'AdvertisedRange', Arr::get($weapon, 'EffectiveRange'));
 
         $damages = array_filter([
             ['type' => 'impact', 'name' => 'physical', 'damage' => Arr::get($ammo, 'ImpactDamage.Physical')],
@@ -355,11 +356,11 @@ class PersonalWeaponResource extends AbstractItemSpecificationResource
             'magazine_type' => '',
             'magazine_size' => Arr::get($weapon, 'Capacity'),
 
-            'effective_range' => Arr::get($weapon, 'EffectiveRange'),
+            'effective_range' => $range,
 
             'capacity' => Arr::get($weapon, 'Capacity'),
 
-            'range' => Arr::get($weapon, 'EffectiveRange'),
+            'range' => $range,
 
             'damage_per_shot' => Arr::get($mode, 'Alpha'),
             'pellets_per_shot' => Arr::get($weapon, 'PelletsPerShot'),
