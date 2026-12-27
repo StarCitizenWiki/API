@@ -754,6 +754,33 @@ it('filters item versions before keeping the latest row per terminal', function 
         ->and($prices[4]['game_version'])->toBeNull();
 });
 
+it('restores an item price version only when the numeric amount is unchanged', function (float|string $nextAmount, ?string $expectedVersion): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $item = Item::factory()->create();
+    $data = ItemData::factory()->create(['item_id' => $item->id, 'game_version_id' => $version->id]);
+    $row = ['item_uuid' => $item->uuid, 'id_item' => 4, 'id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10.0, 'price_sell' => 0, 'date_modified' => 20];
+
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/items_prices_all' => Http::sequence()
+            ->push(json_encode(['data' => [[...$row, 'game_version' => '4.7.0']]], JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR))
+            ->push(json_encode(['data' => [[...$row, 'price_buy' => $nextAmount]]], JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR)),
+        '*/terminals' => Http::response(['data' => []]),
+        '*/vehicles' => Http::response(['data' => []]),
+    ]);
+
+    $job = new ImportItemPrices($version->id);
+    $job->handle();
+    expect($data->refresh()->uex_prices[0]['price_buy'])->toBe(10);
+
+    $job->handle();
+    expect($data->refresh()->uex_prices[0]['game_version'])->toBe($expectedVersion);
+})->with([
+    'same amount as a float' => [10.0, '4.7.0'],
+    'same amount as a numeric string' => ['10.00', '4.7.0'],
+    'changed fractional amount' => [10.01, null],
+]);
+
 it('clears represented rejected item prices without clearing absent items', function (): void {
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
     $item = Item::factory()->create();
@@ -850,6 +877,30 @@ describe('unreliable UEX UUIDs', function (): void {
 
         expect(array_column($atvs->refresh()->uex_prices, 'price_buy', 'uex_item_id'))->toBe([1 => 1])
             ->and(array_column($axiom->refresh()->uex_prices, 'price_buy', 'uex_item_id'))->toBe([2 => 2]);
+    });
+
+    it('keeps unrelated prices when the shared UUID owner is absent from the next import', function (): void {
+        $atvs = ($this->makeItem)('ATVS Repeater', ['uex_prices' => [
+            ['uex_item_id' => 1, 'price_buy' => 99],
+            ['uex_item_id' => 2, 'price_buy' => 42],
+        ]]);
+        $axiom = ($this->makeItem)('Axiom L-22 Repeater');
+
+        ($this->import)([[$atvs->item->uuid, 'Axiom L-22 Repeater', 100]]);
+
+        expect($atvs->refresh()->uex_prices)->toEqual([['uex_item_id' => 2, 'price_buy' => 42]])
+            ->and(array_column($axiom->refresh()->uex_prices, 'price_buy', 'uex_item_id'))->toBe([1 => 100]);
+    });
+
+    it('matches uppercase UUIDs without reporting a mismatch', function (): void {
+        Log::spy();
+        $item = ($this->makeItem)('ATVS Repeater');
+        $uuid = strtoupper($item->item->uuid);
+
+        ($this->import)([[$uuid, 'ATVS Repeater', 10], [$uuid, 'Unknown Name', 20]]);
+
+        expect(array_column($item->refresh()->uex_prices, 'price_buy', 'uex_item_id'))->toBe([1 => 10, 2 => 20]);
+        Log::shouldNotHaveReceived('warning', [Mockery::any(), Mockery::hasKey('items')]);
     });
 
     it('trusts the UUID when the name is unknown or ambiguous', function (string $uexName): void {

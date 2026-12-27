@@ -38,9 +38,9 @@ class EnrichVehiclePrices implements ShouldQueue
     public int $timeout = 600;
 
     /**
-     * @param  array<int, string>  $vehicleUuids  wiki UUIDs
-     * @param  array<string, string>  $uuidToUexUuidMap  vehicleUUID => uexUUID
-     * @param  array<string, int>  $uuidToUexIdMap  vehicleUUID => uexId (for vehicles with empty UUID in UEX)
+     * @param  array<int, string>  $vehicleUuids
+     * @param  array<string, string>  $uuidToUexUuidMap
+     * @param  array<string, int>  $uuidToUexIdMap
      */
     public function __construct(
         private readonly int $gameVersionId,
@@ -146,48 +146,54 @@ class EnrichVehiclePrices implements ShouldQueue
             ]);
         }
 
-        $purchaseData = $purchaseResponse->successful() ? $purchaseResponse->json('data', []) : [];
-        $rentalData = $rentalResponse->successful() ? $rentalResponse->json('data', []) : [];
+        $vehicle = $uexUuid !== '' ? $uexUuid : $uexId;
+        $purchaseData = $purchaseResponse->successful() ? $this->decodeUexRows($purchaseResponse, "vehicle {$vehicle} purchase prices") : [];
+        $rentalData = $rentalResponse->successful() ? $this->decodeUexRows($rentalResponse, "vehicle {$vehicle} rental prices") : [];
 
-        if ((! is_array($purchaseData) || $purchaseData === []) && (! is_array($rentalData) || $rentalData === [])) {
+        if ($purchaseData === [] && $rentalData === []) {
             return false;
         }
 
-        $recentVersion = fn (array $p): bool => $this->isRecentOrUnversioned($p['game_version'] ?? null);
-
         $jsonValues = [];
+        $requestedId = $query['id_vehicle'] ?? null;
 
-        if (is_array($purchaseData) && $purchaseData !== []) {
-            $eligible = collect($purchaseData)->filter($recentVersion);
+        if ($purchaseData !== []) {
+            $mapped = $this->mapEnrichedPrices(
+                collect($purchaseData),
+                $mapper,
+                $locationDataLookup,
+                'price_buy',
+                $vehicleData->uex_purchase_prices,
+                $requestedId,
+            );
 
-            if ($eligible->isEmpty()) {
+            if ($mapped === []) {
                 Log::warning('UEX vehicle purchase prices enrichment rejected every row', [
                     'uuid' => $uexUuid,
                     'uex_id' => $uexId,
                 ]);
-            } else {
-                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_buy', $vehicleData->uex_purchase_prices);
-
-                if ($this->coversStoredTerminals($purchaseData, $vehicleData->uex_purchase_prices)) {
-                    $jsonValues['uex_purchase_prices'] = $mapped;
-                }
+            } elseif ($this->coversStoredTerminals($purchaseData, $vehicleData->uex_purchase_prices)) {
+                $jsonValues['uex_purchase_prices'] = $mapped;
             }
         }
 
-        if (is_array($rentalData) && $rentalData !== []) {
-            $eligible = collect($rentalData)->filter($recentVersion);
+        if ($rentalData !== []) {
+            $mapped = $this->mapEnrichedPrices(
+                collect($rentalData),
+                $mapper,
+                $locationDataLookup,
+                'price_rent',
+                $vehicleData->uex_rental_prices,
+                $requestedId,
+            );
 
-            if ($eligible->isEmpty()) {
+            if ($mapped === []) {
                 Log::warning('UEX vehicle rental prices enrichment rejected every row', [
                     'uuid' => $uexUuid,
                     'uex_id' => $uexId,
                 ]);
-            } else {
-                $mapped = $this->mapEnrichedPrices($eligible, $mapper, $locationDataLookup, 'price_rent', $vehicleData->uex_rental_prices);
-
-                if ($this->coversStoredTerminals($rentalData, $vehicleData->uex_rental_prices)) {
-                    $jsonValues['uex_rental_prices'] = $mapped;
-                }
+            } elseif ($this->coversStoredTerminals($rentalData, $vehicleData->uex_rental_prices)) {
+                $jsonValues['uex_rental_prices'] = $mapped;
             }
         }
 
@@ -199,10 +205,10 @@ class EnrichVehiclePrices implements ShouldQueue
     }
 
     /**
-     * @param  Collection<int, array<string, mixed>>  $apiPrices  rows already filtered to recent versions
+     * @param  Collection<int, array<string, mixed>>  $apiPrices
      * @param  Collection<string, int>  $locationDataLookup
      * @param  array<int, array<string, mixed>>|null  $storedPrices
-     * @return array<int, array<string, mixed>>
+     * @return list<array<string, mixed>>
      */
     private function mapEnrichedPrices(
         Collection $apiPrices,
@@ -210,22 +216,27 @@ class EnrichVehiclePrices implements ShouldQueue
         Collection $locationDataLookup,
         string $priceField,
         ?array $storedPrices,
+        ?int $requestedId,
     ): array {
         return $this->mapTerminalPrices(
-            $apiPrices,
+            $apiPrices->map(fn (array $price): array => [...$price, 'id_vehicle' => $price['id_vehicle'] ?? $requestedId]),
             $mapper,
             $locationDataLookup,
             [$priceField],
-            trailingFields: fn (array $p, int $terminalId): array => ['uex_link' => $this->buildVehicleLink($terminalId, $priceField)],
-            rowsCarryTerminalCode: true,
+            uexIdField: 'id_vehicle',
+            trailingFields: fn (array $p, int $terminalId): array => [
+                'uex_link' => self::buildVehicleLink($terminalId, $priceField),
+                'uex_vehicle_id' => self::positiveUexId($p['id_vehicle']),
+            ],
+            enrichment: true,
             storedPrices: $storedPrices,
         );
     }
 
     /**
-     * @param  Collection<string, string>  $uuidToUexUuidMap  wiki uuid => uex uuid
-     * @param  Collection<string, int>  $uuidToUexIdMap  wiki uuid => uex id, for entities whose UEX uuid is empty
-     * @return array{0: string, 1: int|null} uex uuid ('' when only the id lookup applies) and uex id
+     * @param  Collection<string, string>  $uuidToUexUuidMap
+     * @param  Collection<string, int>  $uuidToUexIdMap
+     * @return array{0: string, 1: int|null}
      */
     private function resolveUexApiId(string $uuid, Collection $uuidToUexUuidMap, Collection $uuidToUexIdMap): array
     {

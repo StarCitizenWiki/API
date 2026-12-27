@@ -419,7 +419,6 @@ it('treats purchase and rental enrichment responses independently', function (st
             return match ($case) {
                 'unknown' => Http::response(['data' => [['game_version' => 'unknown']]]),
                 'error' => Http::response(status: 500),
-                'absent' => Http::response([]),
                 default => Http::response(['data' => []]),
             };
         }
@@ -431,7 +430,35 @@ it('treats purchase and rental enrichment responses independently', function (st
     $column = $type === 'purchases' ? 'uex_purchase_prices' : 'uex_rental_prices';
     $other = $type === 'purchases' ? 'uex_rental_prices' : 'uex_purchase_prices';
     expect($data->$column)->toBe($seed)->and($data->$other)->toBe($seed);
-})->with(['purchases', 'rentals'])->with(['unknown', 'empty', 'absent', 'error']);
+})->with(['purchases', 'rentals'])->with(['unknown', 'empty', 'error']);
+
+it('rejects a malformed vehicle response before saving either price type', function (string $type, string $body, string $exception): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $vehicle = Vehicle::factory()->create();
+    $purchase = [['terminal_id' => 1, 'price_buy' => 999]];
+    $rental = [['terminal_id' => 1, 'price_rent' => 999]];
+    $data = VehicleData::factory()->create([
+        'vehicle_id' => $vehicle->id,
+        'game_version_id' => $version->id,
+        'uex_purchase_prices' => $purchase,
+        'uex_rental_prices' => $rental,
+    ]);
+    $row = ['id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 20, 'price_rent' => 10, 'game_version' => '4.7.0'];
+
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/vehicles_purchases_prices?*' => $type === 'purchases' ? Http::response($body) : Http::response(['data' => [$row]]),
+        '*/vehicles_rentals_prices?*' => $type === 'rentals' ? Http::response($body) : Http::response(['data' => [$row]]),
+        '*/terminals' => Http::response(['data' => []]),
+    ]);
+
+    expect(fn () => (new EnrichVehiclePrices($version->id, [$vehicle->uuid]))->handle())->toThrow($exception)
+        ->and($data->refresh()->uex_purchase_prices)->toBe($purchase)
+        ->and($data->uex_rental_prices)->toBe($rental);
+})->with(['purchases', 'rentals'])->with([
+    'malformed JSON' => ['{"data":', JsonException::class],
+    'missing data' => ['{}', UnexpectedValueException::class],
+]);
 
 it('keeps missing vehicle versions empty and rejects outdated and unknown ones', function (): void {
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
@@ -528,18 +555,47 @@ it('skips fully rejected vehicle enrichment responses with a warning', function 
     ]);
 });
 
-it('keeps the version of unchanged vehicle prices when enrichment returns none', function (): void {
+it('restores unchanged purchase and rental versions only for a verified UEX vehicle', function (?int $storedId, ?int $responseId, ?int $requestedId, bool $restoresVersion): void {
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
     $vehicle = Vehicle::factory()->create();
-    $stored = fn (string $uexVersion): array => [['terminal_id' => 1, 'game_version' => $uexVersion, 'date_updated' => '2023-11-14T22:13:20+00:00']];
-    $data = VehicleData::factory()->create(['vehicle_id' => $vehicle->id, 'game_version_id' => $version->id, 'uex_purchase_prices' => $stored('4.7.0'), 'uex_rental_prices' => $stored('4.6.0')]);
+    $stored = fn (string $field, string $uexVersion): array => [['uex_vehicle_id' => $storedId, 'terminal_id' => 1, $field => 10, 'game_version' => $uexVersion, 'date_updated' => '2023-11-14T22:13:20+00:00']];
+    $data = VehicleData::factory()->create(['vehicle_id' => $vehicle->id, 'game_version_id' => $version->id, 'uex_purchase_prices' => $stored('price_buy', '4.7.0'), 'uex_rental_prices' => $stored('price_rent', '4.6.0')]);
+    $query = $requestedId === null ? "uuid={$vehicle->uuid}" : "id_vehicle={$requestedId}";
+    $row = ['id_terminal' => 1, 'terminal_name' => 'T', 'game_version' => null, 'date_modified' => 1700000000];
+    if ($responseId !== null) {
+        $row['id_vehicle'] = $responseId;
+    }
 
-    Http::fake(fn ($request) => Http::response(['data' => str_contains($request->url(), '_prices?')
-        ? [['id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_rent' => 10, 'game_version' => null, 'date_modified' => 1700000000]]
-        : []]));
-    (new EnrichVehiclePrices($version->id, [$vehicle->uuid]))->handle();
+    Http::preventStrayRequests();
+    Http::fake([
+        "*/vehicles_purchases_prices?{$query}" => Http::response(['data' => [[...$row, 'price_buy' => 10]]]),
+        "*/vehicles_rentals_prices?{$query}" => Http::response(['data' => [[...$row, 'price_rent' => 10]]]),
+        '*/terminals' => Http::response(['data' => []]),
+    ]);
+
+    (new EnrichVehiclePrices(
+        $version->id,
+        [$vehicle->uuid],
+        uuidToUexIdMap: $requestedId !== null ? [$vehicle->uuid => $requestedId] : [],
+        previousVersionCode: '4.6.0-LIVE',
+    ))->handle();
 
     $data->refresh();
-    expect($data->uex_purchase_prices[0])->toMatchArray(['price_buy' => 10, 'game_version' => '4.7.0'])
-        ->and($data->uex_rental_prices[0])->toMatchArray(['price_rent' => 10, 'game_version' => '4.6.0']);
-});
+    expect($data->uex_purchase_prices[0])->toMatchArray([
+        'terminal_name' => 'T',
+        'price_buy' => 10,
+        'game_version' => $restoresVersion ? '4.7.0' : null,
+        'uex_vehicle_id' => $responseId ?? $requestedId,
+    ])->and($data->uex_rental_prices[0])->toMatchArray([
+        'terminal_name' => 'T',
+        'price_rent' => 10,
+        'game_version' => $restoresVersion ? '4.6.0' : null,
+        'uex_vehicle_id' => $responseId ?? $requestedId,
+    ]);
+})->with([
+    'same UEX vehicle' => [10, 10, null, true],
+    'different UEX alias' => [10, 11, null, false],
+    'ID from request' => [10, null, 10, true],
+    'unverified response' => [10, null, null, false],
+    'unverified legacy price' => [null, null, null, false],
+]);

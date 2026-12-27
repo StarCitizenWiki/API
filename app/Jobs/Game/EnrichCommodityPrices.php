@@ -122,33 +122,34 @@ class EnrichCommodityPrices implements ShouldQueue
             return false;
         }
 
-        $apiPrices = $response->json('data', []);
-
-        if (! is_array($apiPrices) || $apiPrices === []) {
+        $apiPrices = $this->decodeUexRows($response, "commodity {$uexCommodityId} prices");
+        if ($apiPrices === []) {
             return false;
         }
 
         $uexLink = self::buildCommodityLink($commodity->name);
+        $prices = collect($apiPrices)
+            ->filter(fn (array $p): bool => ($p['price_buy'] ?? 0) > 0 || ($p['price_sell'] ?? 0) > 0)
+            ->map(fn (array $p): array => [...$p, 'id_commodity' => $p['id_commodity'] ?? $uexCommodityId]);
 
-        $enrichedPrices = $this->mapTerminalPrices(
-            collect($apiPrices)
-                ->filter(fn (array $p): bool => $this->isRecentVersion($p['game_version'] ?? null))
-                ->filter(fn (array $p): bool => ($p['price_buy'] ?? 0) > 0 || ($p['price_sell'] ?? 0) > 0),
+        $mapped = $this->mapTerminalPrices(
+            $prices,
             $mapper,
             $locationDataLookup,
             ['price_buy', 'price_sell'],
-            trailingFields: fn (array $p): array => ['uex_link' => $uexLink, 'uex_commodity_id' => $uexCommodityId],
+            uexIdField: 'id_commodity',
+            trailingFields: fn (array $p): array => ['uex_link' => $uexLink, 'uex_commodity_id' => (int) $p['id_commodity']],
             optionalFields: ['price_buy_avg', 'price_sell_avg', 'scu_sell_stock', 'scu_sell_stock_avg', 'container_sizes', 'status_buy', 'status_sell'],
-            rowsCarryTerminalCode: true,
+            enrichment: true,
+            storedPrices: $commodity->uex_prices,
+            requireVersion: true,
         );
 
-        if ($enrichedPrices === []) {
+        if ($mapped === []) {
             return false;
         }
 
-        $commodity->update([
-            'uex_prices' => $enrichedPrices,
-        ]);
+        $commodity->update(['uex_prices' => $mapped]);
 
         return true;
     }

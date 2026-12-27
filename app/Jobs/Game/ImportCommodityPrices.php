@@ -64,17 +64,7 @@ class ImportCommodityPrices implements ShouldQueue
             return;
         }
 
-        $data = $response->json('data', []);
-
-        if (! is_array($data)) {
-            Log::error('UEX commodity prices API returned invalid data format', [
-                'game_version_id' => $this->gameVersionId,
-            ]);
-
-            return;
-        }
-
-        $this->processPrices($data);
+        $this->processPrices($this->decodeUexRows($response, 'bulk commodity prices'));
     }
 
     private function processPrices(array $apiData): void
@@ -107,17 +97,18 @@ class ImportCommodityPrices implements ShouldQueue
 
             $uexLink = self::buildCommodityLink($commodityName);
 
-            $pricesData = $this->mapTerminalPrices(
+            $mapped = $this->mapTerminalPrices(
                 $prices,
                 $mapper,
                 $locationDataLookup,
                 ['price_buy', 'price_sell'],
+                uexIdField: 'id_commodity',
                 trailingFields: fn (array $p): array => ['uex_link' => $uexLink, 'uex_commodity_id' => (int) $p['id_commodity']],
                 optionalFields: ['scu_sell_stock', 'container_sizes', 'status_buy', 'status_sell'],
                 storedPrices: $commodity->uex_prices,
             );
 
-            $commodity->update(['uex_prices' => $pricesData]);
+            $commodity->update(['uex_prices' => $mapped]);
             $updatedCount++;
         }
 

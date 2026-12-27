@@ -70,15 +70,7 @@ class ImportItemPrices implements ShouldQueue
             return;
         }
 
-        $data = $response->json('data', []);
-
-        if (! is_array($data)) {
-            Log::error('UEX API returned invalid data format', [
-                'game_version_id' => $this->gameVersionId,
-            ]);
-
-            return;
-        }
+        $data = $this->decodeUexRows($response, 'bulk item prices');
 
         $mapper = new TerminalLocationMapper($this->gameVersionId);
         $this->processPrices($data, $mapper);
@@ -91,9 +83,10 @@ class ImportItemPrices implements ShouldQueue
         $grouped = collect();
         $nameMatchedUuids = [];
         $misfiled = [];
+        $misfiledIds = [];
 
-        foreach (collect($apiData)->groupBy(fn (array $p): string => ($p['item_uuid'] ?? '').'|'.($p['item_name'] ?? ''), preserveKeys: true) as $prices) {
-            $uexUuid = $prices->first()['item_uuid'] ?? '';
+        foreach (collect($apiData)->groupBy(fn (array $p): string => strtolower($p['item_uuid'] ?? '').'|'.($p['item_name'] ?? ''), preserveKeys: true) as $prices) {
+            $uexUuid = strtolower($prices->first()['item_uuid'] ?? '');
             $itemName = $prices->first()['item_name'] ?? null;
             $wikiUuid = $resolver->resolve($uexUuid, $itemName);
 
@@ -105,6 +98,7 @@ class ImportItemPrices implements ShouldQueue
                 $nameMatchedUuids[$wikiUuid] = true;
             } elseif ($resolver->isMisfiled($uexUuid, $wikiUuid)) {
                 $misfiled[] = ['name' => $itemName, 'uex_uuid' => $uexUuid, 'wiki_uuid' => $wikiUuid];
+                $misfiledIds[$uexUuid] = [...($misfiledIds[$uexUuid] ?? []), ...$prices->pluck('id_item')->filter()->unique()];
             }
 
             $grouped->put($wikiUuid, $grouped->get($wikiUuid, collect())->union($prices));
@@ -125,8 +119,9 @@ class ImportItemPrices implements ShouldQueue
             return;
         }
 
+        $misfiledIds = array_diff_key($misfiledIds, $grouped->all());
         $items = Item::query()
-            ->whereIn('uuid', $uuids)
+            ->whereIn('uuid', [...$uuids, ...array_keys($misfiledIds)])
             ->pluck('id', 'uuid');
 
         $missingUuids = collect($uuids)->diff($items->keys());
@@ -165,47 +160,40 @@ class ImportItemPrices implements ShouldQueue
                 continue;
             }
 
-            $pricesData = $this->mapTerminalPrices(
-                $prices->sortKeys()->filter(fn (array $p): bool => $this->isRecentOrUnversioned($p['game_version'] ?? null)),
+            $mapped = $this->mapTerminalPrices(
+                $prices->sortKeys(),
                 $mapper,
                 $locationDataLookup,
                 ['price_buy', 'price_sell'],
+                uexIdField: 'id_item',
                 trailingFields: fn (array $p): array => ['uex_link' => self::buildItemLink($p['item_name'] ?? null), 'uex_item_id' => $p['id_item'] ?? null],
                 storedPrices: $itemData->uex_prices,
             );
 
-            $itemData->update([
-                'uex_prices' => $pricesData,
-            ]);
+            $itemData->update(['uex_prices' => $mapped]);
 
             $updatedCount++;
         }
 
-        $this->clearMisfiledPrices(array_diff(array_column($misfiled, 'uex_uuid'), $grouped->keys()->all()));
+        foreach ($misfiledIds as $uuid => $ids) {
+            $itemData = $itemDataCollection->get($items->get($uuid));
+            if ($itemData?->uex_prices === null) {
+                continue;
+            }
+
+            $stored = collect($itemData->uex_prices);
+            $remaining = $stored->whereNotNull('uex_item_id')->isEmpty()
+                ? []
+                : $stored->whereNotIn('uex_item_id', $ids)->values()->all();
+
+            $itemData->update(['uex_prices' => $remaining ?: null]);
+        }
 
         Log::info('UEX prices imported', [
             'count' => $updatedCount,
             'game_version_id' => $this->gameVersionId,
             'slug_matched_empty_uuid' => count($nameMatchedUuids),
         ]);
-    }
-
-    /**
-     * Drops prices an earlier import stored on items that only matched through a wrong UEX UUID.
-     *
-     * @param  array<int, string>  $uuids
-     */
-    private function clearMisfiledPrices(array $uuids): void
-    {
-        if ($uuids === []) {
-            return;
-        }
-
-        ItemData::query()
-            ->where('game_version_id', $this->gameVersionId)
-            ->whereIn('item_id', Item::query()->whereIn('uuid', $uuids)->select('id'))
-            ->whereNotNull('uex_prices')
-            ->update(['uex_prices' => null]);
     }
 
     private function processVehiclePrices(TerminalLocationMapper $mapper): void
@@ -223,7 +211,7 @@ class ImportItemPrices implements ShouldQueue
             return;
         }
 
-        $vehiclesList = collect($vehiclesResponse->json('data', []));
+        $vehiclesList = collect($this->decodeUexRows($vehiclesResponse, 'vehicle list'));
 
         if ($vehiclesList->isEmpty()) {
             Log::warning('UEX vehicles API returned empty data');
@@ -261,7 +249,6 @@ class ImportItemPrices implements ShouldQueue
             }
         }
 
-        $recentVersion = fn (array $p): bool => $this->isRecentOrUnversioned($p['game_version'] ?? null);
         $purchaseGrouped = $purchasePrices->groupBy(fn (array $price) => $idVehicleToUuid->get($price['id_vehicle'] ?? null));
         $rentalGrouped = $rentalPrices->groupBy(fn (array $price) => $idVehicleToUuid->get($price['id_vehicle'] ?? null));
         $uuidToIds = $idVehicleToUuid->filter()->groupBy(fn ($uuid) => $uuid, preserveKeys: true);
@@ -282,31 +269,36 @@ class ImportItemPrices implements ShouldQueue
             $purchases = $purchaseGrouped->get($wikiUuid, collect());
             $rentals = $rentalGrouped->get($wikiUuid, collect());
 
-            $purchasePrices = $this->mapTerminalPrices(
-                $purchases->filter($recentVersion),
-                $mapper,
-                $locationDataLookup,
-                ['price_buy'],
-                trailingFields: fn (array $p, int $terminalId): array => ['uex_link' => self::buildVehicleLink($terminalId, 'price_buy')],
-                storedPrices: $vehicleData->uex_purchase_prices,
-            );
-            $rentalPrices = $this->mapTerminalPrices(
-                $rentals->filter($recentVersion),
-                $mapper,
-                $locationDataLookup,
-                ['price_rent'],
-                trailingFields: fn (array $p, int $terminalId): array => ['uex_link' => self::buildVehicleLink($terminalId, 'price_rent')],
-                storedPrices: $vehicleData->uex_rental_prices,
-            );
-
             $jsonValues = [];
 
             if ($purchases->isNotEmpty()) {
-                $jsonValues['uex_purchase_prices'] = $purchasePrices;
+                $jsonValues['uex_purchase_prices'] = $this->mapTerminalPrices(
+                    $purchases,
+                    $mapper,
+                    $locationDataLookup,
+                    ['price_buy'],
+                    uexIdField: 'id_vehicle',
+                    trailingFields: fn (array $p, int $terminalId): array => [
+                        'uex_link' => self::buildVehicleLink($terminalId, 'price_buy'),
+                        'uex_vehicle_id' => self::positiveUexId($p['id_vehicle']),
+                    ],
+                    storedPrices: $vehicleData->uex_purchase_prices,
+                );
             }
 
             if ($rentals->isNotEmpty()) {
-                $jsonValues['uex_rental_prices'] = $rentalPrices;
+                $jsonValues['uex_rental_prices'] = $this->mapTerminalPrices(
+                    $rentals,
+                    $mapper,
+                    $locationDataLookup,
+                    ['price_rent'],
+                    uexIdField: 'id_vehicle',
+                    trailingFields: fn (array $p, int $terminalId): array => [
+                        'uex_link' => self::buildVehicleLink($terminalId, 'price_rent'),
+                        'uex_vehicle_id' => self::positiveUexId($p['id_vehicle']),
+                    ],
+                    storedPrices: $vehicleData->uex_rental_prices,
+                );
             }
 
             if ($jsonValues !== []) {
@@ -326,7 +318,7 @@ class ImportItemPrices implements ShouldQueue
      * @param  Collection<int, array<string, mixed>>  $vehiclesList
      * @param  Collection<string, string>  $uuidOverrides
      * @param  Collection<string, string>  $nameOverrides
-     * @return Collection<int, string> id_vehicle => wiki_uuid
+     * @return Collection<int, string>
      */
     private function buildVehicleIdMapping(Collection $vehiclesList, Collection $uuidOverrides, Collection $nameOverrides): Collection
     {
@@ -375,7 +367,7 @@ class ImportItemPrices implements ShouldQueue
             throw $response->toException() ?? new RequestException($response);
         }
 
-        return collect($response->json('data', []));
+        return collect($this->decodeUexRows($response, "bulk vehicle {$type} prices"));
     }
 
     protected function reportMissingGameVersion(): void

@@ -90,6 +90,8 @@ it('expands vehicle purchase prices with location data', function (): void {
                     'price_buy' => 1520000.0,
                     'game_version' => '4.4.0-TEST',
                     'date_updated' => '2026-04-20T12:00:00Z',
+                    'game_version_source' => 'uex',
+                    'uex_vehicle_id' => 21,
                 ],
             ],
             'uex_rental_prices' => null,
@@ -97,7 +99,9 @@ it('expands vehicle purchase prices with location data', function (): void {
 
     $response = $this->getJson("/api/v2/vehicles/{$this->vehicle->uuid}");
 
-    $response->assertSuccessful();
+    $response->assertSuccessful()
+        ->assertJsonMissingPath('data.uex_prices.purchase.0.game_version_source')
+        ->assertJsonMissingPath('data.uex_prices.purchase.0.uex_vehicle_id');
 
     $purchase = $response->json('data.uex_prices.purchase');
     expect($purchase)->toHaveCount(1);

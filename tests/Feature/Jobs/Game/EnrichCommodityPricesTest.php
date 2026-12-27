@@ -88,6 +88,51 @@ it('fails without changing commodity prices when terminal mapping fails', functi
         ->and($commodity->refresh()->uex_prices)->toEqual($prices);
 });
 
+it('keeps an unchanged commodity version alongside newly reported prices', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.10.1-LIVE']);
+    $commodity = Commodity::factory()->create(['uex_prices' => [[
+        'uex_commodity_id' => 8, 'terminal_id' => 1, 'price_buy' => 10, 'price_sell' => 0,
+        'game_version' => '4.10.0', 'date_updated' => '2023-11-14T22:13:20+00:00',
+    ]]]);
+    $row = ['terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 1700000000];
+    Http::fake([
+        '*/commodities_prices?id_commodity=8' => Http::response(['data' => [
+            ['id_terminal' => 1, ...$row],
+            ['id_terminal' => 2, ...$row, 'game_version' => '5.0.0'],
+            ['id_terminal' => 3, ...$row],
+        ]]),
+        '*/terminals' => Http::response(['data' => []]),
+    ]);
+
+    (new EnrichCommodityPrices($version->id, [$commodity->id]))->handle();
+
+    expect(array_column($commodity->refresh()->uex_prices, 'game_version', 'terminal_id'))->toBe([1 => '4.10.0', 2 => '5.0.0']);
+});
+
+it('restores a version only from the requested commodity when response IDs are missing', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.10.1-LIVE']);
+    $stored = ['price_buy' => 10, 'price_sell' => 0, 'game_version' => '4.10.0', 'date_updated' => '2023-11-14T22:13:20+00:00'];
+    $commodity = Commodity::factory()->create(['uex_prices' => [
+        ['uex_commodity_id' => 8, 'terminal_id' => 1, ...$stored],
+        ['uex_commodity_id' => 9, 'terminal_id' => 2, ...$stored],
+    ]]);
+    $row = ['terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 1700000000];
+
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/commodities_prices?id_commodity=8' => Http::response(['data' => [
+            ['id_terminal' => 1, ...$row],
+            ['id_terminal' => 2, ...$row],
+        ]]),
+        '*/terminals' => Http::response(['data' => []]),
+    ]);
+
+    (new EnrichCommodityPrices($version->id, [$commodity->id]))->handle();
+
+    expect($commodity->refresh()->uex_prices)->toHaveCount(1)
+        ->and($commodity->uex_prices[0])->toMatchArray(['terminal_id' => 1, 'uex_commodity_id' => 8, 'game_version' => '4.10.0']);
+});
+
 it('accepts commodity enrichment rows from the previous family onwards', function (): void {
     $version = GameVersion::factory()->create(['code' => '4.10.1-LIVE']);
     $commodity = Commodity::factory()->create(['name' => 'Family Commodity', 'uex_prices' => [['uex_commodity_id' => 8]]]);

@@ -27,6 +27,99 @@ describe('version filtering', function (): void {
         Log::shouldHaveReceived('info');
     });
 
+    it('filters explicit stale versions but keeps unversioned bulk prices with old labels', function (): void {
+        $current = GameVersion::factory()->create(['code' => '4.10.0-LIVE']);
+        $next = GameVersion::factory()->create(['code' => '5.0.0-LIVE']);
+        $commodity = Commodity::factory()->create(['name' => 'Laranite']);
+        $row = ['id_commodity' => 8, 'commodity_name' => 'Laranite', 'id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 20];
+
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/commodities_prices_all' => Http::sequence()
+                ->push(['data' => [[...$row, 'game_version' => '4.9.0']]])
+                ->push(['data' => [
+                    $row,
+                    [...$row, 'price_buy' => 15, 'date_modified' => 10, 'game_version' => '4.10.0'],
+                    [...$row, 'price_buy' => 25, 'date_modified' => 30, 'game_version' => '4.9.0'],
+                ]]),
+            '*/terminals' => Http::response(['data' => []]),
+        ]);
+
+        (new ImportCommodityPrices($current->id, '4.9.0-LIVE'))->handle();
+        expect($commodity->refresh()->uex_prices[0]['game_version'])->toBe('4.9.0');
+
+        (new ImportCommodityPrices($next->id, $current->code))->handle();
+        expect($commodity->refresh()->uex_prices[0])->toMatchArray(['price_buy' => 10, 'game_version' => '4.9.0']);
+    });
+
+    it('updates the last reported version when the price amount and timestamp stay the same', function (): void {
+        $current = GameVersion::factory()->create(['code' => '4.9.0-LIVE']);
+        $next = GameVersion::factory()->create(['code' => '4.10.0-LIVE']);
+        $commodity = Commodity::factory()->create(['name' => 'Laranite']);
+        $row = ['id_commodity' => 8, 'commodity_name' => 'Laranite', 'id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 20];
+
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/commodities_prices_all' => Http::sequence()
+                ->push(['data' => [[...$row, 'game_version' => '4.9.0']]])
+                ->push(['data' => [[...$row, 'game_version' => '4.10.0']]])
+                ->push(['data' => [$row]]),
+            '*/terminals' => Http::response(['data' => []]),
+        ]);
+
+        (new ImportCommodityPrices($current->id))->handle();
+        expect($commodity->refresh()->uex_prices[0]['game_version'])->toBe('4.9.0');
+
+        $job = new ImportCommodityPrices($next->id);
+        $job->handle();
+        expect($commodity->refresh()->uex_prices[0])->toMatchArray(['price_buy' => 10, 'game_version' => '4.10.0']);
+
+        $job->handle();
+        expect($commodity->refresh()->uex_prices[0])->toMatchArray(['price_buy' => 10, 'game_version' => '4.10.0']);
+    });
+
+    it('preserves stored commodity prices when every incoming row is explicitly stale', function (): void {
+        $version = GameVersion::factory()->create(['code' => '4.10.0-LIVE']);
+        $stored = [['uex_commodity_id' => 8, 'terminal_id' => 1, 'price_buy' => 10, 'game_version' => '4.10.0']];
+        $commodity = Commodity::factory()->create(['name' => 'Laranite', 'uex_prices' => $stored]);
+        $current = ['id_commodity' => 8, 'commodity_name' => 'Laranite', 'id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 20, 'game_version' => '4.10.0'];
+        $stale = [...$current, 'id_terminal' => 2, 'game_version' => '4.9.0'];
+
+        Http::preventStrayRequests();
+        Http::fake([
+            '*/commodities_prices_all' => Http::sequence()
+                ->push(['data' => [$stale]])
+                ->push(['data' => [$current, [...$stale, 'game_version' => null]]]),
+            '*/terminals' => Http::response(['data' => []]),
+        ]);
+
+        $job = new ImportCommodityPrices($version->id);
+        $job->handle();
+        expect($commodity->refresh()->uex_prices)->toEqual($stored);
+
+        $job->handle();
+        expect(array_column($commodity->refresh()->uex_prices, 'game_version', 'terminal_id'))->toBe([1 => '4.10.0', 2 => null]);
+    });
+
+    it('keeps a suffixed version reported by UEX on the next unversioned import', function (): void {
+        $version = GameVersion::factory()->create(['code' => '4.8.0-LIVE.1190']);
+        $commodity = Commodity::factory()->create(['name' => 'Laranite']);
+        $row = ['id_commodity' => 8, 'commodity_name' => 'Laranite', 'id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_sell' => 0, 'date_modified' => 20];
+
+        Http::fake([
+            '*/commodities_prices_all' => Http::sequence()
+                ->push(['data' => [[...$row, 'game_version' => '4.8.0-LIVE.1190']]])
+                ->push(['data' => [$row]]),
+            '*/terminals' => Http::response(['data' => []]),
+        ]);
+
+        $job = new ImportCommodityPrices($version->id);
+        $job->handle();
+        $job->handle();
+
+        expect($commodity->refresh()->uex_prices[0]['game_version'])->toBe('4.8.0-LIVE.1190');
+    });
+
     it('filters prices matching previous version when provided', function (): void {
         Log::spy();
 
@@ -114,6 +207,21 @@ describe('version filtering', function (): void {
 });
 
 describe('handle', function (): void {
+    it('rejects an invalid bulk payload without clearing stored commodity prices', function (string $body, string $exception): void {
+        $version = GameVersion::factory()->create(['code' => '4.10.0-LIVE']);
+        $stored = [['uex_commodity_id' => 8, 'terminal_id' => 1, 'price_buy' => 10]];
+        $commodity = Commodity::factory()->create(['uex_prices' => $stored]);
+
+        Http::preventStrayRequests();
+        Http::fake(['*/commodities_prices_all' => Http::response($body)]);
+
+        expect(fn () => (new ImportCommodityPrices($version->id))->handle())->toThrow($exception)
+            ->and($commodity->refresh()->uex_prices)->toEqual($stored);
+    })->with([
+        'malformed JSON' => ['{"data":', JsonException::class],
+        'non-list data' => ['{"data":{}}', UnexpectedValueException::class],
+    ]);
+
     it('imports prices for known commodities', function (): void {
         Log::spy();
 

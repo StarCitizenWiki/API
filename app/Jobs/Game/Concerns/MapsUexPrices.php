@@ -12,8 +12,14 @@ use Illuminate\Support\Collection;
 
 trait MapsUexPrices
 {
+    private const array UEX_PRICE_IDS = [
+        'id_item' => 'uex_item_id',
+        'id_commodity' => 'uex_commodity_id',
+        'id_vehicle' => 'uex_vehicle_id',
+    ];
+
     /**
-     * @return Collection<string, int> starmap location uuid => starmap_location_data id
+     * @return Collection<string, int>
      */
     private function locationDataLookup(): Collection
     {
@@ -24,60 +30,128 @@ trait MapsUexPrices
     }
 
     /**
-     * Guards against partial responses. Counts rows before version filtering, so outdated rows cannot block an update.
-     *
      * @param  array<int, array<string, mixed>>  $apiPrices
      * @param  array<int, array<string, mixed>>|null  $storedPrices
      */
     private function coversStoredTerminals(array $apiPrices, ?array $storedPrices): bool
     {
-        return collect($apiPrices)->unique('id_terminal')->count() >= count($storedPrices ?? []);
+        return collect($apiPrices)
+            ->filter(self::hasValidTerminalId(...))
+            ->unique('id_terminal')
+            ->count() >= count($storedPrices ?? []);
+    }
+
+    private static function hasValidTerminalId(array $price): bool
+    {
+        return self::positiveUexId($price['id_terminal'] ?? null) !== null;
+    }
+
+    private static function positiveUexId(mixed $value): ?int
+    {
+        if (! is_int($value) && ! is_string($value)) {
+            return null;
+        }
+
+        $id = filter_var($value, FILTER_VALIDATE_INT);
+
+        return $id > 0 ? $id : null;
     }
 
     /**
-     * @param  array<int, array<string, mixed>>  $storedPrices
-     * @return array<string, string> "terminal id|date updated" => version UEX reported
+     * @param  array<string, mixed>  $price
+     * @param  array<string, mixed>|null  $stored
+     * @param  list<string>  $priceFields
+     * @param  key-of<self::UEX_PRICE_IDS>  $uexIdField
      */
-    private function storedVersions(array $storedPrices): array
+    private function storedVersion(array $price, ?array $stored, array $priceFields, string $uexIdField): ?string
     {
-        $versions = [];
-
-        foreach ($storedPrices as $price) {
-            $version = $price['game_version'] ?? '';
-
-            // Prices stored by older imports carry this API's version codes, e.g. 4.10.3-LIVE.13165946.
-            if (isset($price['terminal_id'], $price['date_updated']) && preg_match('/^\d+(\.\d+)+$/', $version)) {
-                $versions["{$price['terminal_id']}|{$price['date_updated']}"] = $version;
-            }
+        $version = $stored['game_version'] ?? null;
+        if ($version === null || ! $this->matchesDatedPrice($price, $stored, $priceFields, $uexIdField)) {
+            return null;
         }
 
-        return $versions;
+        if (($stored['game_version_source'] ?? null) !== 'uex' && ! preg_match('/^\d+(\.\d+)+$/', $version)) {
+            return null;
+        }
+
+        return $version;
+    }
+
+    /**
+     * @param  array<string, mixed>  $price
+     * @param  array<string, mixed>  $stored
+     * @param  list<string>  $priceFields
+     * @param  key-of<self::UEX_PRICE_IDS>  $uexIdField
+     */
+    private function matchesDatedPrice(array $price, array $stored, array $priceFields, string $uexIdField): bool
+    {
+        $incomingId = $price[$uexIdField] ?? null;
+        $storedId = $stored[self::UEX_PRICE_IDS[$uexIdField]] ?? null;
+        $id = self::positiveUexId($incomingId);
+
+        $matchesId = $id !== null
+            ? $id === self::positiveUexId($storedId)
+            : $uexIdField === 'id_item' && $incomingId === null && $storedId === null;
+
+        return $matchesId
+            && filter_var($price['date_modified'] ?? null, FILTER_VALIDATE_INT) > 0
+            && ($stored['date_updated'] ?? null) === $price['date_updated']
+            && array_all($priceFields, fn (string $field): bool => array_key_exists($field, $price)
+                && array_key_exists($field, $stored)
+                && self::normalizePriceAmount($stored[$field]) === self::normalizePriceAmount($price[$field]));
+    }
+
+    private static function normalizePriceAmount(mixed $amount): mixed
+    {
+        if (! is_numeric($amount)) {
+            return $amount;
+        }
+
+        $number = $amount + 0;
+        $integer = (int) $number;
+
+        return (float) $integer === $number ? $integer : $number;
     }
 
     /**
      * @param  Collection<int, array<string, mixed>>  $prices
      * @param  Collection<string, int>  $locationDataLookup
-     * @param  array<int, string>  $priceFields  price keys copied verbatim from the API row
-     * @param  Closure(array<string, mixed>, int): array<string, mixed>  $trailingFields  row tail appended after date_updated; receives the API row and the terminal id
-     * @param  array<int, string>  $optionalFields  keys copied with a null fallback, inserted after the price fields
-     * @param  array<int, array<string, mixed>>|null  $storedPrices  supplies the version of unchanged prices that UEX returns without one
-     * @param  bool  $rowsCarryTerminalCode  per-entity endpoints include terminal_code, bulk endpoints do not
-     * @return array<int, array<string, mixed>>
+     * @param  list<string>  $priceFields
+     * @param  key-of<self::UEX_PRICE_IDS>  $uexIdField
+     * @param  Closure(array<string, mixed>, int): array<string, mixed>  $trailingFields
+     * @param  array<int, string>  $optionalFields
+     * @param  array<int, array<string, mixed>>|null  $storedPrices
+     * @return list<array<string, mixed>>
      */
     private function mapTerminalPrices(
         Collection $prices,
         TerminalLocationMapper $mapper,
         Collection $locationDataLookup,
         array $priceFields,
+        string $uexIdField,
         Closure $trailingFields,
         array $optionalFields = [],
-        bool $rowsCarryTerminalCode = false,
+        bool $enrichment = false,
         ?array $storedPrices = null,
+        bool $requireVersion = false,
     ): array {
-        $locationMapping = $mapper->mapping;
-        $storedVersions = $this->storedVersions($storedPrices ?? []);
+        $storedByTerminal = collect($storedPrices)->keyBy('terminal_id');
+        $eligible = collect();
 
-        $selected = $prices->groupBy('id_terminal')->map(function (Collection $rows): array {
+        foreach ($prices->filter(self::hasValidTerminalId(...)) as $price) {
+            $terminalId = (int) $price['id_terminal'];
+            $price['id_terminal'] = $terminalId;
+            $price['date_updated'] = Carbon::createFromTimestamp((int) ($price['date_modified'] ?? 0))->toIso8601String();
+            $reportedVersion = $price['game_version'] ?? null;
+            $price['game_version'] = $reportedVersion ?? $this->storedVersion($price, $storedByTerminal->get($terminalId), $priceFields, $uexIdField);
+
+            $version = $enrichment ? $price['game_version'] : $reportedVersion;
+            if ($requireVersion ? $this->isRecentVersion($version) : $this->isRecentOrUnversioned($version)) {
+                $eligible->push($price);
+            }
+        }
+
+        $selected = $eligible->groupBy('id_terminal')->map(function (Collection $rows): array {
             return $rows->reduce(function (?array $selected, array $row): array {
                 if ($selected === null) {
                     return $row;
@@ -92,13 +166,13 @@ trait MapsUexPrices
 
         return $selected
             ->sortByDesc('date_modified')
-            ->map(function (array $p) use ($locationMapping, $mapper, $locationDataLookup, $priceFields, $trailingFields, $optionalFields, $rowsCarryTerminalCode, $storedVersions): array {
+            ->map(function (array $p) use ($mapper, $locationDataLookup, $priceFields, $trailingFields, $optionalFields, $enrichment): array {
                 $terminalId = (int) $p['id_terminal'];
-                $locationUuid = $locationMapping->get($terminalId);
+                $locationUuid = $mapper->mapping->get($terminalId);
 
                 $row = [
                     'terminal_id' => $terminalId,
-                    'terminal_code' => $rowsCarryTerminalCode
+                    'terminal_code' => $enrichment
                         ? ($p['terminal_code'] ?? $mapper->terminalCodes()->get($terminalId))
                         : $mapper->terminalCodes()->get($terminalId),
                     'terminal_name' => $p['terminal_name'],
@@ -116,13 +190,15 @@ trait MapsUexPrices
                     $row[$optionalField] = $p[$optionalField] ?? null;
                 }
 
-                $dateUpdated = Carbon::createFromTimestamp((int) ($p['date_modified'] ?? 0))->toIso8601String();
-                $row['game_version'] = $p['game_version'] ?? $storedVersions["{$terminalId}|{$dateUpdated}"] ?? null;
-                $row['date_updated'] = $dateUpdated;
+                $row['game_version'] = $p['game_version'];
+                if ($row['game_version'] !== null) {
+                    $row['game_version_source'] = 'uex';
+                }
+                $row['date_updated'] = $p['date_updated'];
 
                 return [...$row, ...$trailingFields($p, $terminalId)];
             })
             ->values()
-            ->toArray();
+            ->all();
     }
 }

@@ -588,7 +588,7 @@ describe('mapped row shape', function (): void {
         $rentalRow = $vehicleData->uex_rental_prices[0];
 
         expect($purchaseRow)->toBeArray()
-            ->and(array_keys($purchaseRow))->toHaveCount(9)
+            ->and(array_keys($purchaseRow))->toHaveCount(10)
             ->and($purchaseRow)->toMatchArray([
                 'terminal_id' => 60,
                 'terminal_code' => 'SHAPE60',
@@ -599,9 +599,10 @@ describe('mapped row shape', function (): void {
                 'game_version' => null,
                 'date_updated' => '2023-11-14T22:13:20+00:00',
                 'uex_link' => 'https://uexcorp.space/vehicles/home/list/in_game_sell/?id_terminal=60',
+                'uex_vehicle_id' => 21,
             ])
             ->and($rentalRow)->toBeArray()
-            ->and(array_keys($rentalRow))->toHaveCount(9)
+            ->and(array_keys($rentalRow))->toHaveCount(10)
             ->and($rentalRow)->toMatchArray([
                 'terminal_id' => 60,
                 'terminal_code' => 'SHAPE60',
@@ -612,6 +613,7 @@ describe('mapped row shape', function (): void {
                 'game_version' => null,
                 'date_updated' => '2023-11-14T22:15:00+00:00',
                 'uex_link' => 'https://uexcorp.space/vehicles/home/list/in_game_rent/?id_terminal=60',
+                'uex_vehicle_id' => 21,
             ]);
     });
 });
@@ -718,6 +720,40 @@ it('filters vehicle versions before keeping the latest purchase and rental per t
             ->and($prices[4]['game_version'])->toBeNull();
     }
 });
+
+it('restores bulk purchase and rental versions only for the same UEX vehicle', function (int $nextId, ?string $expectedVersion): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $vehicle = Vehicle::factory()->create();
+    $data = VehicleData::factory()->create(['vehicle_id' => $vehicle->id, 'game_version_id' => $version->id]);
+    $row = ['id_vehicle' => 10, 'id_terminal' => 1, 'terminal_name' => 'T', 'date_modified' => 20];
+
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/items_prices_all' => Http::response(['data' => []]),
+        '*/vehicles' => Http::response(['data' => [
+            ['id' => 10, 'uuid' => $vehicle->uuid],
+            ['id' => 11, 'uuid' => $vehicle->uuid],
+        ]]),
+        '*/vehicles_purchases_prices_all' => Http::sequence()
+            ->push(['data' => [[...$row, 'price_buy' => 100, 'game_version' => '4.7.0']]])
+            ->push(['data' => [[...$row, 'id_vehicle' => $nextId, 'price_buy' => 100]]]),
+        '*/vehicles_rentals_prices_all' => Http::sequence()
+            ->push(['data' => [[...$row, 'price_rent' => 10, 'game_version' => '4.7.0']]])
+            ->push(['data' => [[...$row, 'id_vehicle' => $nextId, 'price_rent' => 10]]]),
+        '*/terminals' => Http::response(['data' => []]),
+    ]);
+
+    $job = new ImportItemPrices($version->id);
+    $job->handle();
+    $job->handle();
+
+    $data->refresh();
+    expect($data->uex_purchase_prices[0])->toMatchArray(['game_version' => $expectedVersion, 'uex_vehicle_id' => $nextId])
+        ->and($data->uex_rental_prices[0])->toMatchArray(['game_version' => $expectedVersion, 'uex_vehicle_id' => $nextId]);
+})->with([
+    'same UEX vehicle' => [10, '4.7.0'],
+    'different UEX alias' => [11, null],
+]);
 
 it('clears rejected vehicle price types independently and preserves absent types', function (): void {
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);

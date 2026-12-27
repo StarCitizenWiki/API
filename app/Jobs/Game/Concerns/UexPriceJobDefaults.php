@@ -5,21 +5,15 @@ declare(strict_types=1);
 namespace App\Jobs\Game\Concerns;
 
 use App\Models\Game\GameVersion;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Log;
 use Throwable;
+use UnexpectedValueException;
 
-/**
- * Shared handle() prologue, throttle and failure logging for the UEX price jobs.
- *
- * Requires Batchable, FiltersUexVersions and a readonly int $gameVersionId property on the using class.
- */
 trait UexPriceJobDefaults
 {
     protected const int THROTTLE_MICROSECONDS = 200_000;
 
-    /**
-     * @return bool false when the batch is cancelled or the version no longer exists
-     */
     protected function prepareVersionFilter(): bool
     {
         if ($this->batch()?->cancelled()) {
@@ -37,6 +31,19 @@ trait UexPriceJobDefaults
         $this->oldestVersionFamily = $this->resolveOldestVersionFamily($gameVersion->code);
 
         return true;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function decodeUexRows(Response $response, string $source): array
+    {
+        $rows = $response->object(flags: JSON_THROW_ON_ERROR)->data ?? null;
+        if (! is_array($rows) || ! array_all($rows, static fn (mixed $row): bool => is_object($row))) {
+            throw new UnexpectedValueException("Invalid UEX data for {$source}");
+        }
+
+        return array_map(static fn (object $row): array => (array) $row, $rows);
     }
 
     protected function reportMissingGameVersion(): void {}
