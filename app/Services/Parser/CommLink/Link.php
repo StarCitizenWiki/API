@@ -6,6 +6,7 @@ namespace App\Services\Parser\CommLink;
 
 use App\Jobs\Rsi\CommLink\Import\ImportCommLink;
 use App\Models\Rsi\CommLink\Link as LinkModel;
+use Illuminate\Support\Str;
 use Symfony\Component\DomCrawler\Crawler;
 
 class Link extends AbstractBaseElement
@@ -31,9 +32,18 @@ class Link extends AbstractBaseElement
 
         $linkIds = [];
 
-        collect($this->links)->each(function (array $link) use (&$linkIds): void {
+        collect($this->links)->unique()->each(function (array $link) use (&$linkIds): void {
+            $href = $this->cleanText($link['href']);
+            if (str_starts_with($href, '//')) {
+                $href = 'https:'.$href;
+            }
+
+            if (! Str::isUrl($href, ['http', 'https'])) {
+                return;
+            }
+
             $linkIds[] = LinkModel::query()->firstOrCreate([
-                'href' => $this->cleanText($link['href']),
+                'href' => $href,
                 'text' => $this->cleanText($link['text']),
             ])->id;
         });
@@ -47,36 +57,21 @@ class Link extends AbstractBaseElement
             ImportCommLink::POST_SELECTOR,
             ImportCommLink::SPECIAL_PAGE_SELECTOR,
         ])->each(function (string $selector): void {
-            $this->commLink->filter($selector)->filterXPath('//a')->each(function (Crawler $crawler): void {
-                $href = $crawler->attr('href');
-
-                if ($href !== null && parse_url($href, PHP_URL_HOST) !== null) {
-                    $this->links[] = [
-                        'href' => $href,
-                        'text' => $crawler->text(),
-                    ];
-                }
-            });
+            $this->extractAnchors($this->commLink->filter($selector));
 
             $this->commLink->filter($selector)->filterXPath('//iframe')->each(function (Crawler $crawler): void {
                 $src = $crawler->attr('data-src') ?? $crawler->attr('src');
 
-                if ($src !== null && parse_url($src, PHP_URL_HOST) !== null) {
-                    if (parse_url($src, PHP_URL_SCHEME) === null) {
-                        $src = 'https:'.$src;
-                    }
-
-                    if (str_contains($src, 'consent.cookiebot.com')) {
-                        return;
-                    }
-
-                    $title = trim($crawler->attr('title') ?? '');
-
-                    $this->links[] = [
-                        'href' => $src,
-                        'text' => $title !== '' ? $title : 'iframe',
-                    ];
+                if ($src === null || str_contains($src, 'consent.cookiebot.com')) {
+                    return;
                 }
+
+                $title = trim($crawler->attr('title') ?? '');
+
+                $this->links[] = [
+                    'href' => $src,
+                    'text' => $title !== '' ? $title : 'iframe',
+                ];
             });
 
             $this->commLink->filter($selector)->filterXPath('//*[@video-id]')->each(function (Crawler $crawler): void {
@@ -94,9 +89,31 @@ class Link extends AbstractBaseElement
         $this->extractWalkerLinks();
     }
 
+    private function extractAnchors(Crawler $content): void
+    {
+        $content->filterXPath('//a')->each(function (Crawler $crawler): void {
+            $href = $crawler->attr('href');
+
+            if ($href !== null) {
+                $this->links[] = [
+                    'href' => $href,
+                    'text' => $crawler->text(),
+                ];
+            }
+        });
+    }
+
     private function extractWalkerLinks(): void
     {
-        foreach ((new JsonWalker)->collect($this->commLink)->urls as $url) {
+        $result = (new JsonWalker)->collect($this->commLink);
+
+        foreach ($result->textBlocks as $block) {
+            if (preg_match('/<a\s/i', $block) === 1) {
+                $this->extractAnchors(new Crawler($block));
+            }
+        }
+
+        foreach ($result->urls as $url) {
             $this->links[] = [
                 'href' => $url,
                 'text' => 'json-walker',

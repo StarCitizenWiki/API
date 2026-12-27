@@ -6,6 +6,7 @@ namespace App\Services\Parser\CommLink;
 
 use App\Models\Rsi\CommLink\Category;
 use App\Models\Rsi\CommLink\Channel;
+use App\Models\Rsi\CommLink\CommLink;
 use App\Models\Rsi\CommLink\Series;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
@@ -115,9 +116,9 @@ class Metadata extends AbstractBaseElement
         $this->metaData = new Collection;
     }
 
-    public function getMetaData(): Collection
+    public function getMetaData(?CommLink $archive = null): Collection
     {
-        $this->extractTitle();
+        $this->extractTitle($archive?->title);
         $this->extractCategory();
         $this->extractChannel();
         $this->extractSeries();
@@ -125,43 +126,78 @@ class Metadata extends AbstractBaseElement
         $this->extractCommentCount();
         $this->extractCreatedAt();
 
-        $this->runManualFixes();
+        if (($archive?->channel_id ?? self::UNDEFINED_TAXONOMY_ID) === self::UNDEFINED_TAXONOMY_ID) {
+            $this->extractChannelFromUrl();
+        }
+
+        if ($archive === null) {
+            $this->runManualFixes();
+        }
 
         return $this->metaData;
     }
 
-    private function extractTitle(): void
+    private function extractTitle(?string $archivedTitle): void
     {
+        $rawTitle = trim($this->commLink->filter('meta[property="og:title"]')->attr('content', ''))
+            ?: $this->commLink->filter('head title')->text('');
+        $this->metaData->put('raw_title', $rawTitle !== '' ? $rawTitle : null);
+
         if ($this->isSubscriberPage($this->commLink)) {
             $this->extractSubscriberPageTitle();
 
             return;
         }
 
-        // The title tag can have a site name appended, as in "Alpha 5.0: New Horizons | Star Citizen".
-        $pageTitle = $this->platformClientPage?->title();
-
-        if ($pageTitle !== null) {
-            $this->metaData->put('title', $this->cleanText($pageTitle));
-
-            return;
+        if ($this->platformClientPage !== null) {
+            $title = $this->editorialTitle(
+                $rawTitle !== '' ? $rawTitle : null,
+                $this->platformClientPage->breadcrumbTitle(),
+                $archivedTitle,
+            );
+        } else {
+            $title = Str::chopEnd($this->commLink->filter('head title')->text(''), self::RSI_DEFAULT_TITLE_ENDING);
         }
 
-        try {
-            $title = $this->commLink->filterXPath('//title')->text();
-        } catch (InvalidArgumentException $exception) {
-            $title = self::NO_TITLE_FOUND;
+        $this->metaData->put('title', Str::squish($title ?: self::NO_TITLE_FOUND));
+    }
+
+    private function editorialTitle(?string $rawTitle, ?string $breadcrumbTitle, ?string $archivedTitle): ?string
+    {
+        $title = $rawTitle ?? $breadcrumbTitle;
+        if ($title === null) {
+            return $archivedTitle;
         }
 
-        $title = preg_replace([
-            "/\r|\n/",
-            '/\s+/',
-        ], [
-            '',
-            ' ',
-        ], str_replace(self::RSI_DEFAULT_TITLE_ENDING, '', $title)) ?? $title;
+        $title = $this->removeTitleBranding($title);
 
-        $this->metaData->put('title', $this->cleanText($title));
+        if ($breadcrumbTitle !== null) {
+            $breadcrumbTitle = $this->removeTitleBranding($breadcrumbTitle);
+
+            if ($this->isEpisodeTitle($breadcrumbTitle, $title)) {
+                return $breadcrumbTitle;
+            }
+        }
+
+        return $archivedTitle !== null && $this->isEpisodeTitle($archivedTitle, $title)
+            ? $archivedTitle
+            : $title;
+    }
+
+    private function removeTitleBranding(string $title): string
+    {
+        $title = Str::chopEnd(Str::squish($title), [self::RSI_DEFAULT_TITLE_ENDING, ' | Star Citizen']);
+
+        return str_ends_with($title, ' | Ships and Vehicles')
+            ? Str::chopStart(Str::chopEnd($title, ' | Ships and Vehicles'), 'Star Citizen | ')
+            : $title;
+    }
+
+    private function isEpisodeTitle(string $title, string $seriesName): bool
+    {
+        $pattern = '/^(?:Star Citizen \| )?'.preg_quote($seriesName, '/').'(?:\s*[:|]\s*\S|\s+[-–—]\s*\S|\s+(?:Episode\s+|#)\d)/iu';
+
+        return $seriesName !== '' && preg_match($pattern, $title) === 1;
     }
 
     private function extractSubscriberPageTitle(): void
@@ -295,23 +331,27 @@ class Metadata extends AbstractBaseElement
         }
     }
 
+    private function extractChannelFromUrl(): void
+    {
+        if ($this->metaData->get('channel_id') !== self::UNDEFINED_TAXONOMY_ID) {
+            return;
+        }
+
+        $url = $this->metaData->get('url');
+        if ($url === null || preg_match('#/comm-link/([a-z0-9-]+)/#i', $url, $matches) !== 1) {
+            return;
+        }
+
+        $channelId = Channel::query()->where('slug', Str::lower($matches[1]))->value('id');
+
+        if ($channelId !== null) {
+            $this->metaData->put('channel_id', (int) $channelId);
+        }
+    }
+
     private function runManualFixes(): void
     {
         $title = (string) $this->metaData->get('title');
-
-        if ($this->metaData->get('channel_id') === self::UNDEFINED_TAXONOMY_ID) {
-            $url = $this->metaData->get('url');
-
-            if ($url !== null && preg_match('#/comm-link/([a-z0-9-]+)/#', $url, $matches) === 1) {
-                $slug = $matches[1];
-                $channel = Channel::query()->where('slug', $slug)->first();
-
-                if ($channel !== null) {
-                    $this->extractChannel($channel->name);
-                }
-            }
-        }
-
         $channelResolved = $this->metaData->get('channel_id') !== self::UNDEFINED_TAXONOMY_ID;
 
         foreach (self::MANUAL_SETTINGS as $pattern => $settings) {

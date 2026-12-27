@@ -107,6 +107,7 @@ class DownloadCommLink implements ShouldQueue
      */
     private function addPageContent(RsiDownloadClient $client, PlatformClientPage $page, string $html): ?string
     {
+        $response = null;
         $url = $page->contentUrl();
         $pageContent = $this->sanitizeContent($page->content() ?? '');
 
@@ -117,17 +118,20 @@ class DownloadCommLink implements ShouldQueue
                 return $this->retryPageContent(['error' => $e->getMessage()]);
             }
 
-            $pageContent = $response->successful() ? trim($this->sanitizeContent($response->body())) : '';
-            $isTemporary = $response->serverError() || $response->tooManyRequests();
-
-            // RSI may still be publishing the content, so only settle for the metadata on the last try.
-            if ($pageContent === '' && ($isTemporary || $this->attempts() < $this->tries)) {
+            if ($response->serverError() || $response->tooManyRequests()) {
                 return $this->retryPageContent(['status' => $response->status()]);
             }
+
+            $pageContent = $response->successful() ? trim($this->sanitizeContent($response->body())) : '';
         }
 
         if ($pageContent !== '') {
             return Str::replaceLast('</body>', sprintf('<div id="layout-system">%s</div></body>', $pageContent), $html);
+        }
+
+        // The shell can be published before either the HTML or its address.
+        if ($this->attempts() < $this->tries) {
+            return $this->retryPageContent(['status' => $response?->status()]);
         }
 
         if (Storage::disk('comm_links')->exists((string) $this->commLinkId)) {

@@ -22,13 +22,19 @@
 
 ### Importing missed Comm-Links
 
-`comm-link:schedule` only looks at the newest page of RSI's Comm-Link hub and at IDs above the newest one stored. Import older ones that it missed by ID:
+For new IDs, `comm-link:schedule` checks the newest page of RSI's Comm-Link hub and the gap above the newest stored ID. Import older ones that it missed by ID:
 
 ```bash
 php artisan comm-link:download 20969 21070 21293 --import
 ```
 
 To look for every missing ID up to the newest one stored, run `php artisan comm-link:download-new-versions`. It spaces the IDs 30 seconds apart, so a full run takes about three days, and it also re-imports every stored file. The scheduler imports the new downloads as they arrive.
+
+If RSI supplies neither content nor its address, the queue retries after five minutes. After three attempts with missing content, the importer can save a new entry with metadata only. Server errors and rate limits do not trigger this fallback.
+
+The regular scan skips entries that already have metadata. To fetch one again, run `php artisan comm-link:download 21460 --overwrite --import`.
+
+The API's `title` keeps episode details and omits site branding. `raw_title` shows the latest observed RSI title, including branding. Older rows have no raw title until their next import.
 
 RSI's current page layout has no publication date. A Comm-Link in that layout gets the date of its first download as `created_at`, so one imported late has a later date than the original.
 

@@ -20354,9 +20354,14 @@ components:
           type: integer
           example: 12663
         title:
-          description: 'Title of the Comm-Link'
+          description: 'Editorial title without site branding. Retains archived episode details.'
           type: string
-          example: 'This Week in Star Citizen'
+          example: 'Alpha 5.0: New Horizons'
+        raw_title:
+          description: 'Latest observed RSI page title, including branding. Null if unavailable.'
+          type: string
+          example: 'Alpha 5.0: New Horizons | Star Citizen'
+          nullable: true
         rsi_url:
           description: 'Link to the Comm-Link on the RSI website.'
           type: string

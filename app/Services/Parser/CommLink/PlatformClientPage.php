@@ -75,13 +75,26 @@ final readonly class PlatformClientPage
         return $url !== null && preg_match(self::CONTENT_URL_PATTERN, $url) === 1 ? $url : null;
     }
 
-    public function title(): ?string
+    public function breadcrumbTitle(): ?string
     {
         return $this->filledString($this->props['platformBar']['head']['breadCrumbCurrentItem'] ?? null);
     }
 
     public function channel(): ?string
     {
+        $navigation = $this->props['platformBar']['data'] ?? [];
+        $active = $this->filledString($navigation['active'] ?? null);
+        $nodes = $navigation['nodes'] ?? [];
+        $parent = $active !== null ? $this->filledString($nodes[$active]['parent'] ?? null) : null;
+
+        if ($parent !== null && str_starts_with($parent, 'dyn_bd_first_level_')) {
+            $channel = $this->filledString($nodes[$parent]['item']['title'] ?? null);
+
+            if ($channel !== null) {
+                return $channel;
+            }
+        }
+
         foreach ($this->breadcrumbs as $breadcrumb) {
             if (preg_match('#/comm-link/[^/]+/?$#', (string) ($breadcrumb['item']['@id'] ?? '')) === 1) {
                 return $this->filledString($breadcrumb['item']['name'] ?? null);

@@ -16,7 +16,8 @@ use OpenApi\Attributes as OA;
     description: 'A Spectrum Comm-Link published by Cloud Imperium Games on robertsspaceindustries.com.',
     properties: [
         new OA\Property(property: 'id', description: 'CIG identifier for the Comm-Link', type: 'integer', example: 12663),
-        new OA\Property(property: 'title', description: 'Title of the Comm-Link', type: 'string', example: 'This Week in Star Citizen'),
+        new OA\Property(property: 'title', description: 'Editorial title without site branding. Retains archived episode details.', type: 'string', example: 'Alpha 5.0: New Horizons'),
+        new OA\Property(property: 'raw_title', description: 'Latest observed RSI page title, including branding. Null if unavailable.', type: 'string', example: 'Alpha 5.0: New Horizons | Star Citizen', nullable: true),
         new OA\Property(property: 'rsi_url', description: 'Link to the Comm-Link on the RSI website.', type: 'string', format: 'uri'),
         new OA\Property(property: 'api_url', description: 'API URL for this Comm-Link resource.', type: 'string', format: 'uri'),
         new OA\Property(property: 'api_public_url', description: 'Public web URL for this Comm-Link on the API portal.', type: 'string', format: 'uri'),
@@ -51,6 +52,7 @@ class CommLinkResource extends AbstractBaseResource
         return [
             'id' => $this->cig_id,
             'title' => $this->title,
+            'raw_title' => $this->raw_title,
             'rsi_url' => $this->getCommLinkUrl(),
             'api_url' => route('comm-links.show', ['id' => $this->getRouteKey()]),
             'api_public_url' => route('web.comm-links.show', $this->getRouteKey()),

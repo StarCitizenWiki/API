@@ -17,7 +17,7 @@ final class JsonWalker
         'id', 'slug', 'typename', 'key', 'type', 'theme', 'appearance', 'color',
         'backgroundcolor', 'selector', 'columns', 'gap', 'margin', 'offset', 'icon',
         'coordinates', 'componentid', 'componentname', 'animationoptions', 'parallax',
-        'label', 'link', 'href', 'url', 'cta', 'alt', 'caption', 'placeholder',
+        'label', 'link', 'href', 'url', 'cta', 'alt', 'caption', 'placeholder', 'sourcename',
     ];
 
     private const TEXT_KEYS = [

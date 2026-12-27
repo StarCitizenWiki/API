@@ -141,6 +141,15 @@ describe('images', function (): void {
         expect($result->images)->toBe(['/i/x/max.jpg']);
     });
 
+    it('ignores extensionless media source names in 21460 without dropping the article or image', function (): void {
+        $result = collectWalker(<<<'HTML'
+            <g-platform-client-component :properties='{"componentProps":{"image":{"sourceName":"SC_5_0_Patch_PAGE_BK_Only-Copy","source":"https://media.robertsspaceindustries.com/5nu63o9l8knkj/source.jpg"},"title":"NEW LANDS, NEW HOPE"}}'></g-platform-client-component>
+            HTML);
+
+        expect($result->textBlocks)->toBe(['NEW LANDS, NEW HOPE'])
+            ->and($result->images)->toBe(['https://media.robertsspaceindustries.com/5nu63o9l8knkj/source.jpg']);
+    });
+
     it('drops bare heap filenames and keeps their real source urls', function (): void {
         $result = collectWalker(<<<'HTML'
             <g-platform-client-component :properties='{"componentProps":{"image":{"heapImage":{"source":"https://media.robertsspaceindustries.com/uqi1dgrysdwet/source.jpg","name":"Heap-Thumbnail_Day_Of_The_Vara.jpg"}},"video":{"heapVideo":{"source":"https://media.robertsspaceindustries.com/b90ytnvpjolu7/source.mp4","name":"HOL2608_Halloween_CAR.mp4"}}}}'></g-platform-client-component>

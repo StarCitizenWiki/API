@@ -10,6 +10,44 @@ use Symfony\Component\DomCrawler\Crawler;
 uses(LazilyRefreshDatabase::class);
 
 describe('anchor links', function (): void {
+    it('extracts absolute anchors in component content with their labels', function (string $article, string $url, string $label): void {
+        $html = '<div id="layout-system">'.$article.'</div>';
+
+        $ids = (new LinkParser(new Crawler($html)))->getLinkIds();
+
+        expect($ids)->toHaveCount(1);
+
+        $link = LinkModel::query()->findOrFail($ids[0]);
+        expect($link->href)->toBe($url)
+            ->and($link->text)->toBe($label);
+    })->with([
+        '21432: encoded article body' => [
+            '<g-article body="&lt;p&gt;See &lt;a href=&quot;https://robertsspaceindustries.com/comm-link/21373&quot;&gt;September report&lt;/a&gt;&lt;a href=&quot;/relative&quot;&gt;Next&lt;/a&gt;&lt;/p&gt;"></g-article>',
+            'https://robertsspaceindustries.com/comm-link/21373',
+            'September report',
+        ],
+        '21434: repeated anchor in FAQ answers' => [
+            <<<'HTML'
+            <g-faq :question-list='[{"answer":"<p>Check <a href=\"https://www.twitch.tv/drops/inventory\">Drops</a></p>"},{"answer":"<p>Open <a href=\"https://www.twitch.tv/drops/inventory\"><strong>Drops</strong></a></p>"}]'></g-faq>
+            HTML,
+            'https://www.twitch.tv/drops/inventory',
+            'Drops',
+        ],
+    ]);
+
+    it('accepts only web URLs in component content', function (): void {
+        $html = <<<'HTML'
+            <div id="layout-system">
+                <g-article body="&lt;p&gt;&lt;a href=&quot;ftp://example.com/archive&quot;&gt;File&lt;/a&gt; or &lt;a href=&quot;//example.com/article&quot;&gt;Web page&lt;/a&gt;&lt;/p&gt;"></g-article>
+            </div>
+            HTML;
+
+        $ids = (new LinkParser(new Crawler($html)))->getLinkIds();
+        $links = LinkModel::query()->whereKey($ids)->pluck('href');
+
+        expect($links->all())->toBe(['https://example.com/article']);
+    });
+
     it('extracts external links with their text', function (): void {
         $html = <<<'HTML'
 <div id="post">

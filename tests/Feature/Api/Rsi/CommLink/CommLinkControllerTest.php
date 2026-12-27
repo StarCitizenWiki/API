@@ -187,6 +187,9 @@ describe('show', function (): void {
 
         $response->assertSuccessful()
             ->assertJsonPath('data.id', $commLink->cig_id)
+            ->assertJsonStructure(['data' => ['title', 'raw_title']])
+            ->assertJsonPath('data.title', $commLink->title)
+            ->assertJsonPath('data.raw_title', null)
             ->assertJsonPath('data.api_url', route('comm-links.show', ['id' => $commLink->cig_id]))
             ->assertJsonPath('data.api_public_url', route('web.comm-links.show', $commLink->cig_id))
             ->assertJsonPath('data.channel', $channel->name)

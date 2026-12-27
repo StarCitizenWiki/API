@@ -239,7 +239,7 @@ class ImportCommLink implements ShouldQueue
      */
     private function updateFromPlatformClientPage(CommLink $commLink): void
     {
-        $data = Arr::except($this->getCommLinkData(), ['created_at', 'comment_count']);
+        $data = Arr::except($this->getCommLinkData($commLink), ['created_at', 'comment_count']);
 
         foreach (['channel_id', 'category_id', 'series_id'] as $key) {
             if ($data[$key] === Metadata::UNDEFINED_TAXONOMY_ID) {
@@ -276,9 +276,9 @@ class ImportCommLink implements ShouldQueue
     /**
      * @return array<string, mixed>
      */
-    private function getCommLinkData(): array
+    private function getCommLinkData(?CommLink $archive = null): array
     {
-        $metaData = (new Metadata($this->crawler))->getMetaData();
+        $metaData = (new Metadata($this->crawler))->getMetaData($archive);
 
         $metaData->put(
             'created_at_file',
@@ -287,6 +287,7 @@ class ImportCommLink implements ShouldQueue
 
         return [
             'title' => $metaData->get('title'),
+            'raw_title' => $metaData->get('raw_title'),
             'comment_count' => $metaData->get('comment_count'),
             'url' => $metaData->get('url'),
             'file' => $this->file,

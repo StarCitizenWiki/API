@@ -23,6 +23,7 @@ class CommLink extends Model
     protected $fillable = [
         'cig_id',
         'title',
+        'raw_title',
         'comment_count',
         'images_count',
         'links_count',
