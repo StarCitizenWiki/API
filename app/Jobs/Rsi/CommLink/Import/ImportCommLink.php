@@ -10,6 +10,7 @@ use App\Services\Parser\CommLink\Content;
 use App\Services\Parser\CommLink\Image;
 use App\Services\Parser\CommLink\Link;
 use App\Services\Parser\CommLink\Metadata;
+use App\Services\Parser\CommLink\PlatformClientPage;
 use Carbon\Carbon;
 use Carbon\Exceptions\InvalidFormatException;
 use Exception;
@@ -78,6 +79,7 @@ class ImportCommLink implements ShouldQueue
 
         $this->crawler = new Crawler;
         $this->crawler->addHtmlContent($content);
+        $isPlatformClientPage = PlatformClientPage::fromCrawler($this->crawler) !== null;
 
         $post = $this->crawler->filter(self::POST_SELECTOR);
         $subscribers = $this->crawler->filter(self::SUBSCRIBERS_SELECTOR);
@@ -88,7 +90,8 @@ class ImportCommLink implements ShouldQueue
             $post->count() === 0 &&
             $subscribers->count() === 0 &&
             $specialPage->count() === 0 &&
-            $alexandriaComponents->count() === 0
+            $alexandriaComponents->count() === 0 &&
+            ! $isPlatformClientPage
         ) {
             Log::info('Comm-Link import skipped due to empty content.', [
                 'id' => $this->commLinkId,
@@ -98,6 +101,12 @@ class ImportCommLink implements ShouldQueue
         }
 
         $commLink = CommLink::query()->where('cig_id', $this->commLinkId)->first();
+
+        if ($commLink !== null && $isPlatformClientPage) {
+            $this->updateFromPlatformClientPage($commLink);
+
+            return;
+        }
 
         if ($commLink === null || $this->forceImport) {
             $this->createCommLink();
@@ -222,6 +231,45 @@ class ImportCommLink implements ShouldQueue
         $commLink->update($data);
         $this->syncImageIds($commLink);
         $this->syncLinkIds($commLink);
+        $this->updateCounts($commLink);
+    }
+
+    /**
+     * Pages in this layout hold less than the ones they replaced, so whatever they lack stays as it was stored.
+     */
+    private function updateFromPlatformClientPage(CommLink $commLink): void
+    {
+        $data = Arr::except($this->getCommLinkData(), ['created_at', 'comment_count']);
+
+        foreach (['channel_id', 'category_id', 'series_id'] as $key) {
+            if ($data[$key] === Metadata::UNDEFINED_TAXONOMY_ID) {
+                unset($data[$key]);
+            }
+        }
+
+        $imageParser = new Image($this->crawler);
+        $imageIds = $imageParser->getImageIds();
+        $linkIds = new Link($this->crawler)->getLinkIds();
+        $text = new Content($this->crawler)->getContent();
+
+        if ($text === '' && ! $imageParser->hasContentImages() && $linkIds === []) {
+            unset($data['file']);
+        }
+
+        if ($text !== '') {
+            $commLink->setTranslation('translation', Language::ENGLISH, $text);
+        }
+
+        $commLink->update($data);
+
+        if ($imageParser->hasContentImages()) {
+            $commLink->images()->sync($imageIds);
+        }
+
+        if ($linkIds !== []) {
+            $commLink->links()->sync($linkIds);
+        }
+
         $this->updateCounts($commLink);
     }
 

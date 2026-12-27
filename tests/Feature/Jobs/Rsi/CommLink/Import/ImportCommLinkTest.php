@@ -6,9 +6,14 @@ use App\Jobs\Rsi\CommLink\Image\CreateImageMetadata;
 use App\Jobs\Rsi\CommLink\Image\DispatchImageHashes;
 use App\Jobs\Rsi\CommLink\Import\ImportCommLink;
 use App\Jobs\Rsi\CommLink\Translate\TranslateCommLinks;
+use App\Models\Rsi\CommLink\Category;
+use App\Models\Rsi\CommLink\Channel;
 use App\Models\Rsi\CommLink\CommLink;
+use App\Models\Rsi\CommLink\Image\Image;
+use App\Models\Rsi\CommLink\Link;
 use App\Models\Rsi\CommLink\Series;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -231,5 +236,126 @@ describe('dynamic content', function () use ($storeAlexandriaShellHtml): void {
 
         expect($job->tries)->toBe(3)
             ->and($job->backoff)->toBe([60, 300]);
+    });
+});
+
+describe('platform client pages', function (): void {
+    beforeEach(function (): void {
+        Storage::fake('comm_links');
+
+        // The parser falls back to ID 1, which is "Undefined" in a seeded database.
+        foreach (['comm_link_channels', 'comm_link_categories', 'comm_link_series'] as $table) {
+            DB::table($table)->insert(['id' => 1, 'name' => 'Undefined', 'slug' => 'undefined']);
+            DB::select("select nextval(pg_get_serial_sequence('{$table}', 'id'))");
+        }
+
+        $this->import = function (string $content = ''): void {
+            $page = file_get_contents(base_path('tests/Fixtures/CommLink/platform-client-page.html'));
+
+            if ($content !== '') {
+                $page = str_replace('</body>', '<div id="layout-system">'.$content.'</div></body>', $page);
+            }
+
+            Storage::disk('comm_links')->put('21460/2026-12-27_000000.html', $page);
+
+            (new ImportCommLink(21460, '2026-12-27_000000.html'))->handle();
+        };
+
+        $this->createStoredCommLink = function (): CommLink {
+            $commLink = CommLink::factory()->create([
+                'cig_id' => 21460,
+                'comment_count' => 42,
+                'channel_id' => Channel::factory()->create(['name' => 'Engineering', 'slug' => 'engineering']),
+                'category_id' => Category::factory()->create(['name' => 'Lore', 'slug' => 'lore']),
+                'series_id' => Series::factory()->create(['name' => 'Jump Point', 'slug' => 'jump-point']),
+                'created_at' => '2020-05-05 12:00:00',
+                'translation' => ['en' => 'Stored text'],
+            ]);
+            $commLink->images()->attach(Image::factory()->count(2)->create());
+            $commLink->links()->attach(Link::factory()->create());
+            $commLink->update(['images_count' => 2, 'links_count' => 1]);
+
+            return $commLink;
+        };
+    });
+
+    it('imports title, url, channel and content', function (): void {
+        ($this->import)('<g-introduction :info="{&quot;title&quot;:&quot;New lands, new hope&quot;,&quot;contents&quot;:[&quot;Rivers now run&quot;]}"></g-introduction>');
+
+        $this->getJson('/api/comm-links/21460')
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Alpha 5.0: New Horizons')
+            ->assertJsonPath('data.rsi_url', 'https://robertsspaceindustries.com/en/comm-link/transmission/21460-Alpha-50-New-Horizons')
+            ->assertJsonPath('data.channel', 'Transmission')
+            ->assertJsonPath('data.images_count', 1);
+
+        expect(CommLink::query()->where('cig_id', 21460)->firstOrFail()->getTranslation('translation', 'en'))
+            ->toContain('New lands, new hope')
+            ->toContain('Rivers now run');
+    });
+
+    it('imports a page without content', function (): void {
+        ($this->import)();
+
+        $this->getJson('/api/comm-links/21460')
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Alpha 5.0: New Horizons')
+            ->assertJsonPath('data.channel', 'Transmission');
+    });
+
+    it('keeps the stored content when the page has none', function (): void {
+        $commLink = ($this->createStoredCommLink)();
+
+        ($this->import)();
+
+        $commLink->refresh();
+
+        expect($commLink->title)->toBe('Alpha 5.0: New Horizons')
+            ->and($commLink->getTranslation('translation', 'en'))->toBe('Stored text')
+            ->and($commLink->images()->count())->toBe(2)
+            ->and($commLink->images_count)->toBe(2)
+            ->and($commLink->links()->count())->toBe(1)
+            ->and($commLink->links_count)->toBe(1);
+    });
+
+    it('updates links from a page without text and keeps the rest', function (): void {
+        $commLink = ($this->createStoredCommLink)();
+
+        ($this->import)('<g-trailer video-id="abc123"></g-trailer>');
+
+        $commLink->refresh();
+
+        expect($commLink->links()->pluck('href')->all())->toBe(['https://www.youtube.com/watch?v=abc123'])
+            ->and($commLink->file)->toBe('2026-12-27_000000.html')
+            ->and($commLink->getTranslation('translation', 'en'))->toBe('Stored text')
+            ->and($commLink->images()->count())->toBe(2);
+    });
+
+    it('updates images when the page has more than a preview image', function (): void {
+        $commLink = ($this->createStoredCommLink)();
+
+        ($this->import)('<p>Updated text</p><img src="https://media.robertsspaceindustries.com/abcdef1234567890/source.jpg">');
+
+        $commLink->refresh();
+
+        expect($commLink->images()->pluck('src')->all())->toContain('/abcdef1234567890/source.jpg')
+            ->and($commLink->images_count)->toBe(2)
+            ->and($commLink->links()->count())->toBe(1);
+    });
+
+    it('updates the content but keeps stored metadata the page lacks', function (): void {
+        $commLink = ($this->createStoredCommLink)();
+
+        ($this->import)('<p>Updated text</p>');
+
+        $commLink->refresh();
+
+        expect($commLink->getTranslation('translation', 'en'))->toBe('Updated text')
+            ->and($commLink->file)->toBe('2026-12-27_000000.html')
+            ->and($commLink->created_at->toDateTimeString())->toBe('2020-05-05 12:00:00')
+            ->and($commLink->comment_count)->toBe(42)
+            ->and($commLink->channel->name)->toBe('Transmission')
+            ->and($commLink->category->name)->toBe('Lore')
+            ->and($commLink->series->name)->toBe('Jump Point');
     });
 });

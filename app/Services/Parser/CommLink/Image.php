@@ -17,12 +17,16 @@ class Image extends AbstractBaseElement
 
     private const POST_BACKGROUND = '#post-background';
 
+    private const OG_IMAGE = 'og:image';
+
     private Crawler $commLink;
 
     /**
      * @var array<int, array{src: string, alt?: string}>
      */
     private array $images = [];
+
+    private bool $hasContentImages = false;
 
     public function __construct(Crawler $commLinkDocument)
     {
@@ -37,7 +41,7 @@ class Image extends AbstractBaseElement
         $this->extractImages();
         $imageIds = [];
 
-        $contentImages = collect($this->images)
+        $images = collect($this->images)
             ->filter(static function (array $image): bool {
                 $host = parse_url($image['src'], PHP_URL_HOST);
 
@@ -56,7 +60,11 @@ class Image extends AbstractBaseElement
                     'alt' => $this->cleanText($image['alt'] ?? ''),
                     'dir' => self::getDirHash($src),
                 ];
-            })
+            });
+
+        $this->hasContentImages = $images->contains(static fn (array $image): bool => $image['alt'] !== self::OG_IMAGE);
+
+        $contentImages = $images
             ->groupBy('src')
             ->map(static function ($images): array {
                 return $images->first(static fn (array $image): bool => $image['alt'] !== '')
@@ -70,6 +78,14 @@ class Image extends AbstractBaseElement
             });
 
         return array_values(array_unique($imageIds));
+    }
+
+    /**
+     * Whether getImageIds() found any image besides the page's preview image.
+     */
+    public function hasContentImages(): bool
+    {
+        return $this->hasContentImages;
     }
 
     private function extractImages(): void
@@ -206,7 +222,7 @@ class Image extends AbstractBaseElement
         if ($content !== null && trim($content) !== '') {
             $this->images[] = [
                 'src' => trim($content),
-                'alt' => 'og:image',
+                'alt' => self::OG_IMAGE,
             ];
         }
     }

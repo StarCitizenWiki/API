@@ -110,6 +110,21 @@ it('handles mixed href formats with and without channel slug', function () {
     expect(dispatchedDownloadIds())->toBe([20952, 21119]);
 });
 
+it('finds IDs in links with an upper case channel slug', function () {
+    Queue::fake();
+    CommLink::factory()->create(['cig_id' => 21492]);
+
+    Http::fake([
+        '*/api/hub/getCommlinkItems*' => hubApiLatestPageSequence(hubPageHtml([
+            ['slug' => 'Patch-Notes', 'id' => 21429, 'title_slug' => 'Star-Citizen-Alpha-4103', 'title' => 'Star Citizen Alpha 4.10.3'],
+        ])),
+    ]);
+
+    (new DownloadMissingCommLinks)->handle();
+
+    expect(dispatchedDownloadIds())->toBe([21429]);
+});
+
 it('does not paginate past the first hub API page', function () {
     Queue::fake();
     CommLink::factory()->create(['cig_id' => 21184]);
