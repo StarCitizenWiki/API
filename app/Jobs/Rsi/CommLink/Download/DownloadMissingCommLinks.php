@@ -16,7 +16,7 @@ class DownloadMissingCommLinks implements ShouldQueue
 {
     use Queueable;
 
-    private const string ID_PATTERN = '#/comm-link/(?:[a-z0-9-]+)?/(\d+)-#';
+    private const string ID_PATTERN = '#/comm-link/(?:[a-z0-9-]+)?/(\d+)-#i';
 
     public int $timeout = 120;
 

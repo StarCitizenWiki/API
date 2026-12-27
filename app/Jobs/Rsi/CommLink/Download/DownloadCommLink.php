@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Jobs\Rsi\CommLink\Download;
 
+use App\Services\Parser\CommLink\PlatformClientPage;
 use App\Services\RsiDownloadClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -76,15 +77,76 @@ class DownloadCommLink implements ShouldQueue
         $content = $this->sanitizeContent($response->body());
 
         if (! Str::contains($content, self::CONTENT_MARKERS)) {
-            Log::info('Comm-Link download skipped due to missing content markers.', [
-                'id' => $this->commLinkId,
-            ]);
+            $page = PlatformClientPage::fromHtml($content);
 
-            return;
+            if ($page === null) {
+                Log::info('Comm-Link download skipped due to missing content markers.', [
+                    'id' => $this->commLinkId,
+                ]);
+
+                return;
+            }
+
+            $content = $this->addPageContent($client, $page, $content);
+
+            if ($content === null) {
+                return;
+            }
         }
 
         Storage::disk('comm_links')->put($this->filePath(), $content);
         $this->pruneStoredFiles();
+    }
+
+    /**
+     * Put the separately loaded content where the parsers expect it.
+     *
+     * Returns null if the page should not be stored.
+     */
+    private function addPageContent(RsiDownloadClient $client, PlatformClientPage $page, string $html): ?string
+    {
+        $url = $page->contentUrl();
+        $pageContent = '';
+
+        if ($url !== null) {
+            try {
+                $response = $client->base()->get($url);
+            } catch (ConnectionException $e) {
+                return $this->retryPageContent(['error' => $e->getMessage()]);
+            }
+
+            if (! $response->successful() && $response->status() !== 404) {
+                return $this->retryPageContent(['status' => $response->status()]);
+            }
+
+            $pageContent = $response->successful() ? trim($this->sanitizeContent($response->body())) : '';
+        }
+
+        if ($pageContent !== '') {
+            return Str::replaceLast('</body>', sprintf('<div id="layout-system">%s</div></body>', $pageContent), $html);
+        }
+
+        if (Storage::disk('comm_links')->exists((string) $this->commLinkId)) {
+            Log::warning('Comm-Link page has no content, keeping the stored files.', ['id' => $this->commLinkId]);
+
+            return null;
+        }
+
+        Log::warning('Comm-Link page has no content, storing its metadata only.', ['id' => $this->commLinkId]);
+
+        return $html;
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function retryPageContent(array $context): null
+    {
+        Log::warning('Comm-Link content download failed.', ['id' => $this->commLinkId, ...$context]);
+
+        $this->release(300);
+
+        return null;
     }
 
     private function buildUrl(): string

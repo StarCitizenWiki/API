@@ -10,6 +10,7 @@ use App\Services\Parser\CommLink\Content;
 use App\Services\Parser\CommLink\Image;
 use App\Services\Parser\CommLink\Link;
 use App\Services\Parser\CommLink\Metadata;
+use App\Services\Parser\CommLink\PlatformClientPage;
 use Carbon\Carbon;
 use Carbon\Exceptions\InvalidFormatException;
 use Exception;
@@ -40,6 +41,8 @@ class ImportCommLink implements ShouldQueue
 
     private const ALEXANDRIA_URL_PATTERN = 'https://robertsspaceindustries.com/alexandria/html';
 
+    private const UNDEFINED_TAXONOMY_ID = 1;
+
     public int $timeout = 120;
 
     public int $tries = 3;
@@ -47,6 +50,8 @@ class ImportCommLink implements ShouldQueue
     public array $backoff = [60, 300];
 
     private Crawler $crawler;
+
+    private bool $isPlatformClientPage;
 
     public function __construct(
         public readonly int $commLinkId,
@@ -78,6 +83,7 @@ class ImportCommLink implements ShouldQueue
 
         $this->crawler = new Crawler;
         $this->crawler->addHtmlContent($content);
+        $this->isPlatformClientPage = PlatformClientPage::fromCrawler($this->crawler) !== null;
 
         $post = $this->crawler->filter(self::POST_SELECTOR);
         $subscribers = $this->crawler->filter(self::SUBSCRIBERS_SELECTOR);
@@ -88,7 +94,8 @@ class ImportCommLink implements ShouldQueue
             $post->count() === 0 &&
             $subscribers->count() === 0 &&
             $specialPage->count() === 0 &&
-            $alexandriaComponents->count() === 0
+            $alexandriaComponents->count() === 0 &&
+            ! $this->isPlatformClientPage
         ) {
             Log::info('Comm-Link import skipped due to empty content.', [
                 'id' => $this->commLinkId,
@@ -98,6 +105,12 @@ class ImportCommLink implements ShouldQueue
         }
 
         $commLink = CommLink::query()->where('cig_id', $this->commLinkId)->first();
+
+        if ($commLink !== null && $this->isPlatformClientPage) {
+            $this->updateFromPlatformClientPage($commLink);
+
+            return;
+        }
 
         if ($commLink === null || $this->forceImport) {
             $this->createCommLink();
@@ -220,6 +233,32 @@ class ImportCommLink implements ShouldQueue
         }
 
         $commLink->update($data);
+        $this->syncImageIds($commLink);
+        $this->syncLinkIds($commLink);
+        $this->updateCounts($commLink);
+    }
+
+    /**
+     * Pages in this layout hold less than the ones they replaced, so whatever they lack stays as it was stored.
+     */
+    private function updateFromPlatformClientPage(CommLink $commLink): void
+    {
+        $data = Arr::except($this->getCommLinkData(), ['created_at', 'comment_count']);
+
+        foreach (['channel_id', 'category_id', 'series_id'] as $key) {
+            if ($data[$key] === self::UNDEFINED_TAXONOMY_ID) {
+                unset($data[$key]);
+            }
+        }
+
+        if (new Content($this->crawler)->getContent() === '') {
+            $commLink->update(Arr::except($data, ['file']));
+
+            return;
+        }
+
+        $commLink->update($data);
+        $this->addEnglishTranslation($commLink);
         $this->syncImageIds($commLink);
         $this->syncLinkIds($commLink);
         $this->updateCounts($commLink);

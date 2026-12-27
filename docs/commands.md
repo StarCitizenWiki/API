@@ -11,14 +11,26 @@
 
 | Command                               | Description                                                       | Options                                                                        |
 |---------------------------------------|-------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| `comm-link:download`                  | Download Comm-Links for the given IDs                             | `<ids>` — Comma-separated list of Comm-Link IDs                                |
+| `comm-link:download`                  | Download Comm-Links for the given IDs                             | `<ids>` — Space-separated Comm-Link IDs, `--import`, `--overwrite`             |
 | `comm-link:import`                    | Import Comm-Link HTML from storage                                | Processes downloaded HTML files                                                |
 | `comm-link:schedule`                  | Download missing Comm-Links and queue imports                     | Automated by scheduler                                                         |
-| `comm-link:download-new-versions`     | Re-download and import Comm-Links from the database               | `--skip` — Skip certain operations                                             |
+| `comm-link:download-new-versions`     | Re-download and import Comm-Links from the database               | `--skip` — Only download IDs without a stored file (default: `true`)           |
 | `comm-link:translate`                 | Translate all untranslated Comm-Links using DeepL                 | Requires `DEEPL_AUTH_KEY`                                                      |
 | `comm-link:backfill-image-hashes`     | Dispatch comm-link image hashing jobs                             | Processes images for deduplication                                             |
 | `comm-link:backfill-counts`           | Backfill comm-link images_count and links_count from pivot tables | `--chunk` — Process per chunk size, `--dry-run` — Preview changes              |
 | `comm-link:compute-similar-image-ids` | Compute and mark similar/duplicate comm-link images               | `--queue` — Queue name (default: `expensive`), `--recent` — Only recent images |
+
+### Importing missed Comm-Links
+
+`comm-link:schedule` only looks at the newest page of RSI's Comm-Link hub and at IDs above the newest one stored. Import older ones that it missed by ID:
+
+```bash
+php artisan comm-link:download 20969 21070 21293 --import
+```
+
+To look for every missing ID up to the newest one stored, run `php artisan comm-link:download-new-versions`. It spaces the IDs 30 seconds apart, so a full run takes about three days, and it also re-imports every stored file. The scheduler imports the new downloads as they arrive.
+
+RSI's current page layout has no publication date. A Comm-Link in that layout gets the date of its first download as `created_at`, so one imported late has a later date than the original.
 
 ## Game Data Management
 

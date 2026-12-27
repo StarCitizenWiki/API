@@ -102,11 +102,14 @@ class Metadata extends AbstractBaseElement
 
     private Crawler $commLink;
 
+    private ?PlatformClientPage $platformClientPage;
+
     private Collection $metaData;
 
     public function __construct(Crawler $commLinkDocument)
     {
         $this->commLink = $commLinkDocument;
+        $this->platformClientPage = PlatformClientPage::fromCrawler($commLinkDocument);
         $this->metaData = new Collection;
     }
 
@@ -147,7 +150,15 @@ class Metadata extends AbstractBaseElement
             ' ',
         ], str_replace(self::RSI_DEFAULT_TITLE_ENDING, '', $title)) ?? $title;
 
-        $this->metaData->put('title', $this->cleanText($title));
+        $title = $this->cleanText($title);
+        $pageTitle = $this->platformClientPage?->title();
+
+        // Some pages append a site name, as in "Alpha 5.0: New Horizons | Star Citizen".
+        if ($pageTitle !== null && str_starts_with($title, $pageTitle.' | ')) {
+            $title = $pageTitle;
+        }
+
+        $this->metaData->put('title', $title);
     }
 
     private function extractSubscriberPageTitle(): void
@@ -191,6 +202,8 @@ class Metadata extends AbstractBaseElement
                 $channel = $this->cleanText($channel);
             }
         }
+
+        $channel ??= $this->platformClientPage?->channel();
 
         if (! empty($channel)) {
             $channelId = $this->firstOrCreateTaxonomyId(Channel::class, $channel);
