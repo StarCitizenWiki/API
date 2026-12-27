@@ -24,7 +24,6 @@ beforeEach(function (): void {
 describe('vehicle relevance facets', function (): void {
     it('counts irrelevant vehicles only when requested', function (): void {
         VehicleData::factory()
-            ->for(Vehicle::factory(), 'vehicle')
             ->for($this->version, 'gameVersion')
             ->for($this->manufacturer)
             ->count(2)
