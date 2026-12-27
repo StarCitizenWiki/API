@@ -39,26 +39,18 @@ class EnrichItemPrices implements ShouldQueue
 
     /**
      * @param  array<int, string>  $itemUuids
-     * @param  array<string, string>  $uuidToUexUuidMap  itemUUID => uexUUID
-     * @param  array<string, int>  $uuidToUexIdMap  itemUUID => uexId (for items with empty UUID in UEX)
      */
     public function __construct(
         private readonly int $gameVersionId,
         private readonly array $itemUuids,
-        private readonly array $uuidToUexUuidMap = [],
-        private readonly array $uuidToUexIdMap = [],
         private readonly ?string $previousVersionCode = null,
     ) {}
 
     public function handle(): void
     {
-        $context = $this->resolveVersionContext();
-
-        if ($context === null) {
+        if (! $this->prepareVersionFilter()) {
             return;
         }
-
-        [$gameVersion, $versionPrefixMap] = $context;
 
         $items = Item::query()
             ->whereIn('uuid', $this->itemUuids)
@@ -75,10 +67,6 @@ class EnrichItemPrices implements ShouldQueue
 
         $locationDataLookup = $this->locationDataLookup();
 
-        $uuidMap = collect($this->uuidToUexUuidMap);
-        $idMap = collect($this->uuidToUexIdMap);
-        $reverseOverrides = collect(config('uexcorp.item_uuid_overrides', []))->flip();
-
         $updatedCount = 0;
 
         foreach ($this->itemUuids as $uuid) {
@@ -94,19 +82,11 @@ class EnrichItemPrices implements ShouldQueue
                 continue;
             }
 
-            [$apiUuid, $uexId] = $this->resolveUexApiId($uuid, $uuidMap, $idMap, $reverseOverrides);
-
-            if ($apiUuid === '' && $uexId === null) {
-                continue;
-            }
-
-            $enriched = $this->enrichItem($apiUuid, $uexId, $itemData, $mapper, $locationDataLookup, $versionPrefixMap);
+            $enriched = $this->enrichItem($uuid, $itemData, $mapper, $locationDataLookup);
 
             if ($enriched) {
                 $updatedCount++;
             }
-
-            usleep(self::THROTTLE_MICROSECONDS);
         }
 
         Log::info('UEX item prices enrichment chunk completed', [
@@ -117,45 +97,49 @@ class EnrichItemPrices implements ShouldQueue
     }
 
     /**
-     * @param  array<string, string>  $versionPrefixMap
+     * @param  Collection<string, int>  $locationDataLookup
      */
     private function enrichItem(
         string $uuid,
-        ?int $uexId,
         ItemData $itemData,
         TerminalLocationMapper $mapper,
         Collection $locationDataLookup,
-        array $versionPrefixMap,
     ): bool {
         $apiUrl = config('uexcorp.api_url');
 
-        $query = ($uuid !== '')
-            ? ['uuid' => $uuid]
-            : ['id_item' => $uexId];
+        $uexIds = collect($itemData->uex_prices)->pluck('uex_item_id')->filter()->unique()->values()->all();
+        $apiPrices = [];
 
-        $response = Http::timeout(30)->get("{$apiUrl}/items_prices", $query);
+        foreach ($uexIds as $uexId) {
+            $response = Http::timeout(30)->get("{$apiUrl}/items_prices", ['id_item' => $uexId]);
 
-        if (! $response->successful()) {
-            Log::warning('UEX per-item price API failed', [
-                'uuid' => $uuid,
-                'status' => $response->status(),
-            ]);
+            usleep(self::THROTTLE_MICROSECONDS);
 
+            if (! $response->successful()) {
+                Log::warning('UEX per-item price API failed', [
+                    'uuid' => $uuid,
+                    'uex_id' => $uexId,
+                    'status' => $response->status(),
+                ]);
+
+                return false;
+            }
+
+            foreach ($response->json('data') ?? [] as $row) {
+                $apiPrices[] = [...$row, 'id_item' => $uexId];
+            }
+        }
+
+        if ($apiPrices === []) {
             return false;
         }
 
-        $apiPrices = $response->json('data', []);
-
-        if (! is_array($apiPrices) || $apiPrices === []) {
-            return false;
-        }
-
-        $eligible = collect($apiPrices)->filter(fn (array $p): bool => ($p['game_version'] ?? null) === null || $this->matchesKnownVersion($p['game_version'], $versionPrefixMap));
+        $eligible = collect($apiPrices)->filter(fn (array $p): bool => $this->isRecentOrUnversioned($p['game_version'] ?? null));
 
         if ($eligible->isEmpty()) {
             Log::warning('UEX item prices enrichment rejected every row', [
                 'uuid' => $uuid,
-                'uex_id' => $uexId,
+                'uex_ids' => $uexIds,
             ]);
 
             return true;
@@ -166,12 +150,12 @@ class EnrichItemPrices implements ShouldQueue
             $mapper,
             $locationDataLookup,
             ['price_buy', 'price_sell'],
-            trailingFields: fn (array $p): array => ['uex_link' => $this->buildItemLink($p['item_name'] ?? null)],
-            gameVersion: fn (array $p): ?string => $this->resolveDbVersionCode($p['game_version'] ?? null, $versionPrefixMap) ?? reset($versionPrefixMap),
+            trailingFields: fn (array $p): array => ['uex_link' => self::buildItemLink($p['item_name'] ?? null), 'uex_item_id' => $p['id_item']],
             rowsCarryTerminalCode: true,
+            storedPrices: $itemData->uex_prices,
         );
 
-        if (count($enrichedPrices) >= count($itemData->uex_prices ?? [])) {
+        if ($this->coversStoredTerminals($apiPrices, $itemData->uex_prices)) {
             $itemData->update([
                 'uex_prices' => $enrichedPrices,
             ]);

@@ -433,7 +433,7 @@ it('treats purchase and rental enrichment responses independently', function (st
     expect($data->$column)->toBe($seed)->and($data->$other)->toBe($seed);
 })->with(['purchases', 'rentals'])->with(['unknown', 'empty', 'absent', 'error']);
 
-it('stamps missing vehicle versions and rejects unknown families without a previous version', function (): void {
+it('keeps missing vehicle versions empty and rejects outdated and unknown ones', function (): void {
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
     $vehicle = Vehicle::factory()->create();
     $seed = [['price_buy' => 999]];
@@ -442,7 +442,7 @@ it('stamps missing vehicle versions and rejects unknown families without a previ
         if (str_contains($request->url(), 'vehicles_purchases_prices?') || str_contains($request->url(), 'vehicles_rentals_prices?')) {
             $field = str_contains($request->url(), 'purchases') ? 'price_buy' : 'price_rent';
             $rows = [];
-            foreach ([[1, null], [2, 'missing'], [3, '4.7.9'], [4, '4.70.0'], [5, '4.6.9'], [6, 'unknown']] as [$terminal, $apiVersion]) {
+            foreach ([[1, null], [2, 'missing'], [3, '4.7.9'], [4, '5.0.0'], [5, '4.6.9'], [6, 'unknown']] as [$terminal, $apiVersion]) {
                 $row = ['id_terminal' => $terminal, 'terminal_name' => 'T', $field => 10, 'date_modified' => 10];
                 if ($apiVersion !== 'missing') {
                     $row['game_version'] = $apiVersion;
@@ -459,14 +459,11 @@ it('stamps missing vehicle versions and rejects unknown families without a previ
     $data->refresh();
     foreach (['uex_purchase_prices', 'uex_rental_prices'] as $column) {
         $prices = collect($data->$column)->keyBy('terminal_id');
-        expect($prices->keys()->sort()->values()->all())->toBe([1, 2, 3]);
-        foreach ($prices as $price) {
-            expect($price['game_version'])->toBe('4.7.1-LIVE');
-        }
+        expect($prices->sortKeys()->map(fn (array $price): ?string => $price['game_version'])->all())->toBe([1 => null, 2 => null, 3 => '4.7.9', 4 => '5.0.0']);
     }
 });
 
-it('selects vehicle price arrays by mapped terminal count independently', function (int $purchaseCount, int $rentalCount, array $expectedPurchase, array $expectedRental): void {
+it('keeps stored vehicle prices only when the response covers fewer terminals, per price type', function (int $purchaseCount, int $rentalCount, array $expectedPurchase, array $expectedRental): void {
     $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
     $vehicle = Vehicle::factory()->create();
     $purchase = array_map(fn (int $id) => ['terminal_id' => $id, 'price_buy' => 100], range(1, $purchaseCount));
@@ -483,7 +480,7 @@ it('selects vehicle price arrays by mapped terminal count independently', functi
             $field = str_contains($url, 'purchases') ? 'price_buy' : 'price_rent';
             $row = fn (int $id, string $version) => ['id_terminal' => $id, 'terminal_name' => 'T', $field => 200, 'game_version' => $version, 'date_modified' => 10];
 
-            return Http::response(['data' => [$row(10, '4.7.1'), $row(11, '4.7.1'), $row(11, '4.7.1'), $row(12, '4.8.0')]]);
+            return Http::response(['data' => [$row(10, '4.7.1'), $row(11, '4.7.1'), $row(11, '4.7.1'), $row(12, '4.5.0')]]);
         }
 
         return Http::response(['data' => []]);
@@ -493,9 +490,9 @@ it('selects vehicle price arrays by mapped terminal count independently', functi
     expect(collect($data->uex_purchase_prices)->pluck('terminal_id')->sort()->values()->all())->toBe($expectedPurchase)
         ->and(collect($data->uex_rental_prices)->pluck('terminal_id')->sort()->values()->all())->toBe($expectedRental);
 })->with([
-    'bulk purchase and enriched rental' => [3, 1, [1, 2, 3], [10, 11]],
-    'enriched purchase and bulk rental' => [1, 3, [10, 11], [1, 2, 3]],
-    'equal counts choose enrichment' => [2, 2, [10, 11], [10, 11]],
+    'bulk purchase and enriched rental' => [4, 1, [1, 2, 3, 4], [10, 11]],
+    'enriched purchase and bulk rental' => [1, 4, [10, 11], [1, 2, 3, 4]],
+    'outdated rows do not block enrichment' => [3, 3, [10, 11], [10, 11]],
 ]);
 
 it('skips fully rejected vehicle enrichment responses with a warning', function (): void {
@@ -512,7 +509,7 @@ it('skips fully rejected vehicle enrichment responses with a warning', function 
             $field = str_contains($url, 'purchases') ? 'price_buy' : 'price_rent';
 
             return Http::response(['data' => [
-                ['id_terminal' => 30, 'terminal_name' => 'T', $field => 30, 'game_version' => '4.70.0', 'date_modified' => 30],
+                ['id_terminal' => 30, 'terminal_name' => 'T', $field => 30, 'game_version' => '3.24.0', 'date_modified' => 30],
             ]]);
         }
 
@@ -529,4 +526,20 @@ it('skips fully rejected vehicle enrichment responses with a warning', function 
         'uuid' => $vehicle->uuid,
         'uex_id' => null,
     ]);
+});
+
+it('keeps the version of unchanged vehicle prices when enrichment returns none', function (): void {
+    $version = GameVersion::factory()->create(['code' => '4.7.1-LIVE']);
+    $vehicle = Vehicle::factory()->create();
+    $stored = fn (string $uexVersion): array => [['terminal_id' => 1, 'game_version' => $uexVersion, 'date_updated' => '2023-11-14T22:13:20+00:00']];
+    $data = VehicleData::factory()->create(['vehicle_id' => $vehicle->id, 'game_version_id' => $version->id, 'uex_purchase_prices' => $stored('4.7.0'), 'uex_rental_prices' => $stored('4.6.0')]);
+
+    Http::fake(fn ($request) => Http::response(['data' => str_contains($request->url(), '_prices?')
+        ? [['id_terminal' => 1, 'terminal_name' => 'T', 'price_buy' => 10, 'price_rent' => 10, 'game_version' => null, 'date_modified' => 1700000000]]
+        : []]));
+    (new EnrichVehiclePrices($version->id, [$vehicle->uuid]))->handle();
+
+    $data->refresh();
+    expect($data->uex_purchase_prices[0])->toMatchArray(['price_buy' => 10, 'game_version' => '4.7.0'])
+        ->and($data->uex_rental_prices[0])->toMatchArray(['price_rent' => 10, 'game_version' => '4.6.0']);
 });

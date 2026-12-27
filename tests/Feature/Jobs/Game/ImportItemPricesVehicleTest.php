@@ -113,7 +113,7 @@ it('imports vehicle purchase and rental prices', function (): void {
             'starmap_location_uuid' => $locationUuid,
             'starmap_location_data_id' => $starmapLocationData->id,
             'price_buy' => 5000000,
-            'game_version' => $version->code,
+            'game_version' => null,
             'date_updated' => '2023-11-14T22:13:20+00:00',
         ])
         ->and($vehicleData->uex_rental_prices)->toBeArray()
@@ -125,7 +125,7 @@ it('imports vehicle purchase and rental prices', function (): void {
             'starmap_location_uuid' => $locationUuid,
             'starmap_location_data_id' => $starmapLocationData->id,
             'price_rent' => 50000,
-            'game_version' => $version->code,
+            'game_version' => null,
             'date_updated' => '2023-11-14T22:15:00+00:00',
         ]);
 
@@ -596,7 +596,7 @@ describe('mapped row shape', function (): void {
                 'starmap_location_uuid' => $locationUuid,
                 'starmap_location_data_id' => $starmapLocationData->id,
                 'price_buy' => 4321,
-                'game_version' => $version->code,
+                'game_version' => null,
                 'date_updated' => '2023-11-14T22:13:20+00:00',
                 'uex_link' => 'https://uexcorp.space/vehicles/home/list/in_game_sell/?id_terminal=60',
             ])
@@ -609,7 +609,7 @@ describe('mapped row shape', function (): void {
                 'starmap_location_uuid' => $locationUuid,
                 'starmap_location_data_id' => $starmapLocationData->id,
                 'price_rent' => 432,
-                'game_version' => $version->code,
+                'game_version' => null,
                 'date_updated' => '2023-11-14T22:15:00+00:00',
                 'uex_link' => 'https://uexcorp.space/vehicles/home/list/in_game_rent/?id_terminal=60',
             ]);
@@ -713,9 +713,9 @@ it('filters vehicle versions before keeping the latest purchase and rental per t
         $prices = collect($data->$column)->keyBy('terminal_id');
         expect($prices->keys()->sort()->values()->all())->toBe([1, 2, 4])
             ->and($prices[1][$field])->toBe(20)
-            ->and($prices[1]['game_version'])->toBe('4.7.1-LIVE')
-            ->and($prices[2]['game_version'])->toBe('4.6.3-LIVE')
-            ->and($prices[4]['game_version'])->toBe('4.7.1-LIVE');
+            ->and($prices[1]['game_version'])->toBe('4.7.0')
+            ->and($prices[2]['game_version'])->toBe('4.6.0')
+            ->and($prices[4]['game_version'])->toBeNull();
     }
 });
 
@@ -732,7 +732,7 @@ it('clears rejected vehicle price types independently and preserves absent types
             return Http::response(['data' => [['id' => 10, 'uuid' => $vehicle->uuid], ['id' => 11, 'uuid' => $other->uuid]]]);
         }
         if (str_contains($url, 'vehicles_purchases_prices_all')) {
-            return Http::response(['data' => [['id_vehicle' => 10, 'game_version' => '4.70.0']]]);
+            return Http::response(['data' => [['id_vehicle' => 10, 'game_version' => '3.24.0']]]);
         }
 
         return Http::response(['data' => []]);

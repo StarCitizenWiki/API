@@ -17717,6 +17717,7 @@ components:
           type: string
           nullable: true
         game_version:
+          description: 'Game version UEX last reported this price for, e.g. 5.0.0. Null until UEX has reported one. Not a game version code of this API.'
           type: string
           nullable: true
         uex_link:

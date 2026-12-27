@@ -111,7 +111,7 @@
                                                 </td>
                                             @endif
                                             <td class="whitespace-nowrap text-xs text-subtle">
-                                                {{ data_get($price, 'game_version', '-') }}
+                                                {{ data_get($price, 'game_version') ?? '-' }}
                                             </td>
                                             <td class="whitespace-nowrap text-xs text-subtle">
                                                 @if ($dateUpdated = data_get($price, 'date_updated'))
