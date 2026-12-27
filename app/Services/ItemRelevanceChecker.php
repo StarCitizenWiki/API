@@ -60,7 +60,11 @@ final class ItemRelevanceChecker
     {
         $lowerClassName = strtolower($className);
 
-        if ($lowerClassName === 'powersuit') {
+        if (in_array($lowerClassName, self::EXCLUDED_VEHICLE_CLASSES, true)) {
+            return false;
+        }
+
+        if (preg_match('/_boarded_[0-9]+\z/', $lowerClassName) === 1) {
             return false;
         }
 
@@ -109,11 +113,20 @@ final class ItemRelevanceChecker
         '_placeholder',
     ];
 
+    private const array EXCLUDED_VEHICLE_CLASSES = [
+        'powersuit',
+        'aegs_idris_p_fw_25',
+        'aegs_idris_p_tsg',
+        'drak_caterpillar_boarded_shatteredblade',
+        'drak_caterpillar_boarded_story',
+    ];
+
     /**
      * Vehicle class_name suffixes (lowercase) that indicate non-player-facing variants.
      *
      * - _teach: NPC "Teach" mission variants
      * - _boarded: Boarding mission variants
+     * - _display: Display variants
      * - _tier_1/2/3: Mission progression variants (Apollo medivac/triage)
      * - _low_fuel_temporary: Temporary mission variants with reduced fuel
      * - _temp_*: Temporary dev variants
@@ -121,6 +134,7 @@ final class ItemRelevanceChecker
     private const array EXCLUDED_VEHICLE_SUFFIXES = [
         '_teach',
         '_boarded',
+        '_display',
         '_dunlevy',
         '_tier_1',
         '_tier_2',

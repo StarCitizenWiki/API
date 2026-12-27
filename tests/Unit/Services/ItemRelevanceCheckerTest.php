@@ -165,6 +165,26 @@ describe('isVehiclePlayerRelevant', function () {
         expect(ItemRelevanceChecker::isVehiclePlayerRelevant('aegs_avenger_teach'))->toBeFalse();
     });
 
+    it('excludes display variants regardless of case', function (string $className) {
+        expect(ItemRelevanceChecker::isVehiclePlayerRelevant($className))->toBeFalse();
+    })->with(['RSI_Skylark_Display', 'rsi_skylark_display']);
+
+    it('keeps vehicles without the display suffix', function (string $className) {
+        expect(ItemRelevanceChecker::isVehiclePlayerRelevant($className))->toBeTrue();
+    })->with(['RSI_Skylark', 'RSI_SkylarkDisplay', 'RSI_Skylark_Display_Utility']);
+
+    it('excludes numbered boarding variants and the two special Idris variants', function (string $className) {
+        expect(ItemRelevanceChecker::isVehiclePlayerRelevant($className))->toBeFalse();
+    })->with(['AEGS_Idris_P_FW_25', 'AEGS_Idris_P_TSG', 'AEGS_Reclaimer_Boarded_001', 'AEGS_Reclaimer_Boarded_002']);
+
+    it('excludes named Caterpillar boarding variants', function (string $className) {
+        expect(ItemRelevanceChecker::isVehiclePlayerRelevant($className))->toBeFalse();
+    })->with(['DRAK_Caterpillar_Boarded_ShatteredBlade', 'DRAK_Caterpillar_Boarded_Story']);
+
+    it('keeps the standard Idris-P and classes that do not match these variants', function (string $className) {
+        expect(ItemRelevanceChecker::isVehiclePlayerRelevant($className))->toBeTrue();
+    })->with(['AEGS_Idris_P', 'AEGS_AnotherShip_TSG', 'AEGS_Reclaimer_Boarded_001_Utility']);
+
     it('excludes _boarded suffix', function () {
         expect(ItemRelevanceChecker::isVehiclePlayerRelevant('aegs_avenger_boarded'))->toBeFalse();
     });

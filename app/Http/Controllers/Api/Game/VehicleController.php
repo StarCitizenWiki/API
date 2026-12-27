@@ -632,6 +632,10 @@ class VehicleController extends Controller
         return QueryBuilder::for(VehicleData::class, $request)
             ->forRequestedOrDefaultVersion($this->gameVersionCode())
             ->forVehicleType($request->route()->defaults['vehicle_type'] ?? 'vehicles')
+            ->when(
+                ! $request->filled('filter.include_irrelevant'),
+                fn ($q) => $q->where('game_vehicle_data.is_player_relevant', true),
+            )
             ->allowedFilters(...$this->allowedFilters());
     }
 
@@ -698,7 +702,7 @@ class VehicleController extends Controller
         return FilterCache::vehiclesKey(
             $this->gameVersionCode(),
             $request->route()->defaults['vehicle_type'] ?? 'vehicles',
-        );
+        ).':player-relevant';
     }
 
     private function buildBaseQuery(Request $request): QueryBuilder

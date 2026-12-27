@@ -21,6 +21,28 @@ beforeEach(function (): void {
 
 });
 
+describe('vehicle relevance facets', function (): void {
+    it('counts irrelevant vehicles only when requested', function (): void {
+        VehicleData::factory()
+            ->for(Vehicle::factory(), 'vehicle')
+            ->for($this->version, 'gameVersion')
+            ->for($this->manufacturer)
+            ->count(2)
+            ->sequence(['is_player_relevant' => true], ['is_player_relevant' => false])
+            ->create();
+
+        $params = ['version' => $this->version->code];
+
+        $this->getJson(route('vehicles.filters', $params))
+            ->assertOk()
+            ->assertJsonPath('filters.manufacturer.0.count', 1);
+
+        $this->getJson(route('vehicles.filters', $params + ['filter' => ['include_irrelevant' => 'true']]))
+            ->assertOk()
+            ->assertJsonPath('filters.manufacturer.0.count', 2);
+    });
+});
+
 describe('denormalized column facets', function (): void {
     it('returns shield_face_type facet from column', function (): void {
         VehicleData::factory()
