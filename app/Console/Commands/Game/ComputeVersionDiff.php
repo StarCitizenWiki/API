@@ -44,8 +44,6 @@ class ComputeVersionDiff extends Command
         $previousVersion = $this->resolvePreviousVersion($version);
 
         if ($previousVersion === null) {
-            $this->error(sprintf('No previous version found for "%s".', $version->code));
-
             return self::FAILURE;
         }
 
@@ -65,7 +63,7 @@ class ComputeVersionDiff extends Command
 
         $total = 0;
 
-        foreach ($types as $key => $config) {
+        foreach ($types as $config) {
             $count = $this->computeEntityDiff(
                 $config['data_model'],
                 $config['foreign_key'],
@@ -121,7 +119,10 @@ class ComputeVersionDiff extends Command
             return $version;
         }
 
-        $version = GameVersion::orderByRaw('released_at DESC NULLS FIRST')->first();
+        $version = GameVersion::query()
+            ->orderByRaw('released_at DESC NULLS FIRST')
+            ->orderByDesc('id')
+            ->first();
 
         if ($version === null) {
             $this->error('No game versions found.');
@@ -136,11 +137,17 @@ class ComputeVersionDiff extends Command
     {
         $fromCode = $this->option('from');
 
-        if ($fromCode !== null) {
-            return GameVersion::findByCode((string) $fromCode);
+        $previousVersion = $fromCode === null
+            ? $version->findPreviousVersion()
+            : GameVersion::findByCode((string) $fromCode);
+
+        if ($previousVersion === null) {
+            $this->error($fromCode === null
+                ? sprintf('No previous version found for "%s".', $version->code)
+                : sprintf('Unknown --from version "%s". Use a full version code or alias.', $fromCode));
         }
 
-        return $version->findPreviousVersion();
+        return $previousVersion;
     }
 
     /** @param array<int, class-string>|null $entityModels */

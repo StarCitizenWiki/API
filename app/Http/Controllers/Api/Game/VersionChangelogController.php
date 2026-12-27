@@ -48,7 +48,7 @@ class VersionChangelogController extends Controller
     public function show(string $version): VersionChangelogResource
     {
         $gameVersion = GameVersion::findByCode($version, fail: true);
-        $previousVersion = $gameVersion->findPreviousVersion();
+        $previousVersion = $gameVersion->findChangelogBase();
         abort_if($previousVersion === null, 404, 'No previous version found.');
 
         $changeCounts = VersionDiff::getChangeCounts($previousVersion->id, $gameVersion->id);
@@ -95,7 +95,7 @@ class VersionChangelogController extends Controller
     public function changes(string $version, Request $request): AnonymousResourceCollection
     {
         $gameVersion = GameVersion::findByCode($version, fail: true);
-        $previousVersion = $gameVersion->findPreviousVersion();
+        $previousVersion = $gameVersion->findChangelogBase();
         abort_if($previousVersion === null, 404, 'No previous version found.');
 
         FilterInput::validate($request, $this->filterInputRules());

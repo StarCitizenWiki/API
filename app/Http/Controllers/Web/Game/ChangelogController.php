@@ -29,7 +29,7 @@ class ChangelogController extends Controller
         }
 
         $gameVersion = GameVersion::findByCode($version, fail: true);
-        $previousVersion = $gameVersion->findPreviousVersion();
+        $previousVersion = $gameVersion->findChangelogBase();
         abort_if($previousVersion === null, 404, 'No previous version found.');
 
         $fromId = $previousVersion->id;

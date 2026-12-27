@@ -6,6 +6,36 @@ use App\Models\Game\GameVersion;
 use App\Models\Game\Item;
 use App\Models\Game\VersionDiff;
 
+describe('stored comparisons', function (): void {
+    it('uses the latest saved source for both endpoints when the automatic predecessor has no diff', function (): void {
+        $older = GameVersion::factory()->create(['code' => '4.10.2-LIVE.1', 'released_at' => '2026-10-09']);
+        $source = GameVersion::factory()->create(['code' => '4.10.3-LIVE.1', 'released_at' => '2026-11-12']);
+        GameVersion::factory()->create(['code' => '5.0.0-PTU.1', 'channel' => 'ptu', 'released_at' => '2026-12-20']);
+        $target = GameVersion::factory()->create(['code' => '5.0.0-LIVE.1', 'released_at' => '2026-12-23', 'is_default' => true]);
+        VersionDiff::factory()->create(['from_version_id' => $older->id, 'to_version_id' => $target->id, 'entity_id' => 17]);
+        VersionDiff::factory()->create(['from_version_id' => $source->id, 'to_version_id' => $target->id, 'entity_id' => 42]);
+        $url = '/api/game-versions/'.$target->code.'/changelog';
+
+        $this->getJson($url)
+            ->assertOk()
+            ->assertJsonPath('data.from_version.code', $source->code)
+            ->assertJsonPath('data.summary.item.added', 1);
+
+        $this->getJson($url.'/changes')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.entity_id', 42);
+    });
+
+    it('returns 404 without a saved comparison or an earlier release', function (): void {
+        $first = GameVersion::factory()->create(['code' => '5.0.0-LIVE.1', 'released_at' => '2026-12-23', 'is_default' => true]);
+
+        $this->getJson('/api/game-versions/'.$first->code.'/changelog')
+            ->assertNotFound()
+            ->assertJsonPath('message', 'No previous version found.');
+    });
+});
+
 describe('previous patch changelog', function (): void {
     beforeEach(function (): void {
         GameVersion::factory()->create(['code' => '4.9.0-LIVE.1', 'channel' => 'live', 'released_at' => '2026-07-01']);
@@ -21,6 +51,16 @@ describe('previous patch changelog', function (): void {
             ->assertOk()
             ->assertJsonPath('data.from_version.code', $this->previousPatch->code)
             ->assertJsonPath('data.to_version.code', $this->targetPatch->code)
+            ->assertJsonPath('data.summary.item.added', 3);
+    });
+
+    it('prefers the automatic predecessor when multiple sources have changes', function (): void {
+        $other = GameVersion::factory()->create(['code' => '4.9.1-LIVE.1', 'released_at' => '2026-10-25']);
+        VersionDiff::factory()->create(['from_version_id' => $other->id, 'to_version_id' => $this->targetPatch->id]);
+
+        $this->getJson('/api/game-versions/'.$this->targetPatch->code.'/changelog')
+            ->assertOk()
+            ->assertJsonPath('data.from_version.code', $this->previousPatch->code)
             ->assertJsonPath('data.summary.item.added', 3);
     });
 

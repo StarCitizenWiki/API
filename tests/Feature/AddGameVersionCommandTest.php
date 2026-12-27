@@ -154,6 +154,38 @@ it('fails when the alias target format is invalid', function (): void {
     expect(GameVersionAlias::query()->count())->toBe(0);
 });
 
+describe('automatic version diff', function (): void {
+    it('computes the first release of a new major without an explicit source', function (?string $previousDate, ?string $currentDate): void {
+        $previous = GameVersion::factory()->create(['code' => '4.10.3-LIVE.13165946', 'released_at' => $previousDate]);
+        $current = GameVersion::factory()->create(['code' => '5.0.0-LIVE.13486822', 'released_at' => $currentDate]);
+        $item = ItemData::factory()->create(['game_version_id' => $current->id]);
+
+        $this->artisan('game:compute-version-diff')
+            ->expectsOutput("Computing diff: {$previous->code} -> {$current->code}")
+            ->assertExitCode(Command::SUCCESS);
+
+        $change = VersionDiff::query()
+            ->forVersionPair($previous->id, $current->id)
+            ->where('entity_type', Item::class)
+            ->where('entity_id', $item->item_id)
+            ->value('change_type');
+
+        expect($change)->toBe('added');
+    })->with([
+        'distinct dates' => ['2026-11-12', '2026-12-23'],
+        'tied dates' => ['2026-12-23', '2026-12-23'],
+        'undated builds' => [null, null],
+    ]);
+
+    it('reports the missing predecessor for the first known release', function (): void {
+        $first = GameVersion::factory()->create(['code' => '5.0.0-LIVE.1', 'released_at' => '2026-12-23']);
+
+        $this->artisan('game:compute-version-diff')
+            ->expectsOutput(sprintf('No previous version found for "%s".', $first->code))
+            ->assertExitCode(Command::FAILURE);
+    });
+});
+
 describe('compute version diff', function (): void {
     beforeEach(function (): void {
         $this->fromVersion = GameVersion::factory()->create();
@@ -166,6 +198,12 @@ describe('compute version diff', function (): void {
             'version' => $this->toVersion->code,
             '--from' => $this->fromVersion->code,
         ];
+    });
+
+    it('distinguishes an unknown source code from a missing predecessor', function (): void {
+        $this->artisan('game:compute-version-diff', ['version' => $this->toVersion->code, '--from' => '4.10.3'])
+            ->expectsOutput('Unknown --from version "4.10.3". Use a full version code or alias.')
+            ->assertExitCode(Command::FAILURE);
     });
 
     it('rejects an invalid type without deleting existing diffs', function (): void {

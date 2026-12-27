@@ -35,6 +35,18 @@ describe('show', function (): void {
         $response->assertSeeText($version->code);
     });
 
+    it('renders the saved cross-major diff even after a closer build is imported', function (): void {
+        $previous = GameVersion::factory()->create(['code' => '4.10.3-LIVE.13165946', 'released_at' => '2026-11-12']);
+        $current = GameVersion::factory()->create(['code' => '5.0.0-LIVE.13486822', 'released_at' => '2026-12-23', 'is_default' => true]);
+        VersionDiff::factory()->create(['from_version_id' => $previous->id, 'to_version_id' => $current->id]);
+        GameVersion::factory()->create(['code' => '5.0.0-PTU.1', 'channel' => 'ptu', 'released_at' => '2026-12-20']);
+
+        $this->get(route('web.changelog.show', $current->code))
+            ->assertOk()
+            ->assertSeeText("Changelog: {$previous->code}")
+            ->assertSeeText('+1');
+    });
+
     it('renders the previous patch and its changes in a stable order', function (): void {
         GameVersion::factory()->create(['code' => '4.9.0-LIVE.1', 'channel' => 'live', 'released_at' => '2026-07-01']);
         $previous = GameVersion::factory()->create(['code' => '4.10.2-LIVE.1', 'channel' => 'live', 'released_at' => '2026-10-01']);

@@ -140,6 +140,19 @@ describe('previous version selection', function (): void {
         expect($current->findPreviousVersion()?->id)->toBe($previous->id)->not->toBe($olderMinor->id);
     });
 
+    it('selects the nearest lower family across gaps without picking a higher preview', function (string $target): void {
+        $previous = GameVersion::factory()->create(['code' => '4.10.3-LIVE.1', 'released_at' => '2026-11-12']);
+        GameVersion::factory()->create(['code' => '4.9.1-LIVE.1', 'released_at' => '2026-11-15']);
+        GameVersion::factory()->create(['code' => '5.1.0-PTU.1', 'released_at' => '2026-12-01']);
+        $current = GameVersion::factory()->create(['code' => $target, 'released_at' => '2026-12-23']);
+        GameVersion::factory()->create(['code' => '4.10.3-LIVE.2', 'released_at' => '2026-12-23']);
+
+        expect($current->findPreviousVersion()?->id)->toBe($previous->id);
+    })->with([
+        'new major' => '5.0.0-LIVE.1',
+        'skipped minor' => '4.12.0-LIVE.1',
+    ]);
+
     it('uses release time and id to exclude newer builds in the previous patch', function (): void {
         $previous = GameVersion::factory()->create(['code' => '4.10.2-LIVE.1', 'released_at' => '2026-11-01']);
         $current = GameVersion::factory()->create(['code' => '4.10.3-LIVE.1', 'released_at' => '2026-11-01']);

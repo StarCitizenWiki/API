@@ -150,9 +150,30 @@ class GameVersion extends Model
             ->first();
     }
 
+    public function findChangelogBase(): ?self
+    {
+        $sourceIds = VersionDiff::query()
+            ->select('from_version_id')
+            ->where('to_version_id', $this->id);
+
+        $sources = static::query()
+            ->whereIn('id', $sourceIds)
+            ->orderByRaw('released_at DESC NULLS FIRST')
+            ->orderByDesc('id')
+            ->get();
+
+        return match ($sources->count()) {
+            0 => $this->findPreviousVersion(),
+            1 => $sources->first(),
+            default => $sources->find($this->findPreviousVersion()) ?? $sources->first(),
+        };
+    }
+
     public function findPreviousVersion(): ?self
     {
-        return $this->findPreviousPatchVersion() ?? $this->findPreviousEarlierPatchVersion() ?? $this->findPreviousMinorVersion();
+        return $this->findPreviousPatchVersion()
+            ?? $this->findPreviousEarlierPatchVersion()
+            ?? $this->findPreviousMinorVersion();
     }
 
     public function findPreviousPatchVersion(): ?self
@@ -219,18 +240,12 @@ class GameVersion extends Model
             return null;
         }
 
-        $parts = explode('.', $family);
-        $previousMinor = ((int) $parts[1]) - 1;
-
-        if ($previousMinor < 0) {
-            return null;
-        }
-
-        $prefix = "{$parts[0]}.{$previousMinor}";
+        // PostgreSQL compares [major, minor] numerically, so 4.9 < 4.10 < 5.0 even across skipped releases.
+        $numericFamily = "regexp_match(code, '^([0-9]+)[.]([0-9]+)[.][0-9]+(?:-|$)')::numeric[]";
 
         return static::query()
-            ->where('code', 'LIKE', "{$prefix}.%")
-            ->where('code', '!=', $this->code)
+            ->whereRaw("{$numericFamily} < ARRAY[?::numeric, ?::numeric]", explode('.', $family))
+            ->orderByRaw("{$numericFamily} DESC")
             ->when(
                 $this->released_at !== null,
                 fn (Builder $query): Builder => $query->where(function (Builder $query): void {
