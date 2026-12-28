@@ -21,7 +21,11 @@ use OpenApi\Attributes as OA;
 - **Pagination:** List endpoints return paginated results using `page[number]` and `page[size]` (max 200). Responses include `links` and `meta` pagination metadata.
 - **Sorting:** Use `sort` with field names. Prefix with `-` for descending (e.g. `-name`).
 - **Filtering:** Use `filter[field]=value` syntax. See each endpoint\'s filter parameters and the corresponding `/filters` endpoints for valid values.
-- **Rate Limits:** Search endpoints are rate-limited to 60 requests/minute per IP. Image search endpoints are limited to 10 requests/minute.
+- **Rate Limits:** The search limit is 60 requests per minute per IP. It does not apply to ordinary list and detail requests. Image search endpoints are limited to 10 requests/minute.
+
+## API Usage
+
+See the [developer quickstart](https://api.star-citizen.wiki/developers#api-usage) for guidance on bulk syncs, local caching, and credit.
 
 ## OpenAPI Specification
 

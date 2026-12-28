@@ -248,16 +248,26 @@ echo $vehicle['data']['name'];</code></pre>
 
                     <div class="flex flex-col gap-4">
                         <div>
-                            <h3 class="text-sm font-semibold text-base-content">Usage</h3>
+                            <h3 id="api-usage" class="text-sm font-semibold text-base-content">Usage</h3>
                             <div class="mt-2 space-y-2 text-sm">
                                 <p class="text-base-content">
-                                    Please credit <a class="link link-primary" href="https://api.star-citizen.wiki">api.star-citizen.wiki</a> in public projects.
+                                    <strong>Credit.</strong> Credit the Star Citizen Wiki API in public projects.
+                                    In an app, a visible link to <a class="link link-primary" href="https://api.star-citizen.wiki">api.star-citizen.wiki</a> in Settings or About is enough.
+                                </p>
+                                <p class="text-base-content">
+                                    <strong>Local caching.</strong> The API caches responses for up to 24 hours.
+                                    You can keep a local copy for offline use.
+                                    The API does not set a retention limit for local copies.
+                                </p>
+                                <p class="text-base-content">
+                                    <strong>Bulk syncs.</strong> Bulk syncs are welcome.
+                                    The search limit of 60 requests per minute per IP does not apply to ordinary list and detail requests.
                                 </p>
                                 <p class="text-base-content">
                                     Commercial use is not permitted under the <a class="link link-primary" href="https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ">RSI Fandom FAQ</a>.
                                 </p>
                                 <p class="text-xs text-subtle">
-                                    Search is rate-limited to 60 requests/min/IP. API health: <a class="link link-primary" href="{{ url('/up') }}">{{ url('/up') }}</a>.
+                                    API health: <a class="link link-primary" href="{{ url('/up') }}">{{ url('/up') }}</a>.
                                 </p>
                             </div>
                         </div>
