@@ -57,6 +57,33 @@ Full reference for all environment variables. Configure these in your `.env` fil
 
 `TRUSTED_PROXIES` can override the bundled list with comma-separated peers. Use `*` only for local development. An empty value selects the bundled Cloudflare and Traefik ranges.
 
+## Cloudflare cache
+
+The app sends a `Cache-Control` header on every response, and Cloudflare is expected to respect it.
+
+| Response | Browser | Cloudflare |
+|----------|---------|------------|
+| Successful API response from a controller with `#[CacheTag]` | 1 hour | 1 day |
+| Successful web page from a controller with `#[CacheTag]`, for a visitor without a session or selected version | Revalidates | 1 day |
+| Redirect from a controller with `#[CacheRedirects]`, such as `/search/{query}` | As above | As above |
+| Successful `POST` response, such as image search results | `no-cache` | Not cached |
+| Everything else, including errors, other redirects and pages whose data failed to load | `no-store` | `no-store` |
+
+A controller can set its own `public` policy. Public responses never set cookies.
+
+### Cache rules
+
+1. All requests to the API domain:
+    - Cache eligibility: Eligible for cache
+    - Edge TTL: Use cache-control header if present, use default Cloudflare caching behavior if not
+    - Status code TTL: 400 and above, no-store. This covers errors from the proxy, which have no `Cache-Control`.
+    - Browser TTL: Respect origin
+2. After it, a rule that bypasses the cache for visitors with a session. Without it they get the shared guest page.
+    - Expression: `not starts_with(http.request.uri.path, "/api/") and (http.cookie contains "star-citizen-wiki-api-session=" or http.cookie contains "remember_web_")`. The cookie name follows `SESSION_COOKIE` or `APP_NAME`.
+    - Cache eligibility: Bypass cache
+
+After adding the rules, purge everything in the Cloudflare dashboard once.
+
 ## Analytics
 
 | Variable                    | Priority | Default   | Description                                    |

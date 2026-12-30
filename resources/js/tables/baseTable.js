@@ -637,7 +637,34 @@ function syncBrowserUrl(
 	} catch (e) {}
 }
 
+const RELATIVE_TIME_UNITS = [
+	["year", 31536000],
+	["month", 2592000],
+	["week", 604800],
+	["day", 86400],
+	["hour", 3600],
+	["minute", 60],
+	["second", 1],
+];
+
+const RELATIVE_TIME_FORMAT = new Intl.RelativeTimeFormat("en");
+
+function formatTimeAgo(value) {
+	const seconds = Math.round((Date.parse(value) - Date.now()) / 1000);
+	if (Number.isNaN(seconds)) {
+		return "";
+	}
+
+	const [unit, size] =
+		RELATIVE_TIME_UNITS.find(([, unitSize]) => Math.abs(seconds) >= unitSize) ??
+		RELATIVE_TIME_UNITS.at(-1);
+
+	return RELATIVE_TIME_FORMAT.format(Math.trunc(seconds / size), unit);
+}
+
 const COLUMN_FORMATTERS = {
+	// Cached responses contain the relative time of the moment they were stored.
+	timeAgo: (cell) => formatTimeAgo(cell.getData().created_at),
 	yesNo: (cell, params) => {
 		const trueLabel = params?.trueLabel ?? "Yes";
 		const falseLabel = params?.falseLabel ?? "No";

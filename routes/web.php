@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\Game\ItemController;
 use App\Http\Controllers\Web\Game\MissionController;
 use App\Http\Controllers\Web\Game\StarmapLocationController;
 use App\Http\Controllers\Web\Game\VehicleController;
+use App\Http\Controllers\Web\PageController;
 use App\Http\Controllers\Web\Rsi\CommLinkController;
 use App\Http\Controllers\Web\StarCitizen\GalactapediaController;
 use App\Http\Controllers\Web\StarCitizen\ShipMatrixVehicleController;
@@ -25,11 +26,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', static function () {
-    return view('welcome');
-})->name('home');
+Route::get('/', [PageController::class, 'home'])->name('home');
 
-Route::view('/developers', 'developers.index')->name('developers.index');
+Route::get('/developers', [PageController::class, 'developers'])->name('developers.index');
 
 Route::get('/.well-known/api-catalog', ApiCatalogController::class)->name('api.catalog');
 

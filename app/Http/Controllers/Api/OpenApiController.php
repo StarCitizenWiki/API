@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Attributes\CacheTag;
 use Illuminate\Support\Facades\File;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\Response;
 
+#[CacheTag('openapi')]
 class OpenApiController
 {
     #[OA\Get(

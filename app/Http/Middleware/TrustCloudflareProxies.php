@@ -38,8 +38,10 @@ class TrustCloudflareProxies extends TrustProxies
         '172.16.0.0/12',
     ];
 
+    /**
+     * X-Forwarded-Port is not trusted, because it would change the links in a page that is cached for everyone.
+     */
     protected $headers = Request::HEADER_X_FORWARDED_FOR |
-        Request::HEADER_X_FORWARDED_PORT |
         Request::HEADER_X_FORWARDED_PROTO;
 
     protected function proxies(): array|string|null

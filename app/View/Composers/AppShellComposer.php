@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\View\Composers;
 
+use App\Http\Middleware\AddCloudflareCacheTags;
 use App\Models\Game\GameVersion;
 use Exception;
 use Illuminate\Database\Eloquent\Collection;
@@ -40,6 +41,8 @@ class AppShellComposer
                 'changelogVersionCode' => $changelogVersionCode,
             ]);
         } catch (Exception $e) {
+            request()->attributes->set(AddCloudflareCacheTags::INCOMPLETE_PAGE, true);
+
             $view->with([
                 'gameVersions' => collect(),
                 'selectedGameVersion' => null,

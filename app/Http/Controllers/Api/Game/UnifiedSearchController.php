@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Game;
 
+use App\Attributes\CacheRedirects;
+use App\Attributes\CacheTag;
 use App\Exceptions\NotFoundInVersionException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Game\Concerns\ResolvesGameVersion;
@@ -26,6 +28,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use OpenApi\Attributes as OA;
 
+#[CacheTag('vehicles', 'items', 'missions', 'starmap', 'blueprints', 'commodities')]
+#[CacheRedirects]
 class UnifiedSearchController extends Controller
 {
     use ResolvesGameVersion;

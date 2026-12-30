@@ -255,7 +255,7 @@ echo $vehicle['data']['name'];</code></pre>
                                     In an app, a visible link to <a class="link link-primary" href="https://api.star-citizen.wiki">api.star-citizen.wiki</a> in Settings or About is enough.
                                 </p>
                                 <p class="text-base-content">
-                                    <strong>Local caching.</strong> The API caches responses for up to 24 hours.
+                                    <strong>Local caching.</strong> The API caches responses. The <code>Cache-Control</code> header says how long you can reuse them.
                                     You can keep a local copy for offline use.
                                     The API does not set a retention limit for local copies.
                                 </p>
