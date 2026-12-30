@@ -700,7 +700,7 @@ class VehicleController extends Controller
     protected function facetCacheKey(Request $request): string
     {
         return FilterCache::vehiclesKey(
-            $this->gameVersionCode(),
+            $this->gameVersionCode() ?? $this->gameVersion()->code,
             $request->route()->defaults['vehicle_type'] ?? 'vehicles',
         ).':player-relevant';
     }

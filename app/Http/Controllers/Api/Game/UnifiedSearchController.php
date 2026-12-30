@@ -15,6 +15,7 @@ use App\Models\Game\Item;
 use App\Models\Game\Mission\Mission;
 use App\Models\Game\StarmapLocation;
 use App\Models\Game\Vehicle;
+use App\Support\Filters\FilterCache;
 use App\Support\Filters\ItemFilterLabel;
 use App\Support\Formatting\FormatMissionText;
 use App\Support\QueryLike;
@@ -120,7 +121,7 @@ class UnifiedSearchController extends Controller
         $versionId = $this->gameVersion()->id;
 
         $rows = Cache::remember(
-            'unified_search:v1:'.$versionId.':'.$query
+            'unified_search:v1:'.FilterCache::generation(FilterCache::NAMESPACE_SEARCH).':'.$versionId.':'.$query
                 |> trim(...)
                 |> mb_strtolower(...)
                 |> sha1(...),

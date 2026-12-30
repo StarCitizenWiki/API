@@ -16,6 +16,9 @@ fi
 
 case "$role" in
   app)
+    # In the background, so that Apache does not wait for Cloudflare.
+    (php artisan cloudflare:purge --build="$(cat bootstrap/build-id 2>/dev/null)" || echo "Continuing without a Cloudflare purge.") &
+
     exec apache2-foreground
     ;;
 

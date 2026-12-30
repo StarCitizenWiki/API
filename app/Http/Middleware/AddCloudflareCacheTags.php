@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use App\Attributes\CacheRedirects;
 use App\Attributes\CacheTag;
 use App\Models\Game\GameVersion;
+use App\Services\Cloudflare\CloudflareCache;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Reflector;
@@ -22,6 +23,14 @@ readonly class AddCloudflareCacheTags
 
     private const int EDGE_SECONDS = 86400;
 
+    /**
+     * Applies when the app purges changed data. It only limits how long a missed purge lasts.
+     */
+    private const int EDGE_SECONDS_WITH_PURGE = 2592000;
+
+    /**
+     * A purge clears Cloudflare but not browsers, so the browser lifetimes stay short.
+     */
     private const int API_BROWSER_SECONDS = 3600;
 
     /**
@@ -90,7 +99,7 @@ readonly class AddCloudflareCacheTags
             $response->headers->set('Cache-Control', sprintf(
                 'public, max-age=%d, s-maxage=%d',
                 $scope === 'api' ? self::API_BROWSER_SECONDS : self::WEB_BROWSER_SECONDS,
-                self::EDGE_SECONDS,
+                CloudflareCache::canPurge() ? self::EDGE_SECONDS_WITH_PURGE : self::EDGE_SECONDS,
             ));
         }
 

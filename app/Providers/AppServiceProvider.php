@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Jobs\Cloudflare\PurgeCloudflareCache;
 use App\Jobs\Game\ImportItemData;
 use App\Jobs\Rsi\CommLink\Download\DownloadCommLink;
 use App\Jobs\StarCitizen\Galactapedia\ImportArticleProperty;
 use App\Jobs\StarCitizen\Galactapedia\TranslateArticle;
 use App\Models\User;
+use App\Services\Cloudflare\CloudflareCache;
 use App\Services\Translation\TranslationService;
 use App\View\Composers\AppShellComposer;
 use DeepL\Translator;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
@@ -42,6 +46,10 @@ class AppServiceProvider extends ServiceProvider
         $this->loadMigrationsFrom($paths);
 
         View::composer('layouts.app', AppShellComposer::class);
+
+        if (CloudflareCache::canPurge()) {
+            $this->purgeCloudflareWhenDataChanges();
+        }
 
         Gate::define('access-admin', static function (User $user): bool {
             return $user->is_admin === true;
@@ -106,6 +114,20 @@ class AppServiceProvider extends ServiceProvider
 
             if (in_array($event->job->resolveName(), $sampledAtTenPercent, true)) {
                 Nightwatch::sample(rate: 0.25);
+            }
+        });
+    }
+
+    /**
+     * Listens to queries instead of model events, because the imports write with bulk upserts.
+     */
+    private function purgeCloudflareWhenDataChanges(): void
+    {
+        DB::listen(static function (QueryExecuted $query): void {
+            $tags = CloudflareCache::tagsChangedBy($query->sql);
+
+            if ($tags !== []) {
+                $query->connection->afterCommit(static fn () => PurgeCloudflareCache::dispatch($tags));
             }
         });
     }

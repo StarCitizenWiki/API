@@ -63,13 +63,24 @@ The app sends a `Cache-Control` header on every response, and Cloudflare is expe
 
 | Response | Browser | Cloudflare |
 |----------|---------|------------|
-| Successful API response from a controller with `#[CacheTag]` | 1 hour | 1 day |
-| Successful web page from a controller with `#[CacheTag]`, for a visitor without a session or selected version | Revalidates | 1 day |
+| Successful API response from a controller with `#[CacheTag]` | 1 hour | 1 day, or 30 days with purging |
+| Successful web page from a controller with `#[CacheTag]`, for a visitor without a session or selected version | Revalidates | 1 day, or 30 days with purging |
 | Redirect from a controller with `#[CacheRedirects]`, such as `/search/{query}` | As above | As above |
 | Successful `POST` response, such as image search results | `no-cache` | Not cached |
 | Everything else, including errors, other redirects and pages whose data failed to load | `no-store` | `no-store` |
 
 A controller can set its own `public` policy. Public responses never set cookies.
+
+### Purging
+
+| Variable               | Priority | Default   | Description                                        |
+|------------------------|----------|-----------|----------------------------------------------------|
+| `CLOUDFLARE_ZONE_ID`   | ⚪        | *(empty)* | Zone of the API domain                             |
+| `CLOUDFLARE_API_TOKEN` | ⚪        | *(empty)* | API token with the Cache Purge permission for the zone |
+
+With both set, a write to a table queues a purge of the tags that show its data, five minutes later. The tables and tags are listed in `CloudflareCache`. A new table or `#[CacheTag]` needs an entry there. The app container also purges everything the first time it starts a new image build, and queues a retry if that fails.
+
+Run `php artisan cloudflare:purge` to purge everything, or `php artisan cloudflare:purge vehicles` for one tag.
 
 ### Cache rules
 
@@ -82,7 +93,7 @@ A controller can set its own `public` policy. Public responses never set cookies
     - Expression: `not starts_with(http.request.uri.path, "/api/") and (http.cookie contains "star-citizen-wiki-api-session=" or http.cookie contains "remember_web_")`. The cookie name follows `SESSION_COOKIE` or `APP_NAME`.
     - Cache eligibility: Bypass cache
 
-After adding the rules, purge everything in the Cloudflare dashboard once.
+After adding the rules, purge everything in the Cloudflare dashboard once. Copies stored before have no cache tag, so the app cannot purge them.
 
 ## Analytics
 

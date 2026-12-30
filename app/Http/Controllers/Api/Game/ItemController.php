@@ -370,12 +370,12 @@ class ItemController extends Controller
 
         $key = sprintf(
             'items:count:%s:%s:%s',
-            strtolower((string) ($this->gameVersionCode() ?: 'default')),
+            strtolower($this->gameVersionCode() ?? $this->gameVersion()->code),
             $request->route()->defaults['category'] ?? 'items',
             md5(json_encode($filters, JSON_THROW_ON_ERROR)),
         );
 
-        return (int) FilterCache::rememberForever(
+        return (int) FilterCache::remember(
             FilterCache::NAMESPACE_ITEMS,
             $key,
             static fn () => $query->toBase()->getCountForPagination(),
@@ -1344,7 +1344,7 @@ class ItemController extends Controller
 
     protected function facetCacheKey(Request $request): string
     {
-        return FilterCache::itemsKey($this->gameVersionCode(), $this->resolveCategory($request));
+        return FilterCache::itemsKey($this->gameVersionCode() ?? $this->gameVersion()->code, $this->resolveCategory($request));
     }
 
     /**

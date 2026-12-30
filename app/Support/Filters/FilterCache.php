@@ -29,7 +29,25 @@ final class FilterCache
 
     public const string NAMESPACE_MISSIONS = 'missions';
 
-    public static function rememberForever(string $namespace, string $key, Closure $resolver): mixed
+    public const string NAMESPACE_SEARCH = 'search';
+
+    private const array NAMESPACES_BY_TAG = [
+        'items' => [self::NAMESPACE_ITEMS, self::NAMESPACE_SEARCH],
+        'vehicles' => [self::NAMESPACE_VEHICLES, self::NAMESPACE_SHIPMATRIX, self::NAMESPACE_SEARCH],
+        'starmap' => [self::NAMESPACE_STARMAP_LOCATIONS, self::NAMESPACE_STARSYSTEMS, self::NAMESPACE_SEARCH],
+        'commodities' => [self::NAMESPACE_COMMODITIES, self::NAMESPACE_SEARCH],
+        'blueprints' => [self::NAMESPACE_BLUEPRINTS, self::NAMESPACE_SEARCH],
+        'missions' => [self::NAMESPACE_MISSIONS, self::NAMESPACE_SEARCH],
+        'comm-links' => [self::NAMESPACE_COMM_LINKS],
+        'galactapedia' => [self::NAMESPACE_GALACTAPEDIA],
+    ];
+
+    /**
+     * Limits how long a value computed during an import lasts when no purge clears it.
+     */
+    private const int TTL_SECONDS = 3600;
+
+    public static function remember(string $namespace, string $key, Closure $resolver): mixed
     {
         self::trackKey($namespace, $key);
 
@@ -45,7 +63,7 @@ final class FilterCache
         }
 
         $value = $resolver();
-        Cache::forever($key, ['generation' => $generation, 'value' => $value]);
+        Cache::put($key, ['generation' => $generation, 'value' => $value], self::TTL_SECONDS);
 
         return $value;
     }
@@ -100,6 +118,18 @@ final class FilterCache
         Cache::forget($indexKey);
     }
 
+    /**
+     * @param  list<string>  $tags  Cache tags without their scope, `*` for all
+     */
+    public static function bustTags(array $tags): void
+    {
+        $affected = in_array('*', $tags, true)
+            ? self::NAMESPACES_BY_TAG
+            : array_intersect_key(self::NAMESPACES_BY_TAG, array_flip($tags));
+
+        array_map(self::bust(...), array_unique(array_merge(...array_values($affected))));
+    }
+
     public static function itemsKey(?string $versionCode, string $category): string
     {
         return sprintf('filters:items:%s:%s', self::normalizeVersion($versionCode), $category);
@@ -150,7 +180,7 @@ final class FilterCache
         return sprintf('filters:missions:%s', self::normalizeVersion($versionCode));
     }
 
-    private static function generation(string $namespace): string
+    public static function generation(string $namespace): string
     {
         $key = self::generationKey($namespace);
         $generation = Cache::get($key);

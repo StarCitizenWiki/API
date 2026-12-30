@@ -10,15 +10,15 @@ it('does not reuse a fill that finishes after a bust', function (): void {
     $namespace = FilterCache::NAMESPACE_COMMODITIES;
     $key = FilterCache::commoditiesKey('race');
 
-    $inFlight = FilterCache::rememberForever($namespace, $key, function () use ($namespace): array {
+    $inFlight = FilterCache::remember($namespace, $key, function () use ($namespace): array {
         FilterCache::bust($namespace);
 
         return ['stale'];
     });
 
     expect($inFlight)->toBe(['stale'])
-        ->and(FilterCache::rememberForever($namespace, $key, fn () => ['fresh']))->toBe(['fresh'])
-        ->and(FilterCache::rememberForever($namespace, $key, fn () => ['unexpected']))->toBe(['fresh']);
+        ->and(FilterCache::remember($namespace, $key, fn () => ['fresh']))->toBe(['fresh'])
+        ->and(FilterCache::remember($namespace, $key, fn () => ['unexpected']))->toBe(['fresh']);
 });
 
 it('rejects an old fill even when it overwrites a fresh fill', function (): void {
@@ -26,14 +26,14 @@ it('rejects an old fill even when it overwrites a fresh fill', function (): void
     $namespace = FilterCache::NAMESPACE_COMMODITIES;
     $key = FilterCache::commoditiesKey('race');
 
-    FilterCache::rememberForever($namespace, $key, function () use ($namespace, $key): array {
+    FilterCache::remember($namespace, $key, function () use ($namespace, $key): array {
         FilterCache::bust($namespace);
-        expect(FilterCache::rememberForever($namespace, $key, fn () => ['fresh']))->toBe(['fresh']);
+        expect(FilterCache::remember($namespace, $key, fn () => ['fresh']))->toBe(['fresh']);
 
         return ['stale'];
     });
 
-    expect(FilterCache::rememberForever($namespace, $key, fn () => ['fresh again']))->toBe(['fresh again']);
+    expect(FilterCache::remember($namespace, $key, fn () => ['fresh again']))->toBe(['fresh again']);
 });
 
 it('does not reuse a fill after its generation is evicted', function (): void {
@@ -41,10 +41,10 @@ it('does not reuse a fill after its generation is evicted', function (): void {
     $namespace = FilterCache::NAMESPACE_COMMODITIES;
     $key = FilterCache::commoditiesKey('race');
 
-    FilterCache::rememberForever($namespace, $key, fn () => ['old']);
+    FilterCache::remember($namespace, $key, fn () => ['old']);
     Cache::forget('filters:generation:commodities');
 
-    expect(FilterCache::rememberForever($namespace, $key, fn () => ['fresh']))->toBe(['fresh']);
+    expect(FilterCache::remember($namespace, $key, fn () => ['fresh']))->toBe(['fresh']);
 });
 
 it('returns false when filters are empty', function (): void {

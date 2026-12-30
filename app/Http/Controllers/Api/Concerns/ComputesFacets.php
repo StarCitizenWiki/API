@@ -95,7 +95,7 @@ trait ComputesFacets
         if (FilterCache::hasEffectiveFilters($request->input('filter', []), $this->ignoredFacetFilters())) {
             $filters = $resolver();
         } else {
-            $filters = FilterCache::rememberForever(
+            $filters = FilterCache::remember(
                 $this->facetCacheNamespace(),
                 $this->facetCacheKey($request),
                 $resolver,

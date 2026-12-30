@@ -100,5 +100,7 @@ COPY --chown=www-data:www-data --chmod=770 ./docker/start.sh /usr/local/bin/star
 
 RUN php artisan storage:link
 
+RUN date -u +%Y%m%dT%H%M%S%N > bootstrap/build-id
+
 USER www-data
 CMD ["/usr/local/bin/start"]
