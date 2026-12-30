@@ -200,3 +200,14 @@ describe('responses that are never stored', function (): void {
             ->assertCookie(config('session.cookie'));
     });
 });
+
+it('accepts the forms of a shared guest page from a browser without Sec-Fetch-Site', function (string $url, int $status): void {
+    // Laravel does not check CSRF tokens in the testing environment.
+    $this->app->detectEnvironment(static fn (): string => 'local');
+
+    expect($this->post($url)->status())->toBe($status);
+})->with([
+    'version selector' => ['/game-version', 302],
+    'reverse image search' => ['/comm-links/images/reverse-search', 302],
+    'other forms' => ['/logout', 419],
+]);

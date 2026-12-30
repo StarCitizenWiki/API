@@ -35,18 +35,21 @@ it('rejects unknown game versions', function () {
     $response->assertSessionHasErrors('version');
 });
 
-it('prevents external redirects', function () {
+it('prevents external redirects', function (string $redirect) {
     $version = GameVersion::factory()->create([
         'code' => '3.24.2',
     ]);
 
     $response = $this->post(route('game-version.select'), [
         'version' => $version->code,
-        'redirect' => 'https://example.com/phish',
+        'redirect' => $redirect,
     ]);
 
     $response->assertRedirect(url()->query(url('/'), ['version' => $version->code]));
-});
+})->with([
+    'other host' => 'https://example.com/phish',
+    'other host before a backslash' => 'https://example.com\\@localhost/phish',
+]);
 
 it('stores hidden selected versions in session and redirects with query string', function () {
     $version = GameVersion::factory()->create([

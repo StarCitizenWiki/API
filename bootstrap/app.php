@@ -39,6 +39,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->append(EnforceCachePolicy::class);
 
+        // Shared guest pages have no session cookie, so the CSRF token in their forms cannot match.
+        // Browsers that send Sec-Fetch-Site do not need it, but Safari before 16.4 does not send it.
+        $middleware->validateCsrfTokens(except: [
+            'game-version',
+            'comm-links/images/reverse-search',
+        ]);
+
         $middleware->web(append: [
             PersistSelectedGameVersion::class,
             AddCloudflareCacheTags::class,
