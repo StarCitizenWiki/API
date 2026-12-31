@@ -6,6 +6,7 @@ namespace App\Support\Filters;
 
 use Closure;
 use Illuminate\Support\Facades\Cache;
+use RuntimeException;
 
 final class FilterCache
 {
@@ -29,15 +30,28 @@ final class FilterCache
 
     public const string NAMESPACE_MISSIONS = 'missions';
 
-    public static function rememberForever(string $namespace, string $key, Closure $resolver): mixed
+    public static function rememberForever(string $namespace, string $key, Closure $resolver, ?int $versionId = null): mixed
     {
         self::trackKey($namespace, $key);
 
+        return self::rememberValue($namespace, $key, $resolver, $versionId, null);
+    }
+
+    public static function remember(string $namespace, string $key, int $ttl, Closure $resolver, ?int $versionId = null): mixed
+    {
+        return self::rememberValue($namespace, $key, $resolver, $versionId, $ttl);
+    }
+
+    private static function rememberValue(string $namespace, string $key, Closure $resolver, ?int $versionId, ?int $ttl): mixed
+    {
         if (! app()->environment('production')) {
             return $resolver();
         }
 
         $generation = self::generation($namespace);
+        if ($versionId !== null) {
+            $generation .= ':'.self::generation($namespace, $versionId);
+        }
         $cached = Cache::get($key);
 
         if (is_array($cached) && ($cached['generation'] ?? null) === $generation && array_key_exists('value', $cached) && $cached['value'] !== null) {
@@ -45,7 +59,7 @@ final class FilterCache
         }
 
         $value = $resolver();
-        Cache::forever($key, ['generation' => $generation, 'value' => $value]);
+        Cache::put($key, ['generation' => $generation, 'value' => $value], $ttl);
 
         return $value;
     }
@@ -80,9 +94,17 @@ final class FilterCache
         return false;
     }
 
+    public static function advanceGeneration(string $namespace, ?int $versionId = null): void
+    {
+        $key = self::generationKey($namespace, $versionId);
+        if (! Cache::forever($key, bin2hex(random_bytes(16)))) {
+            throw new RuntimeException("Failed to advance filter cache generation [{$key}].");
+        }
+    }
+
     public static function bust(string $namespace): void
     {
-        Cache::forever(self::generationKey($namespace), bin2hex(random_bytes(16)));
+        self::advanceGeneration($namespace);
 
         $indexKey = self::indexKey($namespace);
         $keys = Cache::get($indexKey, []);
@@ -100,14 +122,14 @@ final class FilterCache
         Cache::forget($indexKey);
     }
 
-    public static function itemsKey(?string $versionCode, string $category): string
+    public static function itemsKey(int $versionId, string $category): string
     {
-        return sprintf('filters:items:%s:%s', self::normalizeVersion($versionCode), $category);
+        return sprintf('filters:items:%d:%s', $versionId, $category);
     }
 
-    public static function vehiclesKey(?string $versionCode, string $vehicleType): string
+    public static function vehiclesKey(int $versionId, string $vehicleType): string
     {
-        return sprintf('filters:vehicles:%s:%s', self::normalizeVersion($versionCode), $vehicleType);
+        return sprintf('filters:vehicles:%d:%s', $versionId, $vehicleType);
     }
 
     public static function starmapLocationsKey(?string $versionCode): string
@@ -150,9 +172,9 @@ final class FilterCache
         return sprintf('filters:missions:%s', self::normalizeVersion($versionCode));
     }
 
-    private static function generation(string $namespace): string
+    private static function generation(string $namespace, ?int $versionId = null): string
     {
-        $key = self::generationKey($namespace);
+        $key = self::generationKey($namespace, $versionId);
         $generation = Cache::get($key);
 
         if (! is_string($generation)) {
@@ -164,9 +186,11 @@ final class FilterCache
         return $generation;
     }
 
-    private static function generationKey(string $namespace): string
+    private static function generationKey(string $namespace, ?int $versionId): string
     {
-        return sprintf('filters:generation:%s', $namespace);
+        $key = 'filters:generation:'.$namespace;
+
+        return $versionId === null ? $key : $key.':'.$versionId;
     }
 
     private static function normalizeVersion(?string $versionCode): string

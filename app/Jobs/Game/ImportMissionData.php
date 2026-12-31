@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Jobs\Game;
 
 use App\Jobs\Game\Concerns\ImportsScUnpackedPayload;
-use App\Models\Game\Blueprint;
 use App\Models\Game\BlueprintData;
 use App\Models\Game\Commodity\Commodity;
 use App\Models\Game\Faction;
@@ -38,38 +37,17 @@ class ImportMissionData implements ShouldQueue
     use Queueable;
     use SerializesModels;
 
-    /** @var array<string, int>|null */
-    private static ?array $factionLookup = null;
-
     /** @var array<string, StarmapLocationData|null> */
     private array $locations = [];
 
     /** @var array<string, int|null> */
     private array $itemDataIds = [];
 
-    /** @var array<string, int>|null */
-    private static ?array $blueprintLookup = null;
-
-    /** @var array<int, int>|null */
-    private ?array $blueprintDataLookup = null;
-
-    /** @var array<string, int>|null */
-    private static ?array $commodityLookup = null;
-
     public function __construct(
         private readonly int $gameVersionId,
         private readonly string $path,
         private readonly string $diskName = 'scunpacked',
     ) {}
-
-    private function factionLookup(): array
-    {
-        if (self::$factionLookup === null) {
-            self::$factionLookup = Faction::query()->pluck('id', 'uuid')->all();
-        }
-
-        return self::$factionLookup;
-    }
 
     private function loadVersionedLocations(array $uuids): void
     {
@@ -106,45 +84,13 @@ class ImportMissionData implements ShouldQueue
             ->value('game_item_data.id');
     }
 
-    private function blueprintLookup(): array
-    {
-        if (self::$blueprintLookup === null) {
-            self::$blueprintLookup = Blueprint::query()->pluck('id', 'uuid')->all();
-        }
-
-        return self::$blueprintLookup;
-    }
-
-    private function blueprintDataLookup(): array
-    {
-        if ($this->blueprintDataLookup === null) {
-            $this->blueprintDataLookup = BlueprintData::query()
-                ->where('game_version_id', $this->gameVersionId)
-                ->pluck('id', 'blueprint_id')
-                ->all();
-        }
-
-        return $this->blueprintDataLookup;
-    }
-
-    private function commodityLookup(): array
-    {
-        if (self::$commodityLookup === null) {
-            self::$commodityLookup = Commodity::query()
-                ->pluck('id', 'uuid')
-                ->mapWithKeys(fn ($id, $uuid) => [(string) $uuid => (int) $id])
-                ->all();
-        }
-
-        return self::$commodityLookup;
-    }
-
     public function handle(): void
     {
         if ($this->batch()?->cancelled()) {
             return;
         }
 
+        $this->locations = $this->itemDataIds = [];
         $payload = $this->readPayload();
 
         $uuid = $this->trimOrNull(Arr::get($payload, 'UUID'));
@@ -181,14 +127,9 @@ class ImportMissionData implements ShouldQueue
 
     private function resolveFactionId(array $payload): ?int
     {
-        $factionUuid = Arr::get($payload, 'Faction.UUID');
-        $factionUuid = is_string($factionUuid) && trim($factionUuid) !== '' ? trim($factionUuid) : null;
+        $uuid = $this->referenceUuid(Arr::get($payload, 'Faction.UUID'));
 
-        if ($factionUuid === null) {
-            return null;
-        }
-
-        return $this->factionLookup()[$factionUuid] ?? null;
+        return $uuid === null ? null : Faction::query()->where('uuid', $uuid)->value('id');
     }
 
     private function mapMissionData(array $payload, array $starSystems): array
@@ -332,15 +273,16 @@ class ImportMissionData implements ShouldQueue
                         continue;
                     }
 
-                    $sourceUuid = $location['UUID'];
-                    $systemUuids[$sourceUuid] = true;
-                    $pivotUuid = trim($sourceUuid);
-                    if ($pivotUuid !== '') {
-                        if ($availability) {
-                            $purposeMap[$pivotUuid] ??= $purpose;
-                        } else {
-                            $purposeMap[$pivotUuid] = $purpose;
-                        }
+                    $uuid = $this->referenceUuid($location['UUID']);
+                    if ($uuid === null) {
+                        continue;
+                    }
+
+                    $systemUuids[$uuid] = true;
+                    if ($availability) {
+                        $purposeMap[$uuid] ??= $purpose;
+                    } else {
+                        $purposeMap[$uuid] = $purpose;
                     }
                 }
             }
@@ -391,6 +333,7 @@ class ImportMissionData implements ShouldQueue
             }
 
             $poolUuid = $this->trimOrNull($pool['PoolUUID'] ?? null);
+            $poolUuid = $poolUuid === null ? null : strtolower($poolUuid);
 
             if ($poolUuid !== null) {
                 $poolUuids[] = $poolUuid;
@@ -431,6 +374,7 @@ class ImportMissionData implements ShouldQueue
             }
 
             $poolUuid = $this->trimOrNull($pool['PoolUUID'] ?? null);
+            $poolUuid = $poolUuid === null ? null : strtolower($poolUuid);
 
             if ($poolUuid === null) {
                 Log::warning('Skipping mission blueprint pool without a pool UUID.', [
@@ -451,19 +395,15 @@ class ImportMissionData implements ShouldQueue
                     continue;
                 }
 
-                $blueprintUuid = $this->trimOrNull($content['BlueprintUUID'] ?? null);
-
+                $blueprintUuid = $this->referenceUuid($content['BlueprintUUID'] ?? null);
                 if ($blueprintUuid === null) {
                     continue;
                 }
 
-                $blueprintId = $this->blueprintLookup()[$blueprintUuid] ?? null;
-
-                if ($blueprintId === null) {
-                    continue;
-                }
-
-                $blueprintDataId = $this->blueprintDataLookup()[$blueprintId] ?? null;
+                $blueprintDataId = BlueprintData::query()
+                    ->where('game_version_id', $this->gameVersionId)
+                    ->whereHas('blueprint', fn ($query) => $query->where('uuid', $blueprintUuid))
+                    ->value('id');
 
                 if ($blueprintDataId === null) {
                     continue;
@@ -531,7 +471,7 @@ class ImportMissionData implements ShouldQueue
                         $optionKind = $option['Kind'] ?? null;
 
                         if ($optionKind === 'Resource') {
-                            $uuid = $this->trimOrNull($option['UUID'] ?? $option['ItemUUID'] ?? null);
+                            $uuid = $this->referenceUuid($option['UUID'] ?? $option['ItemUUID'] ?? null);
 
                             if ($uuid !== null) {
                                 $commodityUuids[] = $uuid;
@@ -540,7 +480,7 @@ class ImportMissionData implements ShouldQueue
                     }
                 }
             } elseif ($kind === 'Resource') {
-                $uuid = $this->trimOrNull($order['UUID'] ?? $order['ItemUUID'] ?? null);
+                $uuid = $this->referenceUuid($order['UUID'] ?? $order['ItemUUID'] ?? null);
 
                 if ($uuid !== null) {
                     $commodityUuids[] = $uuid;
@@ -548,17 +488,7 @@ class ImportMissionData implements ShouldQueue
             }
         }
 
-        $commodityUuids = array_values(array_unique($commodityUuids));
-
-        $commodityIds = [];
-        foreach ($commodityUuids as $uuid) {
-            $id = $this->commodityLookup()[$uuid] ?? null;
-            if ($id !== null) {
-                $commodityIds[] = $id;
-            }
-        }
-
-        return $commodityIds;
+        return $commodityUuids === [] ? [] : Commodity::query()->whereIn('uuid', array_unique($commodityUuids))->pluck('id')->all();
     }
 
     /** @return list<int> */
@@ -594,14 +524,14 @@ class ImportMissionData implements ShouldQueue
 
                         if ($optionKind === 'Entity') {
                             foreach ($option['Items'] ?? [] as $item) {
-                                $uuid = $this->trimOrNull($item['UUID'] ?? $item['ItemUUID'] ?? null);
+                                $uuid = $this->referenceUuid($item['UUID'] ?? $item['ItemUUID'] ?? null);
 
                                 if ($uuid !== null) {
                                     $itemUuids[] = $uuid;
                                 }
                             }
                         } elseif ($optionKind === 'MissionItem') {
-                            $uuid = $this->trimOrNull($option['UUID'] ?? $option['ItemUUID'] ?? null);
+                            $uuid = $this->referenceUuid($option['UUID'] ?? $option['ItemUUID'] ?? null);
 
                             if ($uuid !== null) {
                                 $itemUuids[] = $uuid;
@@ -611,14 +541,14 @@ class ImportMissionData implements ShouldQueue
                 }
             } elseif ($kind === 'Entity') {
                 foreach ($order['Items'] ?? [] as $item) {
-                    $uuid = $this->trimOrNull($item['UUID'] ?? $item['ItemUUID'] ?? null);
+                    $uuid = $this->referenceUuid($item['UUID'] ?? $item['ItemUUID'] ?? null);
 
                     if ($uuid !== null) {
                         $itemUuids[] = $uuid;
                     }
                 }
             } elseif ($kind === 'MissionItem') {
-                $uuid = $this->trimOrNull($order['UUID'] ?? $order['ItemUUID'] ?? null);
+                $uuid = $this->referenceUuid($order['UUID'] ?? $order['ItemUUID'] ?? null);
 
                 if ($uuid !== null) {
                     $itemUuids[] = $uuid;
@@ -734,6 +664,13 @@ class ImportMissionData implements ShouldQueue
         }
 
         return isset($first['Amount']) && is_numeric($first['Amount']) ? (int) $first['Amount'] : null;
+    }
+
+    private function referenceUuid(mixed $value): ?string
+    {
+        $uuid = $this->trimOrNull($value);
+
+        return Str::isUuid($uuid) ? strtolower($uuid) : null;
     }
 
     private function trimOrNull(mixed $value): ?string

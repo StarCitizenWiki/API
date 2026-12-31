@@ -16,6 +16,7 @@ use App\Models\StarCitizen\ShipMatrix\Vehicle\Type as ShipType;
 use App\Models\StarCitizen\ShipMatrix\Vehicle\Vehicle as ShipMatrixVehicle;
 use App\Services\Parser\SC\Labels;
 use Illuminate\Console\Command;
+use Illuminate\Queue\WorkerOptions;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -49,6 +50,38 @@ it('dispatches an import job for each ship file, skipping raw files', function (
         ->expectsOutput('Dispatched 2 vehicle import jobs for version 3.22.0.');
 
     Queue::assertPushed(ImportVehicleData::class, 2);
+});
+
+it('serves the new default vehicle filters before queued imports run', function (): void {
+    $disk = Storage::fake('scunpacked');
+    $disk->put('ships/fighter.json', '{}');
+    Queue::fake([ImportVehicleData::class]);
+    $oldDefault = GameVersion::factory()->create(['is_default' => true]);
+    VehicleData::factory()->for($oldDefault, 'gameVersion')->create(['role' => 'Fighter']);
+    app()->detectEnvironment(fn () => 'production');
+    $this->getJson(route('vehicles.filters'))->assertOk()->assertJsonPath('filters.role.0.value', 'Fighter');
+
+    $newVersion = '4.1.0-LIVE.12345678';
+    $this->artisan('game:add-version', ['code' => $newVersion, '--default' => true])->assertSuccessful();
+    $this->artisan('game:import-vehicles', ['version' => $newVersion])->assertSuccessful();
+
+    Queue::assertPushed(ImportVehicleData::class, 1);
+    $this->getJson(route('vehicles.filters'))->assertOk()->assertJsonPath('filters.role', []);
+});
+
+it('refreshes vehicle filters after the worker imports a ship', function (): void {
+    Storage::fake('scunpacked');
+    config(['queue.default' => 'database', 'queue.connections.database.queue' => 'vehicle-filters']);
+    $version = GameVersion::factory()->create(['is_default' => true]);
+    $manufacturer = Manufacturer::factory()->create();
+    Storage::disk('scunpacked')->put('ships/fighter.json', json_encode(baseVehiclePayload(fake()->uuid(), $manufacturer->uuid), JSON_THROW_ON_ERROR));
+
+    $this->artisan('game:import-vehicles', ['version' => $version->code])->assertSuccessful();
+    app()->detectEnvironment(fn () => 'production');
+    $this->getJson(route('vehicles.filters'))->assertOk()->assertJsonPath('filters.role', []);
+    app('queue.worker')->runNextJob('database', 'vehicle-filters', new WorkerOptions);
+
+    $this->getJson(route('vehicles.filters'))->assertOk()->assertJsonPath('filters.role.0.value', 'Fighter');
 });
 
 it('imports vehicle data and upserts when re-run', function (): void {

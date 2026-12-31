@@ -4,7 +4,6 @@ namespace App\Console\Commands\Game;
 
 use App\Jobs\Game\ImportItemData;
 use App\Models\Game\GameVersion;
-use App\Support\Filters\FilterCache;
 use App\Traits\PromptsForGameVersion;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
@@ -46,7 +45,6 @@ class ImportItems extends Command implements PromptsForMissingInput
         }
 
         $this->dispatchJobs($itemFiles, $gameVersion);
-        FilterCache::bust(FilterCache::NAMESPACE_ITEMS);
 
         $this->info(sprintf(
             'Dispatched %d item import jobs for version %s.',
