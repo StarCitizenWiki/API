@@ -94,7 +94,7 @@ use OpenApi\Attributes as OA;
             ], type: 'object', nullable: true),
             new OA\Property(property: 'max_scu_box', description: 'Largest standard SCU box that fits within the max item size.', type: 'number', example: 8, nullable: true),
         ], type: 'object', nullable: true),
-        new OA\Property(property: 'max_scu_box', description: 'Largest standard SCU box that fits within the max item size. Powers of two: 1, 2, 4, 8, 16, 32, 64', type: 'integer', example: 8, nullable: true),
+        new OA\Property(property: 'max_scu_box', description: 'Largest standard SCU box that fits within the max item size. One of 1, 2, 4, 8, 16, 24, 32.', type: 'integer', example: 8, nullable: true),
         new OA\Property(property: 'vehicle_inventory', description: 'Vehicle stowage in micro SCU', type: 'number', example: 0, nullable: true),
         new OA\Property(property: 'inventory_containers', description: 'Personal inventory containers (stowage) from ship data.', type: 'array', items: new OA\Items(ref: '#/components/schemas/item_inventory'), nullable: true),
         new OA\Property(property: 'weapon_storage', ref: '#/components/schemas/vehicle_weapon_storage', description: 'Weapon locker / rack storage from ship data. Only present when lockers exist.', nullable: true),

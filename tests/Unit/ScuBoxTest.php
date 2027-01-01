@@ -26,12 +26,23 @@ describe('largest that fits', function (): void {
         expect(ScuBox::largestThatFits(['x' => 2.5, 'y' => 2.5, 'z' => 5]))->toBe(16);
     });
 
-    it('returns 32 SCU for 2.5 × 5 × 5', function (): void {
-        expect(ScuBox::largestThatFits(['x' => 2.5, 'y' => 5, 'z' => 5]))->toBe(32);
+    it('returns 24 SCU for 2.5 × 2.5 × 7.5', function (): void {
+        expect(ScuBox::largestThatFits(['x' => 2.5, 'y' => 7.5, 'z' => 2.5]))->toBe(24);
     });
 
-    it('caps at 32 SCU even for 5³', function (): void {
-        expect(ScuBox::largestThatFits(['x' => 5, 'y' => 5, 'z' => 5]))->toBe(32);
+    it('returns 32 SCU for 2.5 × 2.5 × 10', function (): void {
+        expect(ScuBox::largestThatFits(['x' => 2.5, 'y' => 10, 'z' => 2.5]))->toBe(32);
+    });
+
+    it('returns 16 SCU when no side is long enough for a larger box', function (array $maxSize): void {
+        expect(ScuBox::largestThatFits($maxSize))->toBe(16);
+    })->with([
+        '2.5 × 5 × 5' => [['x' => 2.5, 'y' => 5, 'z' => 5]],
+        '5³' => [['x' => 5, 'y' => 5, 'z' => 5]],
+    ]);
+
+    it('caps at 32 SCU even for 20³', function (): void {
+        expect(ScuBox::largestThatFits(['x' => 20, 'y' => 20, 'z' => 20]))->toBe(32);
     });
 
     it('handles unsorted dimensions', function (): void {
@@ -44,6 +55,33 @@ describe('largest that fits', function (): void {
 
     it('returns 2 SCU for Pisces cargo grid (1.25 x 2.5 x 1.25)', function (): void {
         expect(ScuBox::largestThatFits(['x' => 1.25, 'y' => 2.5, 'z' => 1.25]))->toBe(2);
+    });
+});
+
+describe('largest that fits in grid', function (): void {
+    it('limits the box to the grid length', function (float $length, int $expected): void {
+        expect(ScuBox::largestThatFitsInGrid(
+            ['x' => 5, 'y' => $length, 'z' => 2.5],
+            ['x' => 2.5, 'y' => 10, 'z' => 2.5]
+        ))->toBe($expected);
+    })->with([
+        '5 m' => [5.0, 16],
+        '7.5 m' => [7.5, 24],
+        '10 m' => [10.0, 32],
+    ]);
+});
+
+describe('smallest that fits', function (): void {
+    it('returns the box matching the min size', function (float $length, int $expected): void {
+        expect(ScuBox::smallestThatFits(['x' => 2.5, 'y' => $length, 'z' => 2.5]))->toBe($expected);
+    })->with([
+        '16 SCU' => [5.0, 16],
+        '24 SCU' => [7.5, 24],
+        '32 SCU' => [10.0, 32],
+    ]);
+
+    it('returns null when no box satisfies the min size', function (): void {
+        expect(ScuBox::smallestThatFits(['x' => 2.5, 'y' => 5, 'z' => 5]))->toBeNull();
     });
 });
 

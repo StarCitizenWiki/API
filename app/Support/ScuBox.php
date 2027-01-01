@@ -7,10 +7,14 @@ namespace App\Support;
 class ScuBox
 {
     /**
+     * Standard box sizes, largest first. Dimensions are in meters, sorted ascending.
+     * From 8 SCU up the 2.5 × 2.5 section stays the same and only the length grows.
+     *
      * @var list<array{scu: int|float, dims: array{float, float, float}}>
      */
     private const array BOXES = [
-        ['scu' => 32, 'dims' => [2.5, 5.0, 5.0]],
+        ['scu' => 32, 'dims' => [2.5, 2.5, 10.0]],
+        ['scu' => 24, 'dims' => [2.5, 2.5, 7.5]],
         ['scu' => 16, 'dims' => [2.5, 2.5, 5.0]],
         ['scu' => 8, 'dims' => [2.5, 2.5, 2.5]],
         ['scu' => 4, 'dims' => [1.25, 2.5, 2.5]],
@@ -21,7 +25,7 @@ class ScuBox
 
     /**
      * @param  array{x: float, y: float, z: float}  $maxSize
-     * @return int|float|null SCU value (0.125, 1, 2, 4, 8, 16, or 32), or null if nothing fits.
+     * @return int|float|null SCU value of the matching box in BOXES, or null if nothing fits.
      */
     public static function largestThatFits(array $maxSize): int|float|null
     {
@@ -36,7 +40,7 @@ class ScuBox
     /**
      * @param  array{x: float, y: float, z: float}  $interior  Grid interior dimensions (X, Z, Y in game data).
      * @param  array{x: float, y: float, z: float}  $maxSize  Max item dimensions accepted (MaxSize in game data).
-     * @return int|float|null SCU value (0.125, 1, 2, 4, 8, 16, or 32), or null if nothing fits.
+     * @return int|float|null SCU value of the matching box in BOXES, or null if nothing fits.
      */
     public static function largestThatFitsInGrid(array $interior, array $maxSize): int|float|null
     {
@@ -58,7 +62,7 @@ class ScuBox
 
     /**
      * @param  array{x: float, y: float, z: float}  $minSize
-     * @return int|float|null SCU value (0.125, 1, 2, 4, 8, 16, or 32), or null if nothing fits.
+     * @return int|float|null SCU value of the matching box in BOXES, or null if nothing fits.
      */
     public static function smallestThatFits(array $minSize): int|float|null
     {
