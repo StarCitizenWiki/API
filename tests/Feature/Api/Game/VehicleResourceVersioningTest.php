@@ -378,6 +378,39 @@ it('returns cargo limits when accessing versioned vehicles endpoints', function 
         ]);
 })->with(['api/v2', 'api/v3']);
 
+it('corrects the max cargo size only for the Hermes container with the known wrong value', function (string $containerUuid, array $maxSize, array $expectedSize, int $expectedBox): void {
+    $grid = ['UUID' => $containerUuid, 'X' => 5, 'Y' => 22.5, 'Z' => 2.5, 'MaxSize' => $maxSize];
+
+    $this->vehicleData->update([
+        'data' => array_merge($this->vehicleData->data, ['CargoGrids' => [$grid, $grid]]),
+    ]);
+
+    $data = $this->getJson("/api/vehicles/{$this->vehicle->uuid}")->assertSuccessful()->json('data');
+
+    expect($data['cargo_limits'])->toEqual(['max_size' => $expectedSize, 'max_scu_box' => $expectedBox])
+        ->and(array_column($data['cargo_grids'], 'max_size'))->toEqual([$expectedSize, $expectedSize])
+        ->and(array_column($data['cargo_grids'], 'max_scu_box'))->toBe([$expectedBox, $expectedBox]);
+})->with([
+    'Hermes' => [
+        '54e1e16b-4c06-43d5-b957-8ccd42d3c851',
+        ['X' => 1.25, 'Y' => 1.25, 'Z' => 1.25],
+        ['x' => 2.5, 'y' => 10, 'z' => 2.5],
+        32,
+    ],
+    'another vehicle limited to 1 SCU' => [
+        '00000000-0000-4000-8000-000000000001',
+        ['X' => 1.25, 'Y' => 1.25, 'Z' => 1.25],
+        ['x' => 1.25, 'y' => 1.25, 'z' => 1.25],
+        1,
+    ],
+    'Hermes with changed game data' => [
+        '54e1e16b-4c06-43d5-b957-8ccd42d3c851',
+        ['X' => 2.5, 'Y' => 7.5, 'Z' => 2.5],
+        ['x' => 2.5, 'y' => 7.5, 'z' => 2.5],
+        24,
+    ],
+]);
+
 it('returns v3 port format when accessing api/vehicles endpoint without version prefix', function (): void {
     $response = $this->getJson("/api/vehicles/{$this->vehicle->uuid}");
 

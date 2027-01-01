@@ -23,6 +23,7 @@ use App\Http\Resources\StarCitizen\Vehicle\VehicleSkuResource;
 use App\Http\Resources\TranslationResolver;
 use App\Models\Game\VehicleData;
 use App\Services\Game\WeaponSnapshotService;
+use App\Support\CargoGridMaxSize;
 use App\Support\Game\HardpointCategory;
 use App\Support\ScuBox;
 use Illuminate\Http\Request;
@@ -1390,7 +1391,10 @@ class VehicleResource extends AbstractBaseResource
                 }
             }
 
-            $maxBlock = $this->extractSizeBlock($grid, 'MaxSize', 'max_size');
+            $maxBlock = CargoGridMaxSize::correct(
+                $grid['UUID'] ?? null,
+                $this->extractSizeBlock($grid, 'MaxSize', 'max_size')
+            );
 
             if ($maxBlock !== null) {
                 $vol = $maxBlock['x'] * $maxBlock['y'] * $maxBlock['z'];

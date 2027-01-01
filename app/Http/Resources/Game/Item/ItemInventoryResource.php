@@ -6,6 +6,7 @@ namespace App\Http\Resources\Game\Item;
 
 use App\Http\Resources\AbstractBaseResource;
 use App\Models\Game\ItemData;
+use App\Support\CargoGridMaxSize;
 use App\Support\ScuBox;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
@@ -116,7 +117,10 @@ class ItemInventoryResource extends AbstractBaseResource
                 ];
             }),
             $this->mergeWhen(array_key_exists('MaxSize', $container), function () use ($container, $x, $y, $z) {
-                $maxSize = $this->formatSizeBlock($container['MaxSize'] ?? null);
+                $maxSize = CargoGridMaxSize::correct(
+                    $container['UUID'] ?? null,
+                    $this->formatSizeBlock($container['MaxSize'] ?? null)
+                );
 
                 $interior = (array_key_exists('X', $container) && array_key_exists('Y', $container) && array_key_exists('Z', $container))
                     ? ['x' => $x, 'y' => $y, 'z' => $z]
