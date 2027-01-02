@@ -378,6 +378,34 @@ it('returns cargo limits when accessing versioned vehicles endpoints', function 
         ]);
 })->with(['api/v2', 'api/v3']);
 
+it('takes the max cargo limits from the grid that accepts the largest box', function (array $maxSizes, array $expectedSize, int $expectedBox): void {
+    $this->vehicleData->update([
+        'data' => array_merge($this->vehicleData->data, [
+            'CargoGrids' => array_map(static fn (array $maxSize): array => ['MaxSize' => $maxSize], $maxSizes),
+        ]),
+    ]);
+
+    $limits = $this->getJson("/api/vehicles/{$this->vehicle->uuid}")->assertSuccessful()->json('data.cargo_limits');
+
+    expect($limits)->toEqual(['max_size' => $expectedSize, 'max_scu_box' => $expectedBox]);
+})->with([
+    'larger volume first' => [
+        [['X' => 5, 'Y' => 5, 'Z' => 5], ['X' => 2.5, 'Y' => 7.5, 'Z' => 2.5]],
+        ['x' => 2.5, 'y' => 7.5, 'z' => 2.5],
+        24,
+    ],
+    'larger volume last' => [
+        [['X' => 2.5, 'Y' => 7.5, 'Z' => 2.5], ['X' => 5, 'Y' => 5, 'Z' => 5]],
+        ['x' => 2.5, 'y' => 7.5, 'z' => 2.5],
+        24,
+    ],
+    'same box, volume decides' => [
+        [['X' => 2.5, 'Y' => 5, 'Z' => 2.5], ['X' => 5, 'Y' => 5, 'Z' => 5]],
+        ['x' => 5, 'y' => 5, 'z' => 5],
+        16,
+    ],
+]);
+
 it('corrects the max cargo size only for the Hermes container with the known wrong value', function (string $containerUuid, array $maxSize, array $expectedSize, int $expectedBox): void {
     $grid = ['UUID' => $containerUuid, 'X' => 5, 'Y' => 22.5, 'Z' => 2.5, 'MaxSize' => $maxSize];
 

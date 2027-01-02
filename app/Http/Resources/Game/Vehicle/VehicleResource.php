@@ -1376,7 +1376,7 @@ class VehicleResource extends AbstractBaseResource
         $minSize = null;
         $minVolume = null;
         $maxSize = null;
-        $maxVolume = null;
+        $maxRank = null;
         $maxScuBox = null;
 
         foreach ($cargoGrids as $grid) {
@@ -1397,13 +1397,6 @@ class VehicleResource extends AbstractBaseResource
             );
 
             if ($maxBlock !== null) {
-                $vol = $maxBlock['x'] * $maxBlock['y'] * $maxBlock['z'];
-
-                if ($maxVolume === null || $vol > $maxVolume) {
-                    $maxVolume = $vol;
-                    $maxSize = $maxBlock;
-                }
-
                 $x = $grid['X'] ?? null;
                 $y = $grid['Y'] ?? null;
                 $z = $grid['Z'] ?? null;
@@ -1412,7 +1405,12 @@ class VehicleResource extends AbstractBaseResource
                     ? ScuBox::largestThatFitsInGrid(['x' => $x, 'y' => $y, 'z' => $z], $maxBlock)
                     : ScuBox::largestThatFits($maxBlock);
 
-                if ($box !== null && ($maxScuBox === null || $box > $maxScuBox)) {
+                // Rank by box, then volume: a larger volume does not imply a larger box.
+                $rank = [$box ?? 0, $maxBlock['x'] * $maxBlock['y'] * $maxBlock['z']];
+
+                if ($maxRank === null || $rank > $maxRank) {
+                    $maxRank = $rank;
+                    $maxSize = $maxBlock;
                     $maxScuBox = $box;
                 }
             }
