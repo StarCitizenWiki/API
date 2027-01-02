@@ -6,6 +6,7 @@ namespace App\Http\Resources\Game\Item;
 
 use App\Http\Resources\AbstractBaseResource;
 use App\Models\Game\ItemData;
+use App\Support\CargoGridMaxSize;
 use App\Support\ScuBox;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
@@ -56,8 +57,8 @@ use OpenApi\Attributes as OA;
             new OA\Property(property: 'y', description: 'Depth in meters.', type: 'number', nullable: true, x: ['suffix' => ' m']),
             new OA\Property(property: 'z', description: 'Height in meters.', type: 'number', nullable: true, x: ['suffix' => ' m']),
         ], type: 'object', nullable: true),
-        new OA\Property(property: 'min_scu_box', description: 'Smallest standard SCU box whose dimensions satisfy the min item size. Powers of two: 0.125, 1, 2, 4, 8, 16, 32.', type: 'number', example: 1, nullable: true, x: ['suffix' => ' SCU']),
-        new OA\Property(property: 'max_scu_box', description: 'Largest standard SCU box that fits within the max item size and interior dimensions. Powers of two: 0.125, 1, 2, 4, 8, 16, 32.', type: 'number', example: 8, nullable: true, x: ['suffix' => ' SCU']),
+        new OA\Property(property: 'min_scu_box', description: 'Smallest standard SCU box whose dimensions satisfy the min item size. One of 0.125, 1, 2, 4, 8, 16, 24, 32.', type: 'number', example: 1, nullable: true, x: ['suffix' => ' SCU']),
+        new OA\Property(property: 'max_scu_box', description: 'Largest standard SCU box that fits within the max item size and interior dimensions. One of 0.125, 1, 2, 4, 8, 16, 24, 32.', type: 'number', example: 8, nullable: true, x: ['suffix' => ' SCU']),
     ],
     type: 'object'
 )]
@@ -116,7 +117,10 @@ class ItemInventoryResource extends AbstractBaseResource
                 ];
             }),
             $this->mergeWhen(array_key_exists('MaxSize', $container), function () use ($container, $x, $y, $z) {
-                $maxSize = $this->formatSizeBlock($container['MaxSize'] ?? null);
+                $maxSize = CargoGridMaxSize::correct(
+                    $container['UUID'] ?? null,
+                    $this->formatSizeBlock($container['MaxSize'] ?? null)
+                );
 
                 $interior = (array_key_exists('X', $container) && array_key_exists('Y', $container) && array_key_exists('Z', $container))
                     ? ['x' => $x, 'y' => $y, 'z' => $z]
