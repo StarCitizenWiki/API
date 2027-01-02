@@ -7972,15 +7972,15 @@ components:
           type: object
           nullable: true
         min_scu_box:
-          description: 'Smallest standard SCU box whose dimensions satisfy the min item size. Powers of two: 0.125, 1, 2, 4, 8, 16, 32.'
+          description: 'Smallest standard box that satisfies the minimum item dimensions. Box sizes in SCU: 0.125, 1, 2, 4, 8, 16, 24, 32. Omitted when the minimum is 1 SCU.'
           type: number
-          example: 1
+          example: 0.125
           nullable: true
           x-suffix: ' SCU'
         max_scu_box:
-          description: 'Largest standard SCU box that fits within the max item size and interior dimensions. Powers of two: 0.125, 1, 2, 4, 8, 16, 32.'
+          description: 'Largest standard box that fits in this container. Box sizes in SCU: 0.125, 1, 2, 4, 8, 16, 24, 32.'
           type: number
-          example: 8
+          example: 24
           nullable: true
           x-suffix: ' SCU'
       type: object
@@ -18821,30 +18821,30 @@ components:
             $ref: '#/components/schemas/item_inventory'
           nullable: true
         cargo_limits:
-          description: 'Calculated cargo size limits based on grid dimensions.'
+          description: 'Cargo size limits across the cargo grids.'
           properties:
-            min:
+            min_size:
               properties:
                 x:
                   type: number
-                  example: 1.25
+                  example: 0.625
                   nullable: true
                 'y':
                   type: number
-                  example: 1.25
+                  example: 0.625
                   nullable: true
                 z:
                   type: number
-                  example: 1.25
+                  example: 0.625
                   nullable: true
               type: object
               nullable: true
             min_scu_box:
-              description: 'Smallest standard SCU box satisfying the min item size.'
+              description: 'Smallest standard box that satisfies the minimum item dimensions. Box sizes in SCU: 0.125, 1, 2, 4, 8, 16, 24, 32.'
               type: number
-              example: 1
+              example: 0.125
               nullable: true
-            max:
+            max_size:
               properties:
                 x:
                   type: number
@@ -18852,25 +18852,20 @@ components:
                   nullable: true
                 'y':
                   type: number
-                  example: 2.5
+                  example: 10
                   nullable: true
                 z:
                   type: number
-                  example: 1.25
+                  example: 2.5
                   nullable: true
               type: object
               nullable: true
             max_scu_box:
-              description: 'Largest standard SCU box that fits within the max item size.'
+              description: 'Largest standard box that fits in any cargo grid. Box sizes in SCU: 0.125, 1, 2, 4, 8, 16, 24, 32.'
               type: number
-              example: 8
+              example: 32
               nullable: true
           type: object
-          nullable: true
-        max_scu_box:
-          description: 'Largest standard SCU box that fits within the max item size. Powers of two: 1, 2, 4, 8, 16, 32, 64'
-          type: integer
-          example: 8
           nullable: true
         vehicle_inventory:
           description: 'Vehicle stowage in micro SCU'

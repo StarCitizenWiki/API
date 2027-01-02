@@ -6,7 +6,7 @@ namespace App\Http\Resources\Game\Item;
 
 use App\Http\Resources\AbstractBaseResource;
 use App\Models\Game\ItemData;
-use App\Support\ScuBox;
+use App\Support\LegacyScuBox;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
@@ -56,8 +56,8 @@ use OpenApi\Attributes as OA;
             new OA\Property(property: 'y', description: 'Depth in meters.', type: 'number', nullable: true, x: ['suffix' => ' m']),
             new OA\Property(property: 'z', description: 'Height in meters.', type: 'number', nullable: true, x: ['suffix' => ' m']),
         ], type: 'object', nullable: true),
-        new OA\Property(property: 'min_scu_box', description: 'Smallest standard SCU box whose dimensions satisfy the min item size. Powers of two: 0.125, 1, 2, 4, 8, 16, 32.', type: 'number', example: 1, nullable: true, x: ['suffix' => ' SCU']),
-        new OA\Property(property: 'max_scu_box', description: 'Largest standard SCU box that fits within the max item size and interior dimensions. Powers of two: 0.125, 1, 2, 4, 8, 16, 32.', type: 'number', example: 8, nullable: true, x: ['suffix' => ' SCU']),
+        new OA\Property(property: 'min_scu_box', description: 'Smallest standard box that satisfies the minimum item dimensions. Box sizes in SCU: 0.125, 1, 2, 4, 8, 16, 24, 32. Omitted when the minimum is 1 SCU.', type: 'number', example: 0.125, nullable: true, x: ['suffix' => ' SCU']),
+        new OA\Property(property: 'max_scu_box', description: 'Largest standard box that fits in this container. Box sizes in SCU: 0.125, 1, 2, 4, 8, 16, 24, 32.', type: 'number', example: 24, nullable: true, x: ['suffix' => ' SCU']),
     ],
     type: 'object'
 )]
@@ -86,15 +86,23 @@ class ItemInventoryResource extends AbstractBaseResource
         $z = $container['Z'] ?? null;
         $scu = $container['SCU'] ?? null;
         $unit = $container['Unit'] ?? null;
+        $hasInterior = array_key_exists('X', $container) && array_key_exists('Y', $container) && array_key_exists('Z', $container);
+        $minSize = $this->formatSizeBlock($container['MinSize'] ?? null);
+        $maxSize = $this->formatSizeBlock($container['MaxSize'] ?? null);
+        $minScuBox = $container['MinScuBox'] ?? null;
+        $maxScuBox = $container['MaxScuBox'] ?? null;
+
+        if (! LegacyScuBox::hasExportedLimits($container)) {
+            $minScuBox = $minSize === null ? null : LegacyScuBox::smallestThatFits($minSize);
+            $maxScuBox = $maxSize === null ? null : LegacyScuBox::largestThatFits($maxSize, $hasInterior ? ['x' => $x, 'y' => $y, 'z' => $z] : null);
+        }
 
         return [
             'uuid' => $container['UUID'] ?? null,
             'width' => $x,
             'height' => $z,
             'length' => $y,
-            'volume' => (array_key_exists('X', $container) && array_key_exists('Y', $container) && array_key_exists('Z', $container))
-                ? round($x * $z * $y, 4)
-                : null,
+            'volume' => $hasInterior ? round($x * $z * $y, 4) : null,
             'scu' => $scu,
             'scu_converted' => (array_key_exists('SCU', $container) && array_key_exists('Unit', $container))
                 ? $scu * (10 ** $unit)
@@ -106,33 +114,14 @@ class ItemInventoryResource extends AbstractBaseResource
             'open' => $container['IsOpenContainer'] ?? null,
             'external' => $container['IsExternalContainer'] ?? null,
             'closed' => $container['IsClosedContainer'] ?? null,
-            $this->mergeWhen(array_key_exists('MinSize', $container), function () use ($container) {
-                $minSize = $this->formatSizeBlock($container['MinSize'] ?? null);
-                $minScuBox = $minSize !== null ? ScuBox::smallestThatFits($minSize) : null;
-
-                return [
-                    'min_size' => $minSize,
-                    ...($minScuBox !== null && $minScuBox !== 1 ? ['min_scu_box' => $minScuBox] : []),
-                ];
-            }),
-            $this->mergeWhen(array_key_exists('MaxSize', $container), function () use ($container, $x, $y, $z) {
-                $maxSize = $this->formatSizeBlock($container['MaxSize'] ?? null);
-
-                $interior = (array_key_exists('X', $container) && array_key_exists('Y', $container) && array_key_exists('Z', $container))
-                    ? ['x' => $x, 'y' => $y, 'z' => $z]
-                    : null;
-
-                $maxScuBox = match (true) {
-                    $maxSize === null => null,
-                    $interior !== null => ScuBox::largestThatFitsInGrid($interior, $maxSize),
-                    default => ScuBox::largestThatFits($maxSize),
-                };
-
-                return [
-                    'max_size' => $maxSize,
-                    'max_scu_box' => $maxScuBox,
-                ];
-            }),
+            $this->mergeWhen(array_key_exists('MinSize', $container), [
+                'min_size' => $minSize,
+                ...($minScuBox !== null && $minScuBox !== 1 ? ['min_scu_box' => $minScuBox] : []),
+            ]),
+            $this->mergeWhen(array_key_exists('MaxSize', $container), [
+                'max_size' => $maxSize,
+                'max_scu_box' => $maxScuBox,
+            ]),
         ];
     }
 

@@ -44,6 +44,44 @@ describe('resource network specification', function (): void {
     });
 });
 
+describe('cargo grid specification', function (): void {
+    it('returns box limits for legacy and new cargo grid items', function (array $exportedLimits, int|float|null $minBox, ?int $maxBox): void {
+        $item = Item::factory()->create();
+
+        ItemData::factory()
+            ->for($item)
+            ->for($this->version, 'gameVersion')
+            ->for($this->manufacturer)
+            ->create([
+                'type' => 'CargoGrid',
+                'sub_type' => 'UNDEFINED',
+                'classification' => 'Ship.CargoGrid',
+                'data' => [
+                    'stdItem' => [
+                        'InventoryContainer' => [
+                            'X' => 2.5, 'Y' => 2.5, 'Z' => 10,
+                            'MinSize' => ['X' => 0.625, 'Y' => 0.625, 'Z' => 0.625],
+                            'MaxSize' => ['X' => 5, 'Y' => 5, 'Z' => 5],
+                            ...$exportedLimits,
+                        ],
+                    ],
+                ],
+            ]);
+
+        $this->getJson("/api/items/{$item->uuid}")
+            ->assertSuccessful()
+            ->assertJsonPath('data.cargo_grid.min_scu_box', $minBox)
+            ->assertJsonPath('data.cargo_grid.max_scu_box', $maxBox)
+            ->assertJsonPath('data.inventory.min_scu_box', $minBox)
+            ->assertJsonPath('data.inventory.max_scu_box', $maxBox);
+    })->with([
+        'legacy dump' => [[], 0.125, 16],
+        'exported limits' => [['MinScuBox' => 2, 'MaxScuBox' => 24], 2, 24],
+        'exported minimum only' => [['MinScuBox' => 1], null, null],
+        'explicit null limit' => [['MaxScuBox' => null], null, null],
+    ]);
+});
+
 describe('cooler specification', function (): void {
     it('returns cooler specification when item type is cooler', function (): void {
         $item = Item::factory()->create();

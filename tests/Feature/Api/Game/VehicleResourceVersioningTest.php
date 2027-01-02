@@ -352,31 +352,94 @@ describe('turret deprecation notices', function (): void {
     });
 });
 
-it('returns cargo limits when accessing versioned vehicles endpoints', function (string $versionPrefix): void {
-    $this->vehicleData->update([
-        'data' => array_merge($this->vehicleData->data, [
-            'CargoGrids' => [
-                [
-                    'MinSize' => ['X' => 1.0, 'Y' => 1.0, 'Z' => 1.0],
-                    'MaxSize' => ['X' => 2.0, 'Y' => 2.0, 'Z' => 2.0],
+describe('cargo limits', function (): void {
+    it('calculates cargo limits for legacy vehicle dumps', function (string $versionPrefix, array $legacySummary): void {
+        $this->vehicleData->update([
+            'data' => array_merge($this->vehicleData->data, [
+                'CargoGrids' => [
+                    [
+                        'MinSize' => ['X' => 1.25, 'Y' => 1.25, 'Z' => 1.25],
+                        'MaxSize' => ['X' => 2.5, 'Y' => 5, 'Z' => 5],
+                    ],
+                    [
+                        'X' => 2.5, 'Y' => 2.5, 'Z' => 2.5,
+                        'MaxSize' => ['X' => 5, 'Y' => 5, 'Z' => 5],
+                    ],
                 ],
-                [
-                    'MinSize' => ['X' => 2.0, 'Y' => 2.0, 'Z' => 2.0],
-                    'MaxSize' => ['X' => 4.0, 'Y' => 4.0, 'Z' => 4.0],
-                ],
-            ],
-        ]),
+            ], $legacySummary),
+        ]);
+
+        $this->getJson("/{$versionPrefix}/vehicles/{$this->vehicle->uuid}")
+            ->assertSuccessful()
+            ->assertJsonPath('data.cargo_limits', [
+                'min_size' => ['x' => 1.25, 'y' => 1.25, 'z' => 1.25],
+                'min_scu_box' => 1,
+                'max_size' => ['x' => 5, 'y' => 5, 'z' => 5],
+                'max_scu_box' => 32,
+            ])
+            ->assertJsonMissingPath('data.cargo_grids.0.min_scu_box')
+            ->assertJsonPath('data.cargo_grids.0.max_scu_box', 32)
+            ->assertJsonPath('data.cargo_grids.1.max_scu_box', 8);
+    })->with(['api/v2', 'api/v3'])->with([
+        'without a summary' => [[]],
+        'with a dimensions-only summary' => [['CargoSizeLimits' => [
+            'MinSize' => ['X' => 1.25, 'Y' => 1.25, 'Z' => 1.25],
+            'MaxSize' => ['X' => 5, 'Y' => 5, 'Z' => 5],
+        ]]],
     ]);
 
-    $this->getJson("/{$versionPrefix}/vehicles/{$this->vehicle->uuid}")
-        ->assertSuccessful()
-        ->assertJsonPath('data.cargo_limits', [
-            'min_size' => ['x' => 1, 'y' => 1, 'z' => 1],
-            'min_scu_box' => 1,
-            'max_size' => ['x' => 4, 'y' => 4, 'z' => 4],
-            'max_scu_box' => 8,
+    it('returns exported cargo limits on versioned vehicle endpoints', function (string $versionPrefix): void {
+        $this->vehicleData->update([
+            'data' => array_merge($this->vehicleData->data, [
+                'CargoSizeLimits' => [
+                    'MinSize' => ['X' => 0.5, 'Y' => 0.6, 'Z' => 0.625],
+                    'MinScuBox' => 0.125,
+                    'MaxSize' => ['X' => 2.5, 'Y' => 5, 'Z' => 3.75],
+                    'MaxScuBox' => 24,
+                ],
+            ]),
         ]);
-})->with(['api/v2', 'api/v3']);
+
+        $this->getJson("/{$versionPrefix}/vehicles/{$this->vehicle->uuid}")
+            ->assertSuccessful()
+            ->assertJsonPath('data.cargo_limits', [
+                'min_size' => ['x' => 0.5, 'y' => 0.6, 'z' => 0.625],
+                'min_scu_box' => 0.125,
+                'max_size' => ['x' => 2.5, 'y' => 5, 'z' => 3.75],
+                'max_scu_box' => 24,
+            ]);
+    })->with(['api/v2', 'api/v3']);
+
+    it('omits null limits from the exported cargo summary', function (): void {
+        $this->vehicleData->update([
+            'data' => array_merge($this->vehicleData->data, [
+                'CargoGrids' => [
+                    ['MinSize' => ['X' => 1.25, 'Y' => 1.25, 'Z' => 1.25]],
+                ],
+                'CargoSizeLimits' => ['MinSize' => null, 'MinScuBox' => null, 'MaxSize' => null, 'MaxScuBox' => 32],
+            ]),
+        ]);
+
+        $this->getJson("/api/v3/vehicles/{$this->vehicle->uuid}")
+            ->assertSuccessful()
+            ->assertJsonPath('data.cargo_limits', ['max_scu_box' => 32]);
+    });
+
+    it('omits cargo limits when cargo grids have no exported summary', function (): void {
+        $this->vehicleData->update([
+            'data' => array_merge($this->vehicleData->data, [
+                'CargoGrids' => [
+                    ['MaxSize' => ['X' => 2.5, 'Y' => 5, 'Z' => 3.75], 'MaxScuBox' => 24],
+                ],
+            ]),
+        ]);
+
+        $this->getJson("/api/v3/vehicles/{$this->vehicle->uuid}")
+            ->assertSuccessful()
+            ->assertJsonPath('data.cargo_grids.0.max_scu_box', 24)
+            ->assertJsonMissingPath('data.cargo_limits');
+    });
+});
 
 it('returns v3 port format when accessing api/vehicles endpoint without version prefix', function (): void {
     $response = $this->getJson("/api/vehicles/{$this->vehicle->uuid}");

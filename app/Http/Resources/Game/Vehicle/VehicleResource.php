@@ -24,7 +24,7 @@ use App\Http\Resources\TranslationResolver;
 use App\Models\Game\VehicleData;
 use App\Services\Game\WeaponSnapshotService;
 use App\Support\Game\HardpointCategory;
-use App\Support\ScuBox;
+use App\Support\LegacyScuBox;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
 
@@ -80,21 +80,20 @@ use OpenApi\Attributes as OA;
             items: new OA\Items(ref: '#/components/schemas/item_inventory'),
             nullable: true
         ),
-        new OA\Property(property: 'cargo_limits', description: 'Calculated cargo size limits based on grid dimensions.', properties: [
-            new OA\Property(property: 'min', properties: [
-                new OA\Property(property: 'x', type: 'number', example: 1.25, nullable: true),
-                new OA\Property(property: 'y', type: 'number', example: 1.25, nullable: true),
-                new OA\Property(property: 'z', type: 'number', example: 1.25, nullable: true),
+        new OA\Property(property: 'cargo_limits', description: 'Cargo size limits across the cargo grids.', properties: [
+            new OA\Property(property: 'min_size', properties: [
+                new OA\Property(property: 'x', type: 'number', example: 0.625, nullable: true),
+                new OA\Property(property: 'y', type: 'number', example: 0.625, nullable: true),
+                new OA\Property(property: 'z', type: 'number', example: 0.625, nullable: true),
             ], type: 'object', nullable: true),
-            new OA\Property(property: 'min_scu_box', description: 'Smallest standard SCU box satisfying the min item size.', type: 'number', example: 1, nullable: true),
-            new OA\Property(property: 'max', properties: [
+            new OA\Property(property: 'min_scu_box', description: 'Smallest standard box that satisfies the minimum item dimensions. Box sizes in SCU: 0.125, 1, 2, 4, 8, 16, 24, 32.', type: 'number', example: 0.125, nullable: true),
+            new OA\Property(property: 'max_size', properties: [
                 new OA\Property(property: 'x', type: 'number', example: 2.5, nullable: true),
-                new OA\Property(property: 'y', type: 'number', example: 2.5, nullable: true),
-                new OA\Property(property: 'z', type: 'number', example: 1.25, nullable: true),
+                new OA\Property(property: 'y', type: 'number', example: 10, nullable: true),
+                new OA\Property(property: 'z', type: 'number', example: 2.5, nullable: true),
             ], type: 'object', nullable: true),
-            new OA\Property(property: 'max_scu_box', description: 'Largest standard SCU box that fits within the max item size.', type: 'number', example: 8, nullable: true),
+            new OA\Property(property: 'max_scu_box', description: 'Largest standard box that fits in any cargo grid. Box sizes in SCU: 0.125, 1, 2, 4, 8, 16, 24, 32.', type: 'number', example: 32, nullable: true),
         ], type: 'object', nullable: true),
-        new OA\Property(property: 'max_scu_box', description: 'Largest standard SCU box that fits within the max item size. Powers of two: 1, 2, 4, 8, 16, 32, 64', type: 'integer', example: 8, nullable: true),
         new OA\Property(property: 'vehicle_inventory', description: 'Vehicle stowage in micro SCU', type: 'number', example: 0, nullable: true),
         new OA\Property(property: 'inventory_containers', description: 'Personal inventory containers (stowage) from ship data.', type: 'array', items: new OA\Items(ref: '#/components/schemas/item_inventory'), nullable: true),
         new OA\Property(property: 'weapon_storage', ref: '#/components/schemas/vehicle_weapon_storage', description: 'Weapon locker / rack storage from ship data. Only present when lockers exist.', nullable: true),
@@ -857,8 +856,17 @@ class VehicleResource extends AbstractBaseResource
             && $this->isVehicleShowRoute($request)
             && isset($payload['MountingPositions']);
 
-        $cargoGridPayload = $payload['CargoGrids'] ?? [];
-        $cargoLimits = $this->calculateCargoGridSizeLimits($cargoGridPayload);
+        $cargoGrids = $payload['CargoGrids'] ?? [];
+        $cargoSizeLimits = $payload['CargoSizeLimits'] ?? [];
+        $cargoLimits = LegacyScuBox::hasExportedLimits($cargoSizeLimits) || array_any($cargoGrids, LegacyScuBox::hasExportedLimits(...))
+            ? [
+                'min_size' => $this->formatCargoSize($cargoSizeLimits['MinSize'] ?? null),
+                'min_scu_box' => $cargoSizeLimits['MinScuBox'] ?? null,
+                'max_size' => $this->formatCargoSize($cargoSizeLimits['MaxSize'] ?? null),
+                'max_scu_box' => $cargoSizeLimits['MaxScuBox'] ?? null,
+            ]
+            : $this->calculateLegacyCargoGridSizeLimits($cargoGrids);
+        $cargoLimits = array_filter($cargoLimits, static fn (mixed $value): bool => $value !== null);
 
         $weaponSnapshotLoadout = $payload['Loadout'] ?? [];
 
@@ -931,7 +939,7 @@ class VehicleResource extends AbstractBaseResource
 
             'cargo_capacity' => $vehicleData->cargo_capacity ?? ($payload['Cargo'] ?? null),
             'ore_capacity' => $payload['OreCapacity'] ?? null,
-            'cargo_grids' => ItemInventoryResource::collection($payload['CargoGrids'] ?? []),
+            'cargo_grids' => ItemInventoryResource::collection($cargoGrids),
             $this->mergeWhen(
                 ! empty($cargoLimits),
                 fn () => ['cargo_limits' => $cargoLimits]
@@ -1370,43 +1378,36 @@ class VehicleResource extends AbstractBaseResource
         return $this->expandPrices((array) ($vehicleData->$column ?? []));
     }
 
-    public function calculateCargoGridSizeLimits(array $cargoGrids): ?array
+    private function calculateLegacyCargoGridSizeLimits(array $cargoGrids): array
     {
-        $minSize = null;
-        $minVolume = null;
-        $maxSize = null;
-        $maxVolume = null;
-        $maxScuBox = null;
+        $minSize = $maxSize = $minVolume = $maxVolume = $maxScuBox = null;
 
         foreach ($cargoGrids as $grid) {
-            $minBlock = $this->extractSizeBlock($grid, 'MinSize', 'min_size');
+            $minBlock = $this->formatCargoSize(is_array($grid['MinSize'] ?? null) ? $grid['MinSize'] : ($grid['min_size'] ?? null));
 
             if ($minBlock !== null) {
-                $vol = $minBlock['x'] * $minBlock['y'] * $minBlock['z'];
+                $volume = array_product($minBlock);
 
-                if ($minVolume === null || $vol < $minVolume) {
-                    $minVolume = $vol;
+                if ($minVolume === null || $volume < $minVolume) {
                     $minSize = $minBlock;
+                    $minVolume = $volume;
                 }
             }
 
-            $maxBlock = $this->extractSizeBlock($grid, 'MaxSize', 'max_size');
+            $maxBlock = $this->formatCargoSize(is_array($grid['MaxSize'] ?? null) ? $grid['MaxSize'] : ($grid['max_size'] ?? null));
 
             if ($maxBlock !== null) {
-                $vol = $maxBlock['x'] * $maxBlock['y'] * $maxBlock['z'];
+                $volume = array_product($maxBlock);
 
-                if ($maxVolume === null || $vol > $maxVolume) {
-                    $maxVolume = $vol;
+                if ($maxVolume === null || $volume > $maxVolume) {
                     $maxSize = $maxBlock;
+                    $maxVolume = $volume;
                 }
 
-                $x = $grid['X'] ?? null;
-                $y = $grid['Y'] ?? null;
-                $z = $grid['Z'] ?? null;
-
-                $box = ($x !== null && $y !== null && $z !== null)
-                    ? ScuBox::largestThatFitsInGrid(['x' => $x, 'y' => $y, 'z' => $z], $maxBlock)
-                    : ScuBox::largestThatFits($maxBlock);
+                $interior = isset($grid['X'], $grid['Y'], $grid['Z'])
+                    ? ['x' => $grid['X'], 'y' => $grid['Y'], 'z' => $grid['Z']]
+                    : null;
+                $box = LegacyScuBox::largestThatFits($maxBlock, $interior);
 
                 if ($box !== null && ($maxScuBox === null || $box > $maxScuBox)) {
                     $maxScuBox = $box;
@@ -1414,47 +1415,28 @@ class VehicleResource extends AbstractBaseResource
             }
         }
 
-        $minScuBox = $minSize !== null ? ScuBox::smallestThatFits($minSize) : null;
-
-        $limits = array_filter([
+        return [
             'min_size' => $minSize,
-            'min_scu_box' => $minScuBox,
+            'min_scu_box' => $minSize === null ? null : LegacyScuBox::smallestThatFits($minSize),
             'max_size' => $maxSize,
             'max_scu_box' => $maxScuBox,
-        ], static fn ($value) => $value !== null);
-
-        return $limits === [] ? null : $limits;
+        ];
     }
 
     /**
-     * @param  array<string, mixed>  $grid
      * @return array{x: float|int, y: float|int, z: float|int}|null
      */
-    private function extractSizeBlock(array $grid, string $key, string $fallbackKey): ?array
+    private function formatCargoSize(mixed $size): ?array
     {
-        $data = $grid[$key] ?? null;
-
-        if (! is_array($data)) {
-            $data = $grid[$fallbackKey] ?? null;
-        }
-
-        if (! is_array($data)) {
+        if (! is_array($size)) {
             return null;
         }
 
-        $x = $data['X'] ?? ($data['x'] ?? null);
-        $y = $data['Y'] ?? ($data['y'] ?? null);
-        $z = $data['Z'] ?? ($data['z'] ?? null);
+        $x = $size['X'] ?? $size['x'] ?? null;
+        $y = $size['Y'] ?? $size['y'] ?? null;
+        $z = $size['Z'] ?? $size['z'] ?? null;
 
-        if ($x === null || $y === null || $z === null) {
-            return null;
-        }
-
-        return [
-            'x' => $x,
-            'y' => $y,
-            'z' => $z,
-        ];
+        return $x === null || $y === null || $z === null ? null : ['x' => $x, 'y' => $y, 'z' => $z];
     }
 
     private function resolveMedicalBeds(array $seating): ?array
