@@ -78,7 +78,7 @@
                 <div class="card border border-base-200 bg-base-100 shadow-sm">
                     <div class="card-body gap-4">
                         <h2 class="card-title text-base">Content</h2>
-                        <x-translations-content :translations="$translations" :remove-non-english="true" />
+                        <x-translations-content :translations="$translations" />
                     </div>
                 </div>
 

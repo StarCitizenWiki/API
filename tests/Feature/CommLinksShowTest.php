@@ -12,6 +12,7 @@ use App\Models\System\Language;
 use App\Services\ApiJsonRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Symfony\Component\DomCrawler\Crawler;
 
 function normalizedIncludes(Request $request): array
 {
@@ -186,6 +187,12 @@ it('renders comm-link details from the API show endpoint with normalized include
             ->assertDontSeeText('No translations available.')
             ->assertDontSeeText('No links available.')
             ->assertDontSeeText('No images available.');
+
+        $translationPanels = (new Crawler($response->getContent()))
+            ->filter('[role="tablist"] > [role="tab"][aria-label="German"] + [role="tabpanel"]');
+
+        expect($translationPanels->each(fn (Crawler $panel): string => $panel->text()))
+            ->toBe(['Zeile eins Zeile zwei']);
     } finally {
         Carbon::setTestNow();
     }

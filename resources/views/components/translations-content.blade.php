@@ -1,7 +1,6 @@
 @props([
     'translations',
     'attributionLinks' => false,
-    'removeNonEnglish' => false,
     'emptyMessage' => 'No translations available.',
 ])
 
@@ -46,14 +45,6 @@
     @else
         <div role="tablist" class="tabs tabs-border">
             @foreach ($translationEntries as $entry)
-                @php
-                    $isNonEnglish = $entry['label'] !== 'English';
-                    $wrapperAttrs = ($removeNonEnglish && $isNonEnglish) ? 'data-remove' : '';
-                @endphp
-
-                @if ($wrapperAttrs)
-                    <div {{ $wrapperAttrs }}>
-                @endif
                 <input
                     type="radio"
                     name="translation_tabs_{{ $attributes->offsetExists('id') ? $attributes['id'] : crc32(implode('', array_column($translationEntries, 'label'))) }}"
@@ -82,9 +73,6 @@
                         <div class="text-sm text-subtle">No content available.</div>
                     @endif
                 </div>
-                @if ($wrapperAttrs)
-                    </div>
-                @endif
             @endforeach
         </div>
     @endif
