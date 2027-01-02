@@ -22,7 +22,12 @@ class ImportCommLinks implements ShouldQueue
 
     public int $timeout = 120;
 
-    public function __construct(public readonly int $modifiedFolderTime = 5) {}
+    public function __construct(public readonly int $modifiedFolderTime = 5)
+    {
+        if ($this->modifiedFolderTime === -1) {
+            $this->onQueue('expensive');
+        }
+    }
 
     public function handle(): void
     {
@@ -53,6 +58,7 @@ class ImportCommLinks implements ShouldQueue
 
         Bus::batch($jobs)
             ->name('Comm-Link import')
+            ->onQueue($this->queue)
             ->allowFailures()
             ->finally(function () use ($commLinkIds): void {
                 if ($commLinkIds === []) {
