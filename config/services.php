@@ -17,6 +17,11 @@ return [
         ),
     ],
 
+    'cloudflare' => [
+        'zone_id' => env('CLOUDFLARE_ZONE_ID'),
+        'api_token' => env('CLOUDFLARE_API_TOKEN'),
+    ],
+
     'comm_links' => [
         'auto_translate_after_import' => (bool) env('COMM_LINKS_AUTO_TRANSLATE_AFTER_IMPORT', false),
     ],

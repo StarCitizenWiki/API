@@ -45,6 +45,7 @@
                 [
                     'title' => 'Publication',
                     'field' => 'created_at_human',
+                    'formatter' => 'timeAgo',
                     'headerSort' => true,
                     'headerFilter' => 'input',
                     'headerFilterPlaceholder' => 'Year (e.g. 2024)',

@@ -27,7 +27,8 @@ class GameVersionSelectionController extends Controller
 
     protected function resolveRedirectUrl(?string $redirect): string
     {
-        $redirect = $redirect ?: url()->previous();
+        // Browsers read a backslash as a slash, but parse_url() does not.
+        $redirect = str_replace('\\', '/', $redirect ?: url()->previous());
 
         $appHost = parse_url(url('/'), PHP_URL_HOST);
         $redirectHost = parse_url($redirect, PHP_URL_HOST);

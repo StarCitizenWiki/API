@@ -46,4 +46,16 @@ describe('TrustCloudflareProxies', function (): void {
 
         expect($request->isSecure())->toBeTrue();
     });
+
+    it('ignores x-forwarded-port, which would change the links in cached pages', function (): void {
+        $request = Request::create('http://api.test/api/stats', 'GET', server: [
+            'REMOTE_ADDR' => '172.18.0.5',
+            'HTTP_X_FORWARDED_PROTO' => 'https',
+            'HTTP_X_FORWARDED_PORT' => '1234',
+        ]);
+
+        $this->middleware->handle($request, fn () => response('ok'));
+
+        expect($request->getSchemeAndHttpHost())->toBe('https://api.test');
+    });
 });

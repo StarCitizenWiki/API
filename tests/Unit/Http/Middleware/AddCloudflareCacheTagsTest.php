@@ -66,6 +66,18 @@ describe('AddCloudflareCacheTags middleware', function (): void {
         expect($response->headers->has('Cache-Tag'))->toBeFalse();
     });
 
+    it('does not make an unsuccessful or explicitly uncached response public', function (Response $response): void {
+        $request = cacheTagRequest('/api/vehicles', CacheTaggedControllerForCacheTagsStub::class);
+
+        (new AddCloudflareCacheTags)->handle($request, fn (): Response => $response);
+
+        expect($response->headers->hasCacheControlDirective('public'))->toBeFalse();
+    })->with([
+        'redirect' => fn (): Response => new Response('', 302),
+        'server error' => fn (): Response => new Response('', 503),
+        'no-store' => fn (): Response => new Response('ok', 200, ['Cache-Control' => 'no-store, private']),
+    ]);
+
     it('does not set cache tags for unsafe methods, closure routes, or untagged controllers', function (Request $request): void {
         $response = (new AddCloudflareCacheTags)->handle($request, cacheTagResponse(...));
 

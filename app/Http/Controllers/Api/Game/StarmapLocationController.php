@@ -657,7 +657,7 @@ class StarmapLocationController extends Controller
 
     protected function facetCacheKey(Request $request): string
     {
-        return FilterCache::starmapLocationsKey($this->gameVersionCode());
+        return FilterCache::starmapLocationsKey($this->gameVersionCode() ?? $this->gameVersion()->code);
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Exceptions\NotFoundInVersionException;
+use App\Http\Middleware\AddCloudflareCacheTags;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -99,6 +100,10 @@ class ApiJsonRequest
         } finally {
             app()->instance('request', $originalRequest);
             app('url')->setRequest($originalRequest);
+        }
+
+        if ($response->getStatusCode() >= 500) {
+            $originalRequest->attributes->set(AddCloudflareCacheTags::INCOMPLETE_PAGE, true);
         }
 
         if ($response->getStatusCode() >= 400) {

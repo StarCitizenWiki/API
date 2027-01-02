@@ -4,6 +4,7 @@ use App\Exceptions\NotFoundInVersionException;
 use App\Http\Middleware\AddApiDiscoveryLinkHeader;
 use App\Http\Middleware\AddCloudflareCacheTags;
 use App\Http\Middleware\Api\Game\ResolveGameVersion;
+use App\Http\Middleware\EnforceCachePolicy;
 use App\Http\Middleware\MigrateLimitParameter;
 use App\Http\Middleware\PersistSelectedGameVersion;
 use App\Http\Middleware\TrustCloudflareProxies;
@@ -36,6 +37,15 @@ return Application::configure(basePath: dirname(__DIR__))
             TrustCloudflareProxies::class,
         );
 
+        $middleware->append(EnforceCachePolicy::class);
+
+        // Shared guest pages have no session cookie, so the CSRF token in their forms cannot match.
+        // Browsers that send Sec-Fetch-Site do not need it, but Safari before 16.4 does not send it.
+        $middleware->validateCsrfTokens(except: [
+            'game-version',
+            'comm-links/images/reverse-search',
+        ]);
+
         $middleware->web(append: [
             PersistSelectedGameVersion::class,
             AddCloudflareCacheTags::class,
@@ -59,9 +69,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->render(function (NotFoundInVersionException $exception, Request $request): ?Response {
             if (! ($request->is('api') || $request->is('api/*') || $request->expectsJson())) {
-                return response()
-                    ->view('errors.404', ['exception' => $exception], 404)
-                    ->header('Cache-Control', 'no-store, private');
+                return response()->view('errors.404', ['exception' => $exception], 404);
             }
 
             return response()->json([
@@ -72,7 +80,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->respond(function (Response $response): Response {
-            if ($response->getStatusCode() >= 400 && (request()->is('api') || request()->is('api/*'))) {
+            if ($response->getStatusCode() >= 400) {
                 $response->headers->set('Cache-Control', 'no-store, private');
             }
 

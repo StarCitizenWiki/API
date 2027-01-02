@@ -111,6 +111,12 @@ RSI's current page layout has no publication date. A Comm-Link in that layout ge
 | `data:migrate`              | Migrate selected table groups from MariaDB to Postgres      | `--all` — Migrate all tables |
 | `data:migrate-translations` | Migrate translations from relational tables to JSON columns | Run after `data:migrate`     |
 
+## Cloudflare
+
+| Command | Description | Options |
+|---------|-------------|---------|
+| `cloudflare:purge` | Purge responses from the Cloudflare cache | `<tags>` — Cache tags such as `vehicles`, everything when omitted, `--build` — Purge only if this build was not purged before |
+
 ## Scheduled Tasks
 
 These run automatically via the `scheduler` Docker service. Defined in `routes/console.php`.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Game;
 
+use App\Attributes\CacheTag;
 use App\Support\Starmap\SystemOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -75,6 +76,7 @@ use OpenApi\Attributes as OA;
         ),
     ]
 )]
+#[CacheTag('starmap')]
 class StarmapPositionController
 {
     public function __invoke(Request $request): JsonResponse
